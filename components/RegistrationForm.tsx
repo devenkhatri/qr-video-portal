@@ -3,7 +3,7 @@
 import { useState } from 'react';
 import { normalizeMobile, isValidMobile, setClientCookie, getClientCookie } from '@/lib/mobile';
 import type { Lang } from '@/lib/languages';
-import { GENDERS, REG, USER_TYPES } from '@/lib/registrationStrings';
+import { GENDERS, regStrings, USER_TYPES } from '@/lib/registrationStrings';
 import styles from './RegistrationForm.module.css';
 
 interface FormData {
@@ -17,6 +17,7 @@ interface FormData {
   district: string;
   userType: string;
   userTypeOther: string;
+  needsAssistance: boolean;
 }
 
 interface RegistrationFormProps {
@@ -27,7 +28,7 @@ interface RegistrationFormProps {
 }
 
 export default function RegistrationForm({ onSuccess, userId, lang = 'gu' }: RegistrationFormProps) {
-  const t = REG[lang];
+  const t = regStrings(lang);
 
   // Step 1: 'mobile' (phone check), Step 2: 'details' (first-time profile registration)
   const [step, setStep] = useState<'mobile' | 'details'>('mobile');
@@ -49,10 +50,12 @@ export default function RegistrationForm({ onSuccess, userId, lang = 'gu' }: Reg
     district: '',
     userType: '',
     userTypeOther: '',
+    needsAssistance: false,
   });
 
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
+  const [assistOpen, setAssistOpen] = useState(false);
 
   const handleMobileInputChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     setError('');
@@ -125,8 +128,8 @@ export default function RegistrationForm({ onSuccess, userId, lang = 'gu' }: Reg
   };
 
   const handleChange = (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement>) => {
-    const { name, value } = e.target;
-    setFormData(prev => ({ ...prev, [name]: value }));
+    const { name, value, type, checked } = e.target as HTMLInputElement;
+    setFormData(prev => ({ ...prev, [name]: type === 'checkbox' ? checked : value }));
   };
 
   // Step 2: Submit New Profile
@@ -376,6 +379,34 @@ export default function RegistrationForm({ onSuccess, userId, lang = 'gu' }: Reg
                   id="userTypeOther" name="userTypeOther" type="text" value={formData.userTypeOther}
                   onChange={handleChange} placeholder={t.describe} className={styles.input} required
                 />
+              </div>
+            )}
+
+            <div className={styles.assistWrap}>
+              <label className={styles.checkRow}>
+                <input
+                  type="checkbox" name="needsAssistance" checked={formData.needsAssistance}
+                  onChange={handleChange} className={styles.checkInput}
+                />
+                <span>{t.assistance}</span>
+              </label>
+              <button
+                type="button" className={styles.infoBtn} aria-label={t.assistanceInfo} title={t.assistanceInfo}
+                aria-expanded={assistOpen} aria-controls="assist-info" onClick={() => setAssistOpen(o => !o)}
+              >
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                  <circle cx="12" cy="12" r="9.5" />
+                  <path d="M12 11v5.5" />
+                  <circle cx="12" cy="7.6" r="0.6" fill="currentColor" />
+                </svg>
+              </button>
+            </div>
+            {assistOpen && (
+              <div id="assist-info" className={styles.infoPanel} role="note">
+                <p>{t.assistanceIntro}</p>
+                <ul>
+                  {t.assistanceItems.map(item => <li key={item}>{item}</li>)}
+                </ul>
               </div>
             )}
           </fieldset>

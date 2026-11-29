@@ -75,7 +75,7 @@ Share the sheet with your service account email (**Editor**). The app reads thes
 
 ### `registrations` (written by the app)
 
-`user_id, name, age, gender, mobile, email, country, state, district, user_type, registered_at`
+`user_id, name, age, gender, mobile, email, country, state, district, user_type, registered_at, source, needs_assistance`
 
 A repeat registration with the same mobile number updates the existing row.
 

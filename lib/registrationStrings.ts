@@ -52,6 +52,10 @@ interface RegStrings {
   selectCategory: string;
   specify: string;
   describe: string;
+  assistance: string;
+  assistanceInfo: string;
+  assistanceIntro: string;
+  assistanceItems: string[];
   submit: string;
   submitting: string;
   privacy2: string;
@@ -94,6 +98,15 @@ export const REG: Record<Lang, RegStrings> = {
     selectCategory: 'તમારી શ્રેણી પસંદ કરો',
     specify: 'કૃપા કરીને તમારી ભૂમિકા જણાવો',
     describe: 'તમારી ભૂમિકા લખો',
+    assistance: 'શું તમને વ્યક્તિગત સહાયની જરૂર છે?',
+    assistanceInfo: 'વ્યક્તિગત સહાય વિશે માહિતી',
+    assistanceIntro: 'આ ખાનામાં ટિક કરશો તો અમારી ટીમ તમારો સંપર્ક કરશે. વ્યક્તિગત સહાયમાં આનો સમાવેશ થાય છે:',
+    assistanceItems: [
+      'હેલ્પલાઇન કૉલ-બૅક: ટીમનો સભ્ય તમને ફોન કરીને માર્ગદર્શિકાનો ઉપયોગ અને આગળનાં પગલાં સમજાવશે.',
+      'સારવાર શોધવામાં મદદ: નજીકની કેન્સર તપાસ, નિદાન અને સારવારની સુવિધાઓ શોધવામાં માર્ગદર્શન.',
+      'માર્ગદર્શિકા સમજવામાં મદદ: માર્ગદર્શિકાની માહિતી તમારી ભાષામાં સમજાવવામાં આવશે.',
+      'કાઉન્સેલિંગ અને સહાય: દર્દીઓ અને તેમના પરિવારજનો માટે ભાવનાત્મક સહાય.',
+    ],
     submit: 'વાંચવાનું શરૂ કરો',
     submitting: 'નોંધણી થઈ રહી છે…',
     privacy2: 'તમારી માહિતી ખાનગી રહે છે અને ફક્ત શૈક્ષણિક આંકડા માટે વપરાય છે.',
@@ -152,6 +165,15 @@ export const REG: Record<Lang, RegStrings> = {
     selectCategory: 'अपनी श्रेणी चुनें',
     specify: 'कृपया अपनी भूमिका बताएँ',
     describe: 'अपनी भूमिका लिखें',
+    assistance: 'क्या आपको व्यक्तिगत सहायता की आवश्यकता है?',
+    assistanceInfo: 'व्यक्तिगत सहायता के बारे में जानकारी',
+    assistanceIntro: 'इसे चुनने पर हमारी टीम आपसे संपर्क करेगी। व्यक्तिगत सहायता में शामिल हैं:',
+    assistanceItems: [
+      'हेल्पलाइन कॉल-बैक: टीम का सदस्य फ़ोन करके मार्गदर्शिका के उपयोग और अगले कदम समझाएगा।',
+      'इलाज खोजने में मदद: पास की कैंसर जाँच, निदान और उपचार सुविधाएँ खोजने में मार्गदर्शन।',
+      'मार्गदर्शिका समझने में मदद: मार्गदर्शिका की जानकारी आपकी भाषा में समझाई जाएगी।',
+      'काउंसलिंग और सहायता: रोगियों और उनके परिवारजनों के लिए भावनात्मक सहायता।',
+    ],
     submit: 'पढ़ना शुरू करें',
     submitting: 'पंजीकरण हो रहा है…',
     privacy2: 'आपकी जानकारी निजी रखी जाती है और केवल शैक्षिक आँकड़ों के लिए उपयोग होती है।',
@@ -210,6 +232,15 @@ export const REG: Record<Lang, RegStrings> = {
     selectCategory: 'Select your category',
     specify: 'Please specify your role',
     describe: 'Describe your role',
+    assistance: 'Do you need personal assistance?',
+    assistanceInfo: 'About personal assistance',
+    assistanceIntro: 'If you tick this box, our team will get in touch with you. Personal assistance includes:',
+    assistanceItems: [
+      'Helpline call-back: a team member phones you to guide you on using the guidebook and your next steps.',
+      'Help finding care: guidance on locating nearby cancer screening, diagnosis and treatment facilities.',
+      'Understanding the guide: the guidebook content explained to you in your language.',
+      'Counselling and support: emotional support for patients and their families.',
+    ],
     submit: 'Start reading',
     submitting: 'Registering…',
     privacy2: 'Your information is kept private and used only for educational statistics.',
@@ -235,3 +266,35 @@ export const REG: Record<Lang, RegStrings> = {
     },
   },
 };
+
+const isPlaceholder = (key: string) => /Ph$/.test(key) || key === 'describe';
+
+/** Pairs a regional string with its English original, e.g. "જિલ્લો / District". */
+const pair = (native: string, english: string) => (native === english ? native : `${native} / ${english}`);
+
+function mergeBilingual<T>(native: T, english: T, key = ''): T {
+  if (typeof native === 'string' && typeof english === 'string') {
+    // Placeholders are examples typed in the regional script, so they stay single-language
+    return (isPlaceholder(key) ? native : pair(native, english)) as T;
+  }
+  if (typeof native === 'function' && typeof english === 'function') {
+    return ((...args: unknown[]) =>
+      pair((native as (...a: unknown[]) => string)(...args), (english as (...a: unknown[]) => string)(...args))) as T;
+  }
+  if (Array.isArray(native) && Array.isArray(english)) {
+    return native.map((n, i) => mergeBilingual(n, english[i], key)) as T;
+  }
+  if (native && typeof native === 'object' && english && typeof english === 'object') {
+    const out: Record<string, unknown> = {};
+    for (const k of Object.keys(native)) {
+      out[k] = mergeBilingual((native as Record<string, unknown>)[k], (english as Record<string, unknown>)[k], k);
+    }
+    return out as T;
+  }
+  return native;
+}
+
+/** Registration copy for the form: regional labels always carry the English text beside them. */
+export function regStrings(lang: Lang): RegStrings {
+  return lang === 'en' ? REG.en : mergeBilingual(REG[lang], REG.en);
+}

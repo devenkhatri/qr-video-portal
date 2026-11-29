@@ -279,3 +279,51 @@ select.input {
   .card, .spinner { animation: none; }
   .submit, .pill, .input { transition: none; }
 }
+
+/* Personal-assistance checkbox */
+.assistWrap { position: relative; }
+.assistWrap .checkRow { padding-right: 56px; }
+.infoBtn {
+  position: absolute;
+  top: 50%;
+  right: 6px;
+  transform: translateY(-50%);
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  border: 0;
+  border-radius: var(--radius-full);
+  background: none;
+  color: var(--color-primary);
+  cursor: pointer;
+}
+.infoBtn:hover, .infoBtn[aria-expanded='true'] { background: var(--color-primary-subtle); }
+.infoBtn:focus-visible { outline: 2px solid var(--color-primary); outline-offset: 2px; }
+.infoPanel {
+  margin-top: var(--space-2);
+  padding: var(--space-3) var(--space-4);
+  border-radius: var(--radius-md);
+  border: 1px solid var(--color-border);
+  background: var(--color-primary-subtle);
+  color: var(--color-text);
+  font-size: 0.9rem;
+  line-height: 1.5;
+}
+.infoPanel ul { margin: var(--space-2) 0 0; padding-left: 1.2em; display: grid; gap: var(--space-2); }
+.checkRow {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  min-height: 52px;
+  padding: 0 var(--space-4);
+  border-radius: var(--radius-md);
+  border: 1px solid var(--color-border-hover);
+  background: var(--color-bg);
+  color: var(--color-text);
+  font-weight: 600;
+  cursor: pointer;
+}
+.checkInput { width: 22px; height: 22px; flex-shrink: 0; accent-color: var(--color-primary); cursor: pointer; }
+.checkRow:has(.checkInput:checked) { border-color: var(--color-primary); background: var(--color-primary-subtle); }
+.checkRow:has(.checkInput:focus-visible) { outline: 2px solid var(--color-primary); outline-offset: 2px; }

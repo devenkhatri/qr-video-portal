@@ -16,6 +16,7 @@ interface UserRow {
   district: string;
   userType: string;
   source: string;
+  needsAssistance: boolean;
   registeredAt: number;
   views: number;
   distinctPoints: number;
@@ -28,7 +29,7 @@ interface UserRow {
 interface UserDetail {
   profile: {
     userId: string; name: string; age: string; gender: string; mobile: string; email: string;
-    country: string; state: string; district: string; userType: string; registeredAt: number; source: string;
+    country: string; state: string; district: string; userType: string; registeredAt: number; source: string; needsAssistance: boolean;
   };
   totals: { views: number; distinctPoints: number; activeDays: number; firstActive: number; lastActive: number };
   languages: Record<string, number>;
@@ -55,6 +56,7 @@ function ago(ms: number, now: number): string {
 }
 
 type Activity = 'all' | 'active30' | 'inactive' | 'never';
+type Assist = 'all' | 'yes' | 'no';
 type Sort = 'newest' | 'recent' | 'points' | 'name';
 
 const uniq = (list: string[]) => Array.from(new Set(list.filter(Boolean))).sort((a, b) => a.localeCompare(b));
@@ -76,6 +78,7 @@ export default function UsersPanel({ refreshKey, onFetchingChange }: UsersPanelP
   const [type, setType] = useState('');
   const [state, setState] = useState('');
   const [activity, setActivity] = useState<Activity>('all');
+  const [assist, setAssist] = useState<Assist>('all');
   const [sort, setSort] = useState<Sort>('newest');
   const [page, setPage] = useState(0);
   const [openId, setOpenId] = useState<string | null>(null);
@@ -110,6 +113,8 @@ export default function UsersPanel({ refreshKey, onFetchingChange }: UsersPanelP
     const list = rows.filter(r => {
       if (type && typeGroup(r.userType) !== type) return false;
       if (state && r.state !== state) return false;
+      if (assist === 'yes' && !r.needsAssistance) return false;
+      if (assist === 'no' && r.needsAssistance) return false;
       if (activity === 'never' && r.views > 0) return false;
       if (activity === 'active30' && !(r.lastActive && now - r.lastActive <= 30 * DAY_MS)) return false;
       if (activity === 'inactive' && !(r.views > 0 && now - r.lastActive > 30 * DAY_MS)) return false;
@@ -126,10 +131,10 @@ export default function UsersPanel({ refreshKey, onFetchingChange }: UsersPanelP
       name: (a, b) => a.name.localeCompare(b.name),
     };
     return [...list].sort(by[sort]);
-  }, [rows, q, type, state, activity, sort, now]);
+  }, [rows, q, type, state, assist, activity, sort, now]);
 
   // Any filter change returns to the first page
-  useEffect(() => setPage(0), [q, type, state, activity, sort]);
+  useEffect(() => setPage(0), [q, type, state, assist, activity, sort]);
 
   const pages = Math.max(1, Math.ceil(filtered.length / PAGE_SIZE));
   const current = Math.min(page, pages - 1);
@@ -151,7 +156,7 @@ export default function UsersPanel({ refreshKey, onFetchingChange }: UsersPanelP
     );
   }
 
-  const filtersOn = Boolean(q || type || state || activity !== 'all');
+  const filtersOn = Boolean(q || type || state || activity !== 'all' || assist !== 'all');
 
   return (
     <div className={ui.fadeUp}>
@@ -189,6 +194,11 @@ export default function UsersPanel({ refreshKey, onFetchingChange }: UsersPanelP
             <option value="">All states</option>
             {states.map(s => <option key={s}>{s}</option>)}
           </select>
+          <select className={styles.input} aria-label="Personal assistance" value={assist} onChange={e => setAssist(e.target.value as Assist)}>
+            <option value="all">Assistance: any</option>
+            <option value="yes">Needs assistance</option>
+            <option value="no">No assistance</option>
+          </select>
           <select className={styles.input} aria-label="Activity" value={activity} onChange={e => setActivity(e.target.value as Activity)}>
             <option value="all">Any activity</option>
             <option value="active30">Active in last 30 days</option>
@@ -205,7 +215,7 @@ export default function UsersPanel({ refreshKey, onFetchingChange }: UsersPanelP
         <div className={styles.summary}>
           <span><IconUsers size={14} /> {filtered.length} of {rows.length} users</span>
           {filtersOn && (
-            <button type="button" className={styles.clear} onClick={() => { setQ(''); setType(''); setState(''); setActivity('all'); }}>
+            <button type="button" className={styles.clear} onClick={() => { setQ(''); setType(''); setState(''); setAssist('all'); setActivity('all'); }}>
               Clear filters
             </button>
           )}
@@ -223,7 +233,10 @@ export default function UsersPanel({ refreshKey, onFetchingChange }: UsersPanelP
                 <button type="button" className={`${ui.card} ${styles.cardBtn}`} onClick={() => setOpenId(r.userId)}>
                   <span className={styles.cardTop}>
                     <strong>{r.name || '—'}</strong>
-                    <span className={styles.points}>{r.distinctPoints} pts</span>
+                    <span className={styles.points}>
+                      {r.needsAssistance && <span className={styles.assistTag}>✓ Assist</span>}
+                      {r.distinctPoints} pts
+                    </span>
                   </span>
                   <span className={styles.meta}>
                     {[r.userType, [r.district, r.state].filter(Boolean).join(', ')].filter(Boolean).join(' · ') || '—'}
@@ -245,6 +258,7 @@ export default function UsersPanel({ refreshKey, onFetchingChange }: UsersPanelP
                   <th scope="col">Type</th>
                   <th scope="col">Location</th>
                   <th scope="col">Mobile</th>
+                  <th scope="col" className={styles.center} title="Needs personal assistance">Assist</th>
                   <th scope="col">Joined</th>
                   <th scope="col" className={styles.num}>Views</th>
                   <th scope="col" className={styles.num}>Points</th>
@@ -262,6 +276,13 @@ export default function UsersPanel({ refreshKey, onFetchingChange }: UsersPanelP
                     <td>{r.userType || '—'}</td>
                     <td>{[r.district, r.state].filter(Boolean).join(', ') || '—'}</td>
                     <td className={styles.mono}>{r.maskedMobile || '—'}</td>
+                    <td className={styles.center}>
+                      {r.needsAssistance ? (
+                        <span className={styles.yes} role="img" aria-label="Needs assistance">✓</span>
+                      ) : (
+                        <span className={styles.no} role="img" aria-label="No assistance needed">✗</span>
+                      )}
+                    </td>
                     <td>{fmtDate(r.registeredAt)}</td>
                     <td className={styles.num}>{r.views}</td>
                     <td className={styles.num}>{r.distinctPoints}</td>
@@ -335,6 +356,7 @@ function UserDrawer({ userId, now, onClose }: { userId: string; now: number; onC
               <div><dt>Email</dt><dd>{p.email || '—'}</dd></div>
               <div><dt>Age · Gender</dt><dd>{[p.age, p.gender].filter(Boolean).join(' · ') || '—'}</dd></div>
               <div><dt>Registered</dt><dd>{fmtDate(p.registeredAt)}</dd></div>
+              <div><dt>Personal assistance</dt><dd>{p.needsAssistance ? 'Yes, needs assistance' : 'No'}</dd></div>
               <div><dt>Joined via</dt><dd>{p.source || 'Direct'}</dd></div>
               <div><dt>Languages</dt><dd>{langs.length ? langs.map(([l, n]) => `${LANG_LABEL[l] ?? l} (${n})`).join(', ') : '—'}</dd></div>
             </dl>
