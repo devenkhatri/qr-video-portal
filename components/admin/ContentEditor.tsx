@@ -3,7 +3,7 @@
 import { useEffect, useId, useRef, useState } from 'react';
 import { LANGUAGES, type Lang } from '@/lib/languages';
 import { normalizeImageUrl } from '@/lib/imageUrl';
-import type { AdminChapter, AdminPoint, LangStrings } from '@/types/guideAdmin';
+import type { AdminChapter, AdminPoint, LangImages, LangStrings } from '@/types/guideAdmin';
 import { IconClose, IconPlus } from './icons';
 import ui from '../ui.module.css';
 import styles from './ContentEditor.module.css';
@@ -40,7 +40,11 @@ export default function ContentEditor({ target, chapters, readOnly = false, onCl
     headings: target.kind === 'point' ? { ...EMPTY, ...target.point?.headings } : EMPTY,
     texts: target.kind === 'point' ? { ...EMPTY, ...target.point?.texts } : EMPTY,
     videoUrls: target.kind === 'point' ? { ...EMPTY, ...target.point?.videoUrls } : EMPTY,
-    imageUrls: target.kind === 'point' ? [...(target.point?.imageUrls ?? [])] : ([] as string[]),
+    imageUrls: {
+      gu: [...(target.kind === 'point' ? (target.point?.imageUrls.gu ?? []) : [])],
+      hi: [...(target.kind === 'point' ? (target.point?.imageUrls.hi ?? []) : [])],
+      en: [...(target.kind === 'point' ? (target.point?.imageUrls.en ?? []) : [])],
+    } as LangImages,
     chapterId: target.kind === 'point' ? target.chapterId : '',
   }).current;
 
@@ -51,7 +55,7 @@ export default function ContentEditor({ target, chapters, readOnly = false, onCl
   const [headings, setHeadings] = useState<LangStrings>(initial.headings);
   const [texts, setTexts] = useState<LangStrings>(initial.texts);
   const [videoUrls, setVideoUrls] = useState<LangStrings>(initial.videoUrls);
-  const [imageUrls, setImageUrls] = useState<string[]>(initial.imageUrls);
+  const [imageUrls, setImageUrls] = useState<LangImages>(initial.imageUrls);
   const [chapterId, setChapterId] = useState(initial.chapterId);
   // Open on the first language that already has content, so an English-only point doesn't open on an empty Gujarati tab
   const [tab, setTab] = useState<Lang>(
@@ -85,9 +89,12 @@ export default function ContentEditor({ target, chapters, readOnly = false, onCl
   const setLang = (setter: (fn: (v: LangStrings) => LangStrings) => void, lang: Lang, value: string) =>
     setter(prev => ({ ...prev, [lang]: value }));
 
+  const setTabImages = (fn: (list: string[]) => string[]) =>
+    setImageUrls(prev => ({ ...prev, [tab]: fn(prev[tab]) }));
+
   // A dot on a tab means that language already has content
   const filled = (lang: Lang) =>
-    isChapter ? Boolean(titles[lang]) : Boolean(headings[lang] || texts[lang]);
+    isChapter ? Boolean(titles[lang]) : Boolean(headings[lang] || texts[lang] || videoUrls[lang] || imageUrls[lang].length);
 
   const save = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -240,53 +247,51 @@ export default function ContentEditor({ target, chapters, readOnly = false, onCl
                 </div>
               </>
             )}
+              {!isChapter && (
+                <fieldset className={styles.images}>
+                  <legend>Images for this language (optional)</legend>
+                  {imageUrls[tab].map((url, i) => (
+                    <div key={i} className={styles.imageRow}>
+                      {url.trim() && /^https?:\/\//i.test(url.trim()) ? (
+                        // eslint-disable-next-line @next/next/no-img-element
+                        <img
+                          src={normalizeImageUrl(url.trim())}
+                          alt=""
+                          className={styles.thumb}
+                          onError={e => (e.currentTarget.style.visibility = 'hidden')}
+                          onLoad={e => (e.currentTarget.style.visibility = 'visible')}
+                        />
+                      ) : (
+                        <span className={styles.thumb} aria-hidden="true" />
+                      )}
+                      <input
+                        value={url}
+                        onChange={e => setTabImages(list => list.map((u, n) => (n === i ? e.target.value : u)))}
+                        placeholder="https://… (Google Drive share links work)"
+                        aria-label={`Image link ${i + 1}`}
+                        inputMode="url"
+                      />
+                      <button
+                        type="button"
+                        className={`${ui.btn} ${ui.btnGhost} ${ui.btnIcon}`}
+                        onClick={() => setTabImages(list => list.filter((_, n) => n !== i))}
+                        aria-label={`Remove image ${i + 1}`}
+                      >
+                        <IconClose size={18} />
+                      </button>
+                    </div>
+                  ))}
+                  <button type="button" className={`${ui.btn} ${ui.btnSecondary}`} onClick={() => setTabImages(list => [...list, ''])}>
+                    <IconPlus size={18} /> Add image link
+                  </button>
+                </fieldset>
+              )}
             {!filled(tab) && (
               <p className={styles.hint}>
-                Empty here? Readers of this language will see the first language that has content.
+                Empty here? Readers of this language will see the heading and text of the first language that has content. Images and videos are never borrowed from another language.
               </p>
             )}
           </div>
-
-          {/* Images are shared across languages */}
-          {!isChapter && (
-            <fieldset className={styles.images}>
-              <legend>Images (shown in every language)</legend>
-              {imageUrls.map((url, i) => (
-                <div key={i} className={styles.imageRow}>
-                  {url.trim() && /^https?:\/\//i.test(url.trim()) ? (
-                    // eslint-disable-next-line @next/next/no-img-element
-                    <img
-                      src={normalizeImageUrl(url.trim())}
-                      alt=""
-                      className={styles.thumb}
-                      onError={e => (e.currentTarget.style.visibility = 'hidden')}
-                      onLoad={e => (e.currentTarget.style.visibility = 'visible')}
-                    />
-                  ) : (
-                    <span className={styles.thumb} aria-hidden="true" />
-                  )}
-                  <input
-                    value={url}
-                    onChange={e => setImageUrls(prev => prev.map((u, n) => (n === i ? e.target.value : u)))}
-                    placeholder="https://… (Google Drive share links work)"
-                    aria-label={`Image link ${i + 1}`}
-                    inputMode="url"
-                  />
-                  <button
-                    type="button"
-                    className={`${ui.btn} ${ui.btnGhost} ${ui.btnIcon}`}
-                    onClick={() => setImageUrls(prev => prev.filter((_, n) => n !== i))}
-                    aria-label={`Remove image ${i + 1}`}
-                  >
-                    <IconClose size={18} />
-                  </button>
-                </div>
-              ))}
-              <button type="button" className={`${ui.btn} ${ui.btnSecondary}`} onClick={() => setImageUrls(prev => [...prev, ''])}>
-                <IconPlus size={18} /> Add image link
-              </button>
-            </fieldset>
-          )}
 
           <label className={styles.check}>
             <input type="checkbox" checked={active} onChange={e => setActive(e.target.checked)} />

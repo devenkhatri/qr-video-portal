@@ -29,7 +29,7 @@ All pages take `?lang=gu|hi|en`. Gujarati is the default.
 
 Sign in at `/admin` and open the **Content** tab (`/admin?tab=content`). The admin is built mobile-first: on a phone the three sections (Analytics, Chapters, Content) sit in a bottom tab bar.
 
-- **Add chapter / Add point**: a form with Gujarati, Hindi and English tabs (a green dot marks languages that have content). Points take a heading, text and YouTube link per language, plus a shared list of image links.
+- **Add chapter / Add point**: a form with Gujarati, Hindi and English tabs (a green dot marks languages that have content). Points take a heading, text and YouTube link per language, plus a list of image links per language.
 - **Edit**: changes the text, images, video links and visibility. A point stays in its chapter, and ids never change, so printed QR codes keep working.
 - **▲ ▼**: reorder chapters, or points within a chapter. Order numbers are renumbered for you.
 - **Hide / Show**: hidden items stay in the Sheet but are not shown to readers. Nothing is ever deleted by the app; to remove a row permanently, delete it in the Sheet.
@@ -65,11 +65,11 @@ Share the sheet with your service account email (**Editor**). The app reads thes
 | `order` | Number; points are sorted by it within the chapter. |
 | `heading_gu`, `heading_en`, `heading_hi` | Point title per language. |
 | `text_gu`, `text_en`, `text_hi` | Body text per language. Line breaks are kept. |
-| `image_urls` | 0 or more image URLs, separated by commas or new lines. Google Drive share links are converted automatically (the file must be shared as "Anyone with the link"). |
+| `image_urls_gu`, `image_urls_hi`, `image_urls_en` | 0 or more image URLs **per language**, separated by commas or new lines. Google Drive share links are converted automatically (the file must be shared as "Anyone with the link"). |
 | `video_url_gu`, `video_url_en`, `video_url_hi` | Optional YouTube link or id **per language**. |
 | `active` | `FALSE` or `no` hides the point. Blank means visible. |
 
-**Language fallback.** If a heading or text is empty in the chosen language, the first available language is shown instead. Videos never fall back: a Gujarati reader is not shown an English video, so a point shows no video when its language has none.
+**Language fallback.** If a heading or text is empty in the chosen language, the first available language is shown instead. Videos and images never fall back: a Gujarati reader is not shown English images or an English video, so a point shows none when its language has none.
 
 **Adding a language.** Add `_xx` columns in both tabs and one entry in [`lib/languages.ts`](./lib/languages.ts) (plus the small UI labels in [`lib/strings.ts`](./lib/strings.ts)).
 

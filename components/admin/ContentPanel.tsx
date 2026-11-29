@@ -12,6 +12,9 @@ import ui from '../ui.module.css';
 import styles from './ContentPanel.module.css';
 
 /** The first non-empty value, preferring the language being viewed. */
+/** Total image links across all languages. */
+const imageCount = (p: AdminPoint) => LANGUAGES.reduce((n, l) => n + p.imageUrls[l.code].length, 0);
+
 function pick(values: LangStrings, lang: Lang, fallback = ''): string {
   if (values[lang]) return values[lang];
   for (const { code } of LANGUAGES) if (values[code]) return values[code];
@@ -233,7 +236,7 @@ export default function ContentPanel({ refreshKey, onFetchingChange }: ContentPa
                           <div className={styles.pointText}>
                             <span className={styles.pointTitle} lang={viewLang}>{pick(p.headings, viewLang, p.id)}</span>
                             <span className={styles.chips}>
-                              {p.imageUrls.length > 0 && <span className={ui.pill}><IconImage size={13} /> {p.imageUrls.length}</span>}
+                              {imageCount(p) > 0 && <span className={ui.pill}><IconImage size={13} /> {imageCount(p)}</span>}
                               {LANGUAGES.some(l => p.videoUrls[l.code]) && <span className={ui.pill}><IconPlay size={13} /> video</span>}
                               <span className={styles.langs} aria-label="Languages with content">
                                 {LANGUAGES.map(l => (

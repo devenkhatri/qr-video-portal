@@ -18,7 +18,7 @@ export interface RawPoint {
   order: number;
   headings: Partial<Record<Lang, string>>;
   texts: Partial<Record<Lang, string>>;
-  images: string[];
+  images: Partial<Record<Lang, string[]>>; // image URLs per language
   videos: Partial<Record<Lang, string>>; // YouTube IDs per language
 }
 
