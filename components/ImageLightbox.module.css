@@ -34,6 +34,39 @@
   cursor: pointer;
 }
 
+.nav {
+  position: absolute;
+  top: 50%;
+  transform: translateY(-50%);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 48px;
+  height: 48px;
+  border: 1px solid rgba(255, 255, 255, 0.2);
+  border-radius: 50%;
+  background: rgba(20, 26, 44, 0.85);
+  color: #fff;
+  cursor: pointer;
+}
+.nav:hover:not(:disabled) { background: rgba(40, 52, 88, 0.95); }
+.nav:disabled { opacity: 0.3; cursor: default; }
+.prev { left: var(--space-3); }
+.next { right: var(--space-3); }
+
+.counter {
+  position: absolute;
+  bottom: calc(var(--space-3) + env(safe-area-inset-bottom));
+  left: 50%;
+  transform: translateX(-50%);
+  padding: 4px 12px;
+  border-radius: 999px;
+  background: rgba(20, 26, 44, 0.85);
+  color: #fff;
+  font-size: 0.875rem;
+  font-variant-numeric: tabular-nums;
+}
+
 @keyframes fade { from { opacity: 0; } to { opacity: 1; } }
 
 @media (prefers-reduced-motion: reduce) {

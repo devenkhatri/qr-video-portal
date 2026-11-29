@@ -7,6 +7,7 @@ import SiteHeader from '@/components/SiteHeader';
 import SiteFooter from '@/components/SiteFooter';
 import QrModal, { type QrTarget } from '@/components/QrModal';
 import ImageLightbox from '@/components/ImageLightbox';
+import { optimizedImageSrc } from '@/lib/imageUrl';
 import QuizCard from '@/components/QuizCard';
 import { IconCheck, IconChevron, IconQr } from '@/components/admin/icons';
 import { useRegistrationGate, trackView } from '@/lib/useRegistrationGate';
@@ -45,7 +46,7 @@ export default function PointClient({
   const size = useReadingSize();
   const t = STRINGS[lang];
   const [qrTarget, setQrTarget] = useState<QrTarget | null>(null);
-  const [zoom, setZoom] = useState<string | null>(null);
+  const [zoom, setZoom] = useState<number | null>(null);
 
   // Once the content is actually shown: count the view, and remember it on this device for "Continue reading"
   useEffect(() => {
@@ -158,9 +159,9 @@ export default function PointClient({
             <div className={`${styles.gallery} ${point.images.length > 1 ? styles.galleryMulti : ''}`}>
               {point.images.map((src, n) => (
                 <figure key={`${point.id}-${n}`} className={styles.figure}>
-                  <button type="button" className={styles.zoomBtn} onClick={() => setZoom(src)} aria-label={`${t.enlarge}: ${point.heading}`}>
+                  <button type="button" className={styles.zoomBtn} onClick={() => setZoom(n)} aria-label={`${t.enlarge}: ${point.heading}`}>
                     {/* eslint-disable-next-line @next/next/no-img-element */}
-                    <img src={src} alt={point.heading} loading="lazy" className={styles.image} />
+                    <img src={optimizedImageSrc(src, 828)} alt={point.heading} loading="lazy" className={styles.image} />
                   </button>
                 </figure>
               ))}
@@ -219,7 +220,16 @@ export default function PointClient({
         </article>
 
         {qrTarget && <QrModal target={qrTarget} onClose={() => setQrTarget(null)} shareLang={lang} />}
-        {zoom && <ImageLightbox src={zoom} alt={point.heading} closeLabel={t.close} onClose={() => setZoom(null)} />}
+        {zoom !== null && (
+          <ImageLightbox
+            images={point.images}
+            index={zoom}
+            alt={point.heading}
+            labels={{ close: t.close, previous: t.previousImage, next: t.nextImage }}
+            onIndexChange={setZoom}
+            onClose={() => setZoom(null)}
+          />
+        )}
       </main>
 
       <SiteFooter lang={lang} />

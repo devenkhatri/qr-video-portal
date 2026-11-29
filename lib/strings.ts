@@ -41,6 +41,8 @@ interface UiStrings {
   adminLogin: string;
   enlarge: string;
   close: string;
+  previousImage: string;
+  nextImage: string;
   skipToContent: string;
   switchLanguage: string;
   allRead: string;
@@ -95,6 +97,8 @@ export const STRINGS: Record<Lang, UiStrings> = {
     adminLogin: 'એડમિન લોગિન',
     enlarge: 'મોટું કરવા દબાવો',
     close: 'બંધ કરો',
+    previousImage: 'પાછલું ચિત્ર',
+    nextImage: 'આગળનું ચિત્ર',
     skipToContent: 'મુખ્ય સામગ્રી પર જાઓ',
     switchLanguage: 'ભાષા બદલો',
     allRead: 'બધા મુદ્દા વાંચ્યા',
@@ -147,6 +151,8 @@ export const STRINGS: Record<Lang, UiStrings> = {
     adminLogin: 'एडमिन लॉगिन',
     enlarge: 'बड़ा करने के लिए दबाएँ',
     close: 'बंद करें',
+    previousImage: 'पिछला चित्र',
+    nextImage: 'अगला चित्र',
     skipToContent: 'मुख्य सामग्री पर जाएँ',
     switchLanguage: 'भाषा बदलें',
     allRead: 'सभी बिंदु पढ़ लिए',
@@ -199,6 +205,8 @@ export const STRINGS: Record<Lang, UiStrings> = {
     adminLogin: 'Admin login',
     enlarge: 'Tap to enlarge',
     close: 'Close',
+    previousImage: 'Previous image',
+    nextImage: 'Next image',
     skipToContent: 'Skip to content',
     switchLanguage: 'Change language',
     allRead: 'You have read every point',
