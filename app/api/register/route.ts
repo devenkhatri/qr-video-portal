@@ -18,6 +18,7 @@ export async function POST(req: NextRequest) {
       userType,
       userTypeOther,
       source,
+      needsAssistance,
     } = body;
 
     if (!userId || !name) {
@@ -109,13 +110,15 @@ export async function POST(req: NextRequest) {
       new Date().toISOString(),
       // First touch wins: re-registering must not erase or change the original campaign
       existingSource || cleanSource,
+      // Column M: personal-assistance request, stored as Yes/No so the Sheet is easy to filter
+      needsAssistance === true || needsAssistance === 'true' ? 'Yes' : 'No',
     ];
 
     if (existingRowIndex > 0) {
       // Update existing row rather than appending duplicate
       await sheets.spreadsheets.values.update({
         spreadsheetId: SHEET_ID,
-        range: `registrations!A${existingRowIndex}:L${existingRowIndex}`,
+        range: `registrations!A${existingRowIndex}:M${existingRowIndex}`,
         valueInputOption: 'USER_ENTERED',
         requestBody: {
           values: [rowValues],

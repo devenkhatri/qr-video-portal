@@ -155,7 +155,7 @@
 .timeline time { color: var(--color-text-dim); font-size: 0.75rem; white-space: nowrap; }
 
 @media (min-width: 768px) {
-  .selects { grid-template-columns: repeat(4, 1fr); }
+  .selects { grid-template-columns: repeat(5, 1fr); }
   .cards { display: none; }
   .tableCard { display: block; }
 
@@ -165,3 +165,17 @@
 }
 
 @media (prefers-reduced-motion: reduce) { .drawer { animation: none; } }
+
+/* Personal-assistance indicator */
+.center { text-align: center !important; }
+.yes { color: var(--color-success, #2ecc71); font-weight: 700; }
+.no { color: var(--color-text-muted, #8a8f98); opacity: 0.55; }
+.assistTag {
+  margin-right: 8px;
+  padding: 2px 8px;
+  border-radius: 999px;
+  font-size: 0.72rem;
+  font-weight: 700;
+  color: var(--color-success, #2ecc71);
+  background: rgba(46, 204, 113, 0.12);
+}

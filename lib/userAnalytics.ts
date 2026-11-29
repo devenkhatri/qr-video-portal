@@ -19,6 +19,8 @@ export interface RawUser {
   userType: string;
   registeredAt: number; // epoch ms, 0 when unknown
   source: string;
+  /** Asked for personal assistance at registration (sheet column M = Yes). */
+  needsAssistance: boolean;
   /** Every user_id this person has ever had (registrations can be re-submitted). */
   aliases: string[];
 }
@@ -83,7 +85,7 @@ async function loadFromSheets(): Promise<AnalyticsData> {
   ]);
 
   // Column layout: [0] userId [1] name [2] age [3] gender [4] mobile [5] email [6] country
-  // [7] state [8] district [9] userType [10] registered_at [11] source
+  // [7] state [8] district [9] userType [10] registered_at [11] source [12] needs_assistance
   const regRows = (regRes.data.values || []).filter(r => r[0] && r[0] !== 'user_id');
 
   // One person per mobile number; the latest row wins, but every old user_id stays an alias
@@ -105,6 +107,7 @@ async function loadFromSheets(): Promise<AnalyticsData> {
       userType: r[9] || '',
       registeredAt: toMs(r[10]),
       source: (r[11] || prev?.source || '').trim(),
+      needsAssistance: /^(yes|true|y|1)$/i.test(String(r[12] ?? '').trim()),
       aliases: [...aliases],
     });
   }
@@ -156,6 +159,7 @@ async function buildDemoData(): Promise<AnalyticsData> {
       userType: pickOne(types),
       registeredAt,
       source: pickOne(sources),
+      needsAssistance: rand() < 0.2,
       aliases: [id],
     });
 
@@ -261,6 +265,7 @@ export interface UserRow {
   district: string;
   userType: string;
   source: string;
+  needsAssistance: boolean;
   registeredAt: number;
   views: number;
   distinctPoints: number;
@@ -293,6 +298,7 @@ export function buildUserRows(data: AnalyticsData, guide: GuideIndex): UserRow[]
         district: u.district,
         userType: u.userType,
         source: u.source,
+        needsAssistance: u.needsAssistance,
         registeredAt: u.registeredAt,
         views: s.views,
         distinctPoints: s.distinctPoints,
@@ -362,12 +368,12 @@ function csvCell(v: string | number): string {
 export function buildUsersCsv(data: AnalyticsData, guide: GuideIndex): string {
   const stats = rollupUsers(data, guide);
   const iso = (ms: number) => (ms ? new Date(ms).toISOString() : '');
-  const header = ['name', 'age', 'gender', 'mobile', 'email', 'country', 'state', 'district', 'user_type', 'source', 'registered_at', 'views', 'points_read', 'chapters_completed', 'active_days', 'first_active', 'last_active'];
+  const header = ['name', 'age', 'gender', 'mobile', 'email', 'country', 'state', 'district', 'user_type', 'source', 'needs_assistance', 'registered_at', 'views', 'points_read', 'chapters_completed', 'active_days', 'first_active', 'last_active'];
   const lines = [header.join(',')];
   for (const u of [...data.users].sort((a, b) => b.registeredAt - a.registeredAt)) {
     const s = stats.get(u.userId) ?? EMPTY_STATS;
     lines.push(
-      [u.name, u.age, u.gender, u.mobile, u.email, u.country, u.state, u.district, u.userType, u.source, iso(u.registeredAt), s.views, s.distinctPoints, completedChapters(s, guide), s.activeDays, iso(s.firstActive), iso(s.lastActive)]
+      [u.name, u.age, u.gender, u.mobile, u.email, u.country, u.state, u.district, u.userType, u.source, u.needsAssistance ? 'Yes' : 'No', iso(u.registeredAt), s.views, s.distinctPoints, completedChapters(s, guide), s.activeDays, iso(s.firstActive), iso(s.lastActive)]
         .map(csvCell)
         .join(',')
     );
