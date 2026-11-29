@@ -53,6 +53,15 @@ function parseImages(raw: string): string[] {
     .map(normalizeImageUrl);
 }
 
+function parseImagesByLang(row: SheetRow): Partial<Record<Lang, string[]>> {
+  const out: Partial<Record<Lang, string[]>> = {};
+  for (const [lang, value] of Object.entries(perLang(row, 'image_urls')) as [Lang, string][]) {
+    const urls = parseImages(value);
+    if (urls.length) out[lang] = urls;
+  }
+  return out;
+}
+
 function parseVideos(row: SheetRow): Partial<Record<Lang, string>> {
   const out: Partial<Record<Lang, string>> = {};
   for (const [lang, value] of Object.entries(perLang(row, 'video_url')) as [Lang, string][]) {
@@ -94,7 +103,7 @@ function buildPoints(rows: SheetRow[]): RawPoint[] {
       order: toOrder(r.order, i + 1),
       headings: perLang(r, 'heading'),
       texts: perLang(r, 'text'),
-      images: parseImages(r.image_urls || ''),
+      images: parseImagesByLang(r),
       videos: parseVideos(r),
     }))
     .sort((a, b) => a.order - b.order);
@@ -222,8 +231,9 @@ function toPoint(p: RawPoint, lang: Lang, questions: RawQuestion[]): Point {
     order: p.order,
     heading: pick(p.headings, lang),
     text: pick(p.texts, lang),
-    images: p.images,
-    // Videos are intentionally not cross-language: no video beats the wrong-language video
+    // Images and videos are intentionally not cross-language: they often contain
+    // text, so no image/video beats one in the wrong language
+    images: p.images[lang] ?? [],
     youtubeId: p.videos[lang],
     questions: questionsFor(p.id, questions, lang),
   };

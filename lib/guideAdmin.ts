@@ -8,6 +8,7 @@ import type {
   AdminContent,
   AdminPoint,
   ChapterInput,
+  LangImages,
   LangStrings,
   PointInput,
 } from '@/types/guideAdmin';
@@ -122,6 +123,16 @@ function perLang(cells: Cells, prefix: string): LangStrings {
   return Object.fromEntries(LANGUAGES.map(l => [l.code, cells[`${prefix}_${l.code}`] ?? ''])) as LangStrings;
 }
 
+function perLangImages(cells: Cells, prefix: string): LangImages {
+  return Object.fromEntries(
+    LANGUAGES.map(l => [l.code, (cells[`${prefix}_${l.code}`] || '').split(/[\n,]+/).map(s => s.trim()).filter(Boolean)])
+  ) as LangImages;
+}
+
+function imageCells(prefix: string, values: LangImages): Cells {
+  return Object.fromEntries(LANGUAGES.map(l => [`${prefix}_${l.code}`, (values[l.code] ?? []).join('\n')]));
+}
+
 function langCells(prefix: string, values: LangStrings): Cells {
   return Object.fromEntries(LANGUAGES.map(l => [`${prefix}_${l.code}`, values[l.code] ?? '']));
 }
@@ -145,7 +156,7 @@ function toPoint(r: SheetRow): AdminPoint {
     active: isActive(r.cells.active),
     headings: perLang(r.cells, 'heading'),
     texts: perLang(r.cells, 'text'),
-    imageUrls: (r.cells.image_urls || '').split(/[\n,]+/).map(s => s.trim()).filter(Boolean),
+    imageUrls: perLangImages(r.cells, 'image_urls'),
     videoUrls: perLang(r.cells, 'video_url'),
   };
 }
@@ -196,13 +207,19 @@ export function cleanPointInput(body: unknown): PointInput {
     }
   }
 
-  const rawImages = Array.isArray(b.imageUrls) ? b.imageUrls : [];
-  const imageUrls = rawImages.map(u => (typeof u === 'string' ? u.trim() : '')).filter(Boolean);
-  if (imageUrls.length > LIMITS.images) throw new ContentError(`A point can have at most ${LIMITS.images} images.`);
-  for (const url of imageUrls) {
-    if (!/^https?:\/\//i.test(url)) throw new ContentError(`Image link must start with http:// or https:// (${url.slice(0, 40)}…).`);
-    if (/[\s,]/.test(url)) throw new ContentError('Image links cannot contain spaces or commas. Encode them or use another link.');
-    if (url.length > LIMITS.url) throw new ContentError('An image link is too long.');
+  const rawImages = (b.imageUrls ?? {}) as Record<string, unknown>;
+  const imageUrls = {} as LangImages;
+  for (const { code } of LANGUAGES) {
+    const list = Array.isArray(rawImages[code]) ? (rawImages[code] as unknown[]) : [];
+    const urls = list.map(u => (typeof u === 'string' ? u.trim() : '')).filter(Boolean);
+    const name = langName(code);
+    if (urls.length > LIMITS.images) throw new ContentError(`A point can have at most ${LIMITS.images} ${name} images.`);
+    for (const url of urls) {
+      if (!/^https?:\/\//i.test(url)) throw new ContentError(`${name} image link must start with http:// or https:// (${url.slice(0, 40)}…).`);
+      if (/[\s,]/.test(url)) throw new ContentError(`${name} image links cannot contain spaces or commas. Encode them or use another link.`);
+      if (url.length > LIMITS.url) throw new ContentError(`A ${name} image link is too long.`);
+    }
+    imageUrls[code] = urls;
   }
 
   return {
@@ -312,7 +329,7 @@ export async function createPoint(input: PointInput): Promise<AdminPoint> {
     chapter_id: input.chapterId,
     order: String(order),
     active: input.active ? 'TRUE' : 'FALSE',
-    image_urls: input.imageUrls.join('\n'),
+    ...imageCells('image_urls', input.imageUrls),
     ...langCells('heading', input.headings),
     ...langCells('text', input.texts),
     ...langCells('video_url', input.videoUrls),
@@ -330,7 +347,7 @@ export async function updatePoint(id: string, input: PointInput): Promise<void> 
   // The chapter a point belongs to is fixed after creation (its links and QR codes include it)
   await updateRow('points', headers, row, {
     active: input.active ? 'TRUE' : 'FALSE',
-    image_urls: input.imageUrls.join('\n'),
+    ...imageCells('image_urls', input.imageUrls),
     ...langCells('heading', input.headings),
     ...langCells('text', input.texts),
     ...langCells('video_url', input.videoUrls),

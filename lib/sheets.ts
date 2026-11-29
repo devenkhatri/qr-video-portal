@@ -21,7 +21,7 @@ export const RANGES = {
   registrations: 'registrations!A:M',
   analytics: 'analytics!A:E',
   chapters: 'chapters!A:J',
-  points: 'points!A:N',
+  points: 'points!A:P',
   quiz: 'quiz!A:M',
   quizAttempts: 'quiz_attempts!A:K',
 } as const;

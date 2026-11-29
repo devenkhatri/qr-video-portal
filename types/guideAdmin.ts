@@ -3,6 +3,9 @@ import type { Lang } from '@/lib/languages';
 /** One string per language, e.g. a chapter title in gu / hi / en. */
 export type LangStrings = Record<Lang, string>;
 
+/** A list of image links per language. */
+export type LangImages = Record<Lang, string[]>;
+
 /** A chapter exactly as stored in the sheet, including hidden ones. */
 export interface AdminChapter {
   id: string;
@@ -21,7 +24,8 @@ export interface AdminPoint {
   active: boolean;
   headings: LangStrings;
   texts: LangStrings;
-  imageUrls: string[];
+  /** Image links per language (same shape as videos). */
+  imageUrls: LangImages;
   /** Raw YouTube links per language (any URL form or an 11-character id). */
   videoUrls: LangStrings;
 }
@@ -39,7 +43,7 @@ export interface PointInput {
   chapterId: string;
   headings: LangStrings;
   texts: LangStrings;
-  imageUrls: string[];
+  imageUrls: LangImages;
   videoUrls: LangStrings;
   active: boolean;
 }

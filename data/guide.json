@@ -40,9 +40,11 @@
       "heading_en": "How is cancer diagnosed?",
       "text_gu": "નિદાન માટે તપાસ, સ્કેન અને બાયોપ્સીની જરૂર પડી શકે છે.",
       "text_en": "Diagnosis may need examination, scans and a biopsy.",
-      "image_urls": "",
       "video_url_gu": "dQw4w9WgXcQ",
-      "video_url_en": ""
+      "video_url_en": "",
+      "image_urls_gu": "",
+      "image_urls_hi": "",
+      "image_urls_en": ""
     },
     {
       "point_id": "diagnosis-2",
@@ -52,9 +54,11 @@
       "heading_en": "What is a biopsy?",
       "text_gu": "બાયોપ્સીમાં પેશીનો નાનો નમૂનો લઈ તપાસવામાં આવે છે.",
       "text_en": "A biopsy takes a small tissue sample for testing.",
-      "image_urls": "https://placehold.co/600x400?text=Image+1, https://placehold.co/600x400?text=Image+2",
       "video_url_gu": "",
-      "video_url_en": ""
+      "video_url_en": "",
+      "image_urls_gu": "https://placehold.co/600x400?text=Image+1, https://placehold.co/600x400?text=Image+2",
+      "image_urls_hi": "https://placehold.co/600x400?text=Image+1, https://placehold.co/600x400?text=Image+2",
+      "image_urls_en": "https://placehold.co/600x400?text=Image+1, https://placehold.co/600x400?text=Image+2"
     }
   ],
   "questions": [
