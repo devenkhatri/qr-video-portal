@@ -2,19 +2,16 @@
 
 import Link from 'next/link';
 import type { Lang } from '@/lib/languages';
-import { accentFor } from '@/lib/accent';
 import { STRINGS } from '@/lib/strings';
 import { useRegistrationGate } from '@/lib/useRegistrationGate';
 import SiteHeader from '@/components/SiteHeader';
 import RegistrationForm from '@/components/RegistrationForm';
-import ContinueReading from '@/components/ContinueReading';
 import { IconChevron } from '@/components/admin/icons';
 import styles from '../page.module.css';
 
 interface StartClientProps {
   isAdmin: boolean;
   languages: { code: Lang; label: string; english: string }[];
-  chapters: { id: string; order: number; icon: string; title: string }[];
   lang: Lang;
   hint: string;
 }
@@ -23,7 +20,7 @@ interface StartClientProps {
  * Starting point of the guidebook. Registered visitors see the language choice straight away;
  * everyone else registers first (same gate as the chapter pages) and then lands here.
  */
-export default function StartClient({ isAdmin, languages, chapters, lang, hint }: StartClientProps) {
+export default function StartClient({ isAdmin, languages, lang, hint }: StartClientProps) {
   const { state, userId, onRegistered } = useRegistrationGate();
 
   const header = <SiteHeader lang={lang} isAdmin={isAdmin} back={{ href: '/', label: 'Home' }} />;
@@ -60,10 +57,6 @@ export default function StartClient({ isAdmin, languages, chapters, lang, hint }
             <p className={styles.lead} lang={lang}>{hint}</p>
           </div>
 
-          <div className={styles.continue}>
-            <ContinueReading />
-          </div>
-
           <ul className={styles.langList}>
             {languages.map(l => (
               <li key={l.code}>
@@ -78,24 +71,6 @@ export default function StartClient({ isAdmin, languages, chapters, lang, hint }
               </li>
             ))}
           </ul>
-
-          {chapters.length > 0 && (
-            <ul className={styles.chips} aria-label="Chapters in the guidebook">
-              {chapters.map(c => (
-                <li key={c.id}>
-                  <Link
-                    href={`/guide/${encodeURIComponent(c.id)}?lang=${lang}`}
-                    className={styles.chip}
-                    style={{ ['--accent' as string]: accentFor(c.order) }}
-                    lang={lang}
-                  >
-                    <span aria-hidden="true">{c.icon}</span>
-                    <span>{c.title}</span>
-                  </Link>
-                </li>
-              ))}
-            </ul>
-          )}
         </section>
       </main>
     </>

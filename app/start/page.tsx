@@ -2,7 +2,7 @@ import type { Metadata } from 'next';
 import { cookies } from 'next/headers';
 import { getIronSession } from 'iron-session';
 import { sessionOptions, SessionData } from '@/lib/session';
-import { getAvailableLanguages, getChapters } from '@/lib/guide';
+import { getAvailableLanguages } from '@/lib/guide';
 import { LANGUAGES, resolveLang } from '@/lib/languages';
 import { STRINGS } from '@/lib/strings';
 import SiteFooter from '@/components/SiteFooter';
@@ -25,7 +25,7 @@ export default async function StartPage({ searchParams }: StartPageProps) {
   const cookieStore = await cookies();
   const session = await getIronSession<SessionData>(cookieStore, sessionOptions);
 
-  const [available, chapters] = await Promise.all([getAvailableLanguages(), getChapters(lang)]);
+  const available = await getAvailableLanguages();
   const languages = LANGUAGES.filter(l => available.includes(l.code));
 
   return (
@@ -33,7 +33,6 @@ export default async function StartPage({ searchParams }: StartPageProps) {
       <StartClient
         isAdmin={Boolean(session.isAdmin)}
         languages={languages.map(({ code, label, english }) => ({ code, label, english }))}
-        chapters={chapters.map(({ id, order, icon, title }) => ({ id, order, icon, title }))}
         lang={lang}
         hint={STRINGS[lang].chooseLanguageHint}
       />
