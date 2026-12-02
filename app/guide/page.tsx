@@ -42,7 +42,7 @@ export default async function GuidePage({ searchParams }: GuidePageProps) {
           </div>
 
           <div className={styles.continue}>
-            <ContinueReading />
+            <ContinueReading lang={lang} />
           </div>
 
           <ChapterCards chapters={chapters} lang={lang} />

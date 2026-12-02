@@ -1,18 +1,18 @@
 'use client';
 
 import Link from 'next/link';
-import { isLang, DEFAULT_LANG } from '@/lib/languages';
+import type { Lang } from '@/lib/languages';
 import { useProgress } from '@/lib/progress';
 import { STRINGS } from '@/lib/strings';
 import { IconChevron } from './admin/icons';
 import styles from './ContinueReading.module.css';
 
 /** "Pick up where you left off": renders nothing for first-time readers. */
-export default function ContinueReading() {
+export default function ContinueReading({ lang }: { lang: Lang }) {
   const { last } = useProgress();
-  if (!last) return null;
+  // Saved titles are in the language last read; hide the card if it differs from the selected one.
+  if (!last || last.lang !== lang) return null;
 
-  const lang = isLang(last.lang) ? last.lang : DEFAULT_LANG;
   const t = STRINGS[lang];
   const href = last.pointId
     ? `/guide/${encodeURIComponent(last.chapterId)}/${encodeURIComponent(last.pointId)}?lang=${lang}`
