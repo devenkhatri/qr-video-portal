@@ -40,7 +40,7 @@ export default async function PointPage({ params, searchParams }: PointPageProps
     const back = `/guide/${encodeURIComponent(chapterKey)}?lang=${lang}`;
     return (
       <>
-        <SiteHeader lang={lang} isAdmin={isAdmin} back={{ href: back, label: t.backToChapter }} />
+        <SiteHeader lang={lang} isAdmin={isAdmin} back={{ href: back, label: t.backToChapter, icon: 'chapters' }} />
         <main id="main" className={styles.main}>
           <div className={styles.status} lang={lang}>
             <h1>{t.pointNotFound}</h1>
