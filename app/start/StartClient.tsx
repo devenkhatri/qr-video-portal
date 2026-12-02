@@ -23,7 +23,7 @@ interface StartClientProps {
 export default function StartClient({ isAdmin, languages, lang, hint }: StartClientProps) {
   const { state, userId, onRegistered } = useRegistrationGate();
 
-  const header = <SiteHeader lang={lang} isAdmin={isAdmin} back={{ href: '/', label: 'Home' }} />;
+  const header = <SiteHeader lang={lang} isAdmin={isAdmin} back={{ href: '/', label: STRINGS[lang].home, icon: 'home' }} />;
 
   if (state === 'loading') {
     return (

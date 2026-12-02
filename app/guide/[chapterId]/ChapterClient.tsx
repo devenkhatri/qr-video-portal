@@ -32,7 +32,7 @@ export default function ChapterClient({ chapter, points, next, lang, isAdmin }: 
   }, [state, chapter.id, lang, userId]);
 
   const header = (
-    <SiteHeader lang={lang} isAdmin={isAdmin} back={{ href: `/guide?lang=${lang}`, label: t.chapters }} />
+    <SiteHeader lang={lang} isAdmin={isAdmin} back={{ href: `/guide?lang=${lang}`, label: t.chapters, icon: 'chapters' }} />
   );
 
   if (state === 'loading') {

@@ -35,25 +35,39 @@
   gap: var(--space-2);
 }
 
-.back {
-  flex: none;
+.backIcon { transform: rotate(180deg); flex: none; }
+
+/* Floating back button: always one tap to the parent screen (not browser history). A sibling of the
+   header, because the header's backdrop-filter would otherwise trap position:fixed. */
+.floatBack {
+  position: fixed;
+  left: max(var(--space-4), env(safe-area-inset-left));
+  bottom: calc(var(--space-4) + env(safe-area-inset-bottom));
+  z-index: 55;
   display: inline-flex;
   align-items: center;
-  gap: 2px;
-  min-width: 44px;
-  min-height: 44px;
-  padding: 0 var(--space-2);
-  border-radius: var(--radius-md);
-  color: var(--color-text-muted);
-  font-size: 0.875rem;
+  gap: 4px;
+  min-height: 48px;
+  max-width: min(60vw, 260px);
+  padding: 0 var(--space-4) 0 var(--space-3);
+  border-radius: 999px;
+  border: 1px solid var(--color-border-hover);
+  background: rgba(10, 15, 30, 0.92);
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.45);
+  color: var(--color-text);
+  font-size: 0.9375rem;
   font-weight: 600;
   text-decoration: none;
   -webkit-tap-highlight-color: transparent;
+  transition: background 0.15s ease, transform 0.15s ease;
 }
-.back { border: 1px solid transparent; }
-.back:hover { background: rgba(255, 255, 255, 0.07); color: var(--color-text); }
-.backIcon { transform: rotate(180deg); }
-.backLabel { display: none; max-width: 14ch; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; line-height: 1.6; }
+.floatBack:hover, .floatBack:focus-visible { background: var(--color-primary-subtle); transform: translateY(-1px); }
+.floatBackKind { flex: none; display: inline-flex; align-items: center; font-size: 1.05rem; line-height: 1; margin-right: 2px; }
+.floatBackLabel { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; line-height: 1.6; }
+/* Point pages have a fixed pager (56px + padding) along the bottom: sit just above it */
+.floatBackLift { bottom: calc(var(--space-4) + 56px + var(--space-6) + env(safe-area-inset-bottom)); }
 
 .brand {
   flex: 1;
@@ -137,7 +151,6 @@
 
 @media (min-width: 640px) {
   .inner { padding: 0 var(--space-6); gap: var(--space-4); min-height: 64px; }
-  .backLabel { display: inline; }
 }
 
 @media (max-width: 380px) {
@@ -145,5 +158,5 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .lang { transition: none; }
+  .lang, .floatBack { transition: none; }
 }

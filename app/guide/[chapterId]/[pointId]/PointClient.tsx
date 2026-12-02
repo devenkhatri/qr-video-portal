@@ -66,7 +66,7 @@ export default function PointClient({
   const pointHref = (id: string) => `/guide/${encodeURIComponent(chapter.id)}/${encodeURIComponent(id)}?lang=${lang}`;
 
   const header = (
-    <SiteHeader lang={lang} isAdmin={isAdmin} back={{ href: chapterHref, label: chapter.title }} />
+    <SiteHeader lang={lang} isAdmin={isAdmin} back={{ href: chapterHref, label: chapter.title, icon: 'chapters', emoji: chapter.icon || undefined }} backLift />
   );
 
   if (state === 'loading') {
@@ -107,7 +107,7 @@ export default function PointClient({
     ? { href: pointHref(next.id), hint: t.nextPoint, label: next.heading }
     : nextChapter
       ? { href: `/guide/${encodeURIComponent(nextChapter.id)}?lang=${lang}`, hint: t.nextChapter, label: `${nextChapter.order}. ${nextChapter.title}` }
-      : { href: chapterHref, hint: t.backToChapter, label: chapter.title };
+      : { href: chapterHref, hint: t.backToChapter, label: chapter.title, icon: 'chapters', emoji: chapter.icon || undefined };
 
   return (
     <>

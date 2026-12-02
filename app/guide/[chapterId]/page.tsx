@@ -37,7 +37,7 @@ export default async function ChapterPage({ params, searchParams }: ChapterPageP
   if (!data) {
     return (
       <>
-        <SiteHeader lang={lang} isAdmin={isAdmin} back={{ href: `/guide?lang=${lang}`, label: t.chapters }} />
+        <SiteHeader lang={lang} isAdmin={isAdmin} back={{ href: `/guide?lang=${lang}`, label: t.chapters, icon: 'chapters' }} />
         <main id="main" className={styles.main}>
           <div className={styles.status} lang={lang}>
             <h1>{t.chapterNotFound}</h1>

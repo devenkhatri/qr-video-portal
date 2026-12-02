@@ -5,15 +5,17 @@ import { usePathname } from 'next/navigation';
 import { LANGUAGES, type Lang } from '@/lib/languages';
 import { STRINGS } from '@/lib/strings';
 import { SITE_NAME } from '@/lib/site';
-import { IconChevron, IconQr } from './admin/icons';
+import { IconBook, IconChevron, IconGlobe, IconHome, IconQr } from './admin/icons';
 import UserChip from './UserChip';
 import styles from './SiteHeader.module.css';
 
 interface SiteHeaderProps {
   /** When set, the language switcher is shown and keeps the reader on the same page. */
   lang?: Lang;
-  /** Shows a back button (a chevron on phones, with the label on larger screens). */
-  back?: { href: string; label: string };
+  /** Parent screen in the hierarchy (Home > Language > Chapters > Points > Point). Shown as a floating back button. */
+  back?: { href: string; label: string; icon: 'home' | 'language' | 'chapters'; emoji?: string };
+  /** Raise the floating back button above a fixed bottom bar (the point pager). */
+  backLift?: boolean;
   /** Show a discreet link to the admin dashboard for signed-in admins. */
   isAdmin?: boolean;
 }
@@ -21,11 +23,12 @@ interface SiteHeaderProps {
 // Short labels keep the switcher compact on small phones; the full name is the accessible label.
 const SHORT: Record<Lang, string> = { gu: 'ગુ', hi: 'हि', en: 'EN' };
 
-export default function SiteHeader({ lang, back, isAdmin }: SiteHeaderProps) {
+export default function SiteHeader({ lang, back, backLift, isAdmin }: SiteHeaderProps) {
   const pathname = usePathname();
   const t = lang ? STRINGS[lang] : null;
 
   return (
+    <>
     <header className={styles.header}>
       <a href="#main" className={styles.skip}>{STRINGS[lang ?? 'en'].skipToContent}</a>
 
@@ -38,13 +41,6 @@ export default function SiteHeader({ lang, back, isAdmin }: SiteHeaderProps) {
         </Link>
 
         <div className={styles.right}>
-          {back && (
-            <Link href={back.href} className={styles.back} aria-label={back.label}>
-              <IconChevron size={20} className={styles.backIcon} />
-              <span className={styles.backLabel}>{back.label}</span>
-            </Link>
-          )}
-
           {isAdmin && (
             <Link href="/admin" className={styles.adminPill}>Admin</Link>
           )}
@@ -72,5 +68,20 @@ export default function SiteHeader({ lang, back, isAdmin }: SiteHeaderProps) {
         </div>
       </div>
     </header>
+
+    {back && (
+      <Link
+        href={back.href}
+        className={`${styles.floatBack} ${backLift ? styles.floatBackLift : ''}`}
+        aria-label={`${t?.back ?? 'Back'}: ${back.label}`}
+      >
+        <IconChevron size={20} className={styles.backIcon} />
+        <span className={styles.floatBackKind} aria-hidden="true">
+          {back.emoji ? back.emoji : back.icon === 'home' ? <IconHome size={18} /> : back.icon === 'language' ? <IconGlobe size={18} /> : <IconBook size={18} />}
+        </span>
+        <span className={styles.floatBackLabel}>{back.label}</span>
+      </Link>
+    )}
+    </>
   );
 }

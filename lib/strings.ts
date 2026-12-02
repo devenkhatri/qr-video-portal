@@ -8,6 +8,8 @@ interface UiStrings {
   chapters: string;
   chaptersHint: string;
   language: string;
+  home: string;
+  back: string;
   point: string;
   points: string;
   loading: string;
@@ -64,6 +66,8 @@ export const STRINGS: Record<Lang, UiStrings> = {
     chapters: 'પ્રકરણો',
     chaptersHint: 'વાંચવા માટે કોઈ પ્રકરણ પસંદ કરો',
     language: 'ભાષા',
+    home: 'હોમ',
+    back: 'પાછા',
     point: 'મુદ્દો',
     points: 'મુદ્દા',
     loading: 'લોડ થઈ રહ્યું છે…',
@@ -118,6 +122,8 @@ export const STRINGS: Record<Lang, UiStrings> = {
     chapters: 'अध्याय',
     chaptersHint: 'पढ़ने के लिए कोई अध्याय चुनें',
     language: 'भाषा',
+    home: 'होम',
+    back: 'वापस',
     point: 'बिंदु',
     points: 'बिंदु',
     loading: 'लोड हो रहा है…',
@@ -172,6 +178,8 @@ export const STRINGS: Record<Lang, UiStrings> = {
     chapters: 'Chapters',
     chaptersHint: 'Pick a chapter to start reading',
     language: 'Language',
+    home: 'Home',
+    back: 'Back',
     point: 'point',
     points: 'points',
     loading: 'Loading…',
