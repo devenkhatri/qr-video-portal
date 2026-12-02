@@ -203,3 +203,11 @@
   .card { animation: none; }
   .bar > span, .overallBar > span { transition: none; }
 }
+
+/* Reading state: unread keeps the chapter accent, in progress gets a tinted card, completed turns green */
+.started { background: linear-gradient(0deg, color-mix(in srgb, var(--accent) 8%, transparent), color-mix(in srgb, var(--accent) 8%, transparent)), var(--gradient-card); }
+.completed {
+  border-color: rgba(46, 204, 113, 0.45);
+  background: linear-gradient(0deg, rgba(46, 204, 113, 0.09), rgba(46, 204, 113, 0.09)), var(--gradient-card);
+}
+.completed .iconTile { background: rgba(46, 204, 113, 0.18); color: #58d68d; }
