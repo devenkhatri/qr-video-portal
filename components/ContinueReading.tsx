@@ -9,9 +9,8 @@ import styles from './ContinueReading.module.css';
 
 /** "Pick up where you left off": renders nothing for first-time readers. */
 export default function ContinueReading({ lang }: { lang: Lang }) {
-  const { last } = useProgress();
-  // Saved titles are in the language last read; hide the card if it differs from the selected one.
-  if (!last || last.lang !== lang) return null;
+  const { last } = useProgress(lang);
+  if (!last) return null;
 
   const t = STRINGS[lang];
   const href = last.pointId

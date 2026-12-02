@@ -23,7 +23,7 @@ interface ChapterClientProps {
 
 export default function ChapterClient({ chapter, points, next, lang, isAdmin }: ChapterClientProps) {
   const { state, userId, onRegistered } = useRegistrationGate();
-  const { read, quiz } = useProgress();
+  const { read, quiz } = useProgress(lang);
   const t = STRINGS[lang];
 
   // One chapter view per visit, once the content is actually shown

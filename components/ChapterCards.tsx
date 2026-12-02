@@ -18,7 +18,7 @@ interface ChapterCardsProps {
 
 export default function ChapterCards({ chapters, lang }: ChapterCardsProps) {
   const [qrTarget, setQrTarget] = useState<QrTarget | null>(null);
-  const { read } = useProgress();
+  const { read } = useProgress(lang);
   const langInfo = LANGUAGES.find(l => l.code === lang);
   const t = STRINGS[lang];
 

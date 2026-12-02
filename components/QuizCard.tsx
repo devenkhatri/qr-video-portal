@@ -55,7 +55,7 @@ export default function QuizCard({ pointId, questions, lang, userId }: QuizCardP
     if (logging.current) logAttempt(q.id, key, !tries[q.id], userId, lang);
 
     if (questions.every(x => next[x.id]?.includes(x.correct))) {
-      saveQuizResult(pointId, questions.filter(x => next[x.id]?.[0] === x.correct).length, questions.length);
+      saveQuizResult(pointId, lang, questions.filter(x => next[x.id]?.[0] === x.correct).length, questions.length);
     }
   };
 

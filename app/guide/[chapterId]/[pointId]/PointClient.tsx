@@ -52,7 +52,7 @@ export default function PointClient({
   useEffect(() => {
     if (state !== 'open') return;
     trackView(point.id, userId, lang);
-    markPointRead(point.id);
+    markPointRead(point.id, lang);
     setLastVisited({
       chapterId: chapter.id,
       chapterTitle: chapter.title,
