@@ -70,8 +70,8 @@ export default function ChapterCards({ chapters, lang }: ChapterCardsProps) {
           return (
             <li
               key={c.id}
-              className={styles.card}
-              style={{ '--accent': accentFor(c.order), animationDelay: `${i * 50}ms` } as CSSProperties}
+              className={`${styles.card} ${complete ? styles.completed : done > 0 ? styles.started : ''}`}
+              style={{ '--accent': complete ? '#2ecc71' : accentFor(c.order), animationDelay: `${i * 50}ms` } as CSSProperties}
             >
               <Link href={`/guide/${encodeURIComponent(c.id)}?lang=${lang}`} className={styles.cardLink}>
                 <span className={styles.top}>

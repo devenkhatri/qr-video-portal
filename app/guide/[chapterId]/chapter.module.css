@@ -150,8 +150,13 @@
   transform: translateX(3px);
 }
 
-.pointRead { border-color: color-mix(in srgb, var(--accent) 30%, transparent); }
-.pointRead .pointIndex { background: var(--accent); color: #0A0F1E; }
+/* Read = green tint + check; pending = neutral card with the chapter accent number */
+.pointRead {
+  border-color: rgba(46, 204, 113, 0.45);
+  background: linear-gradient(0deg, rgba(46, 204, 113, 0.08), rgba(46, 204, 113, 0.08)), var(--gradient-card);
+}
+.pointRead:hover { border-color: rgba(46, 204, 113, 0.75); }
+.pointRead .pointIndex { background: #2ecc71; color: #0A0F1E; }
 
 .pointIndex {
   flex: none;

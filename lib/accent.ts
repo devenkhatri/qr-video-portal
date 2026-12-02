@@ -1,14 +1,14 @@
 /**
  * Calm accent colours cycled by chapter order, so each chapter is recognisable at a glance.
- * All are taken from the existing design palette (clinical blue, emerald, violet) plus muted companions.
+ * Green is deliberately absent: it is reserved for the "read / completed" state (see ChapterCards and chapter styles).
  */
 const ACCENTS = [
   '#4F9CF9', // clinical blue
-  '#2ECC71', // vital emerald
+  '#F472B6', // pink
   '#9B59B6', // awareness violet
   '#F39C12', // warm amber
-  '#1ABC9C', // teal
-  '#E67E8A', // soft rose
+  '#22D3EE', // cyan
+  '#FB923C', // orange
   '#7C8CF8', // periwinkle
 ];
 
