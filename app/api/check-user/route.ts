@@ -49,6 +49,11 @@ export async function POST(req: NextRequest) {
           path: '/',
           sameSite: 'lax',
         });
+        response.cookies.set('qr_user_role', encodeURIComponent('Oncologist'), {
+          maxAge: 31536000,
+          path: '/',
+          sameSite: 'lax',
+        });
         return response;
       }
       return NextResponse.json({ exists: false, isDemoData: true });
@@ -100,6 +105,11 @@ export async function POST(req: NextRequest) {
         sameSite: 'lax',
       });
       res.cookies.set('qr_user_name', encodeURIComponent(name), {
+        maxAge: 31536000,
+        path: '/',
+        sameSite: 'lax',
+      });
+      res.cookies.set('qr_user_role', encodeURIComponent(match[9] || ''), {
         maxAge: 31536000,
         path: '/',
         sameSite: 'lax',

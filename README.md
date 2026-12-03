@@ -104,7 +104,8 @@ Environment variables:
 - `ADMIN_PASSWORD`: password for `/admin`.
 - `SESSION_SECRET`: random string of 32+ characters for cookie encryption.
 - `GOOGLE_SERVICE_ACCOUNT_EMAIL`, `GOOGLE_PRIVATE_KEY`, `GOOGLE_SHEET_ID`: Google Sheets access.
-- `NEXT_PUBLIC_APP_URL`: public site URL (used for page metadata).
+- `NEXT_PUBLIC_SITE_NAME`: product name shown across the site (default `Community Oncology`). Rebuild after changing.
+- `NEXT_PUBLIC_APP_URL`: optional, only for social-preview metadata. QR codes and the `/developers` docs use the URL the visitor is on.
 
 **Demo mode.** Without the Google variables the app runs on the sample content in [`data/guide.json`](./data/guide.json) and simulates registration and tracking, so it can be previewed without a sheet. Content is cached for 60 seconds, so Sheet edits show up within a minute.
 

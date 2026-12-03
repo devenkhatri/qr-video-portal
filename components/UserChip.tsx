@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from 'react';
 import type { Lang } from '@/lib/languages';
 import { getClientCookie } from '@/lib/mobile';
+import { USER_TYPES, regStrings } from '@/lib/registrationStrings';
 import styles from './UserChip.module.css';
 
 const TEXT: Record<Lang, { hi: (n: string) => string; notYou: string; account: string }> = {
@@ -12,11 +13,12 @@ const TEXT: Record<Lang, { hi: (n: string) => string; notYou: string; account: s
 };
 
 const STORAGE_KEYS = ['user_registered', 'user_id', 'user_mobile', 'user_name'];
-const COOKIE_KEYS = ['qr_user_registered', 'qr_user_id', 'qr_user_mobile', 'qr_user_name'];
+const COOKIE_KEYS = ['qr_user_registered', 'qr_user_id', 'qr_user_mobile', 'qr_user_name', 'qr_user_role'];
 
 /** Shows who is signed in on this device, with a way out for shared phones. */
 export default function UserChip({ lang = 'en' }: { lang?: Lang }) {
   const [name, setName] = useState<string | null>(null);
+  const [role, setRole] = useState('');
   const [open, setOpen] = useState(false);
   const ref = useRef<HTMLDivElement>(null);
   const t = TEXT[lang];
@@ -26,6 +28,7 @@ export default function UserChip({ lang = 'en' }: { lang?: Lang }) {
       getClientCookie('qr_user_registered') === 'true' ||
       localStorage.getItem('user_registered') === 'true';
     const saved = getClientCookie('qr_user_name') || localStorage.getItem('user_name') || '';
+    setRole((getClientCookie('qr_user_role') || '').trim());
     setName(registered && saved.trim() ? saved.trim() : null);
   }, []);
 
@@ -56,6 +59,14 @@ export default function UserChip({ lang = 'en' }: { lang?: Lang }) {
     window.location.reload();
   };
 
+  // Stored in English; shown in the page language. "Other: x" keeps the specified text.
+  const known = USER_TYPES.find(u => u === role);
+  const roleLabel = known
+    ? regStrings(lang).userTypes[known]
+    : role.startsWith('Other: ')
+      ? `${regStrings(lang).userTypes.Other}: ${role.slice(7)}`
+      : role;
+
   const initial = Array.from(name)[0]?.toUpperCase() ?? '?';
 
   return (
@@ -74,6 +85,7 @@ export default function UserChip({ lang = 'en' }: { lang?: Lang }) {
       {open && (
         <div className={styles.menu} role="menu">
           <p className={styles.hello}>{t.hi(name)}</p>
+          {roleLabel && <p className={styles.role}>{roleLabel}</p>}
           <button type="button" role="menuitem" className={styles.signOut} onClick={signOut}>
             {t.notYou}
           </button>

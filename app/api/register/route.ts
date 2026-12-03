@@ -63,6 +63,11 @@ export async function POST(req: NextRequest) {
         path: '/',
         sameSite: 'lax',
       });
+      res.cookies.set('qr_user_role', encodeURIComponent(effectiveUserType), {
+        maxAge: 31536000,
+        path: '/',
+        sameSite: 'lax',
+      });
       return res;
     }
 
@@ -153,6 +158,11 @@ export async function POST(req: NextRequest) {
       sameSite: 'lax',
     });
     res.cookies.set('qr_user_name', encodeURIComponent(name || ''), {
+      maxAge: 31536000,
+      path: '/',
+      sameSite: 'lax',
+    });
+    res.cookies.set('qr_user_role', encodeURIComponent(effectiveUserType), {
       maxAge: 31536000,
       path: '/',
       sameSite: 'lax',

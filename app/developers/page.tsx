@@ -4,6 +4,7 @@ import SiteHeader from '@/components/SiteHeader';
 import SiteFooter from '@/components/SiteFooter';
 import { LANGUAGES } from '@/lib/languages';
 import { SITE_NAME } from '@/lib/site';
+import { getRequestOrigin } from '@/lib/requestOrigin';
 import styles from './developers.module.css';
 
 export const metadata: Metadata = {
@@ -11,7 +12,6 @@ export const metadata: Metadata = {
   description: `How hospitals and partner organisations fetch ${SITE_NAME} guide content (chapters and points in Gujarati, Hindi and English) through a token-authenticated REST API.`,
 };
 
-const BASE = `${process.env.NEXT_PUBLIC_APP_URL || 'https://qr-video-portal-dr.vercel.app'}/api/v1`;
 const TOKEN = 'qrp_live_XXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXX';
 const LANG_CODES = LANGUAGES.map(l => l.code);
 
@@ -91,9 +91,11 @@ function Endpoint({
   );
 }
 
-const curl = (path: string) => `curl -H "Authorization: Bearer $API_TOKEN" \\\n  "${BASE}${path}"`;
 
-export default function DevelopersPage() {
+export default async function DevelopersPage() {
+  // The docs show the host the reader is on, so examples work on any domain or preview
+  const BASE = `${await getRequestOrigin()}/api/v1`;
+  const curl = (path: string) => `curl -H "Authorization: Bearer $API_TOKEN" \\\n  "${BASE}${path}"`;
   return (
     <>
       <SiteHeader />
