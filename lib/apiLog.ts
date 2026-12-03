@@ -86,3 +86,85 @@ export async function logAdminAudit(entry: {
   });
   if (error) console.error('[apiLog] Failed to write admin_audit row:', error.message);
 }
+
+// ---------- Admin dashboard reads ----------
+
+export class LogStoreError extends Error {}
+
+function requireDb() {
+  const db = getSupabase();
+  if (!db) throw new LogStoreError('Supabase is not configured, so API usage is not being recorded.');
+  return db;
+}
+
+export interface UsageFilters {
+  from: Date;
+  to: Date;
+  partnerId: string | null;
+}
+
+/** KPI totals, time series and breakdowns, aggregated in Postgres (see 0002_api_usage.sql). */
+export async function getUsageSummary(f: UsageFilters): Promise<Record<string, unknown>> {
+  const { data, error } = await requireDb().rpc('api_usage_summary', {
+    p_from: f.from.toISOString(),
+    p_to: f.to.toISOString(),
+    p_partner: f.partnerId,
+  });
+  if (error) throw new LogStoreError(`Could not load usage: ${error.message}`);
+  return data as Record<string, unknown>;
+}
+
+export interface RecentCallFilters extends UsageFilters {
+  /** '2xx' | '4xx' | '5xx' | a specific code like '429' */
+  status: string | null;
+  endpoint: string | null;
+  limit: number;
+}
+
+export async function getRecentCalls(f: RecentCallFilters) {
+  let q = requireDb()
+    .from('api_calls')
+    .select('ts, request_id, partner_id, token_id, method, path, endpoint, lang, status, latency_ms, ip, error_code')
+    .gte('ts', f.from.toISOString())
+    .lt('ts', f.to.toISOString())
+    .order('ts', { ascending: false })
+    .limit(f.limit);
+  if (f.partnerId) q = q.eq('partner_id', f.partnerId);
+  if (f.endpoint) q = q.eq('endpoint', f.endpoint);
+  if (f.status && /^[2-5]xx$/.test(f.status)) {
+    const base = Number(f.status[0]) * 100;
+    q = q.gte('status', base).lt('status', base + 100);
+  } else if (f.status && /^\d{3}$/.test(f.status)) {
+    q = q.eq('status', Number(f.status));
+  }
+  const { data, error } = await q;
+  if (error) throw new LogStoreError(`Could not load recent calls: ${error.message}`);
+  return data ?? [];
+}
+
+/** token id -> ISO time of its last successful call. Empty when Supabase isn't configured. */
+export async function getTokenLastUsed(): Promise<Record<string, string>> {
+  const db = getSupabase();
+  if (!db) return {};
+  const { data, error } = await db.rpc('api_token_last_used');
+  if (error) {
+    console.error('[apiLog] api_token_last_used failed:', error.message);
+    return {};
+  }
+  return Object.fromEntries(((data ?? []) as { token_id: string; last_used: string }[]).map(r => [r.token_id, r.last_used]));
+}
+
+export async function getRecentAudit(limit = 30) {
+  const db = getSupabase();
+  if (!db) return [];
+  const { data, error } = await db
+    .from('admin_audit')
+    .select('ts, action, target_type, target_id, details, ip')
+    .order('ts', { ascending: false })
+    .limit(limit);
+  if (error) {
+    console.error('[apiLog] admin_audit read failed:', error.message);
+    return [];
+  }
+  return data ?? [];
+}

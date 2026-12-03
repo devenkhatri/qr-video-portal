@@ -97,3 +97,12 @@ export const IconHome = (p: IconProps) => (
 export const IconGlobe = (p: IconProps) => (
   <Svg {...p}><circle cx="12" cy="12" r="9" /><path d="M3 12h18M12 3c2.6 2.4 4 5.6 4 9s-1.4 6.6-4 9c-2.6-2.4-4-5.6-4-9s1.4-6.6 4-9z" /></Svg>
 );
+export const IconKey = (p: IconProps) => (
+  <Svg {...p}><circle cx="8" cy="15" r="4" /><path d="M10.8 12.2L20 3M16 7l3 3M14 9l2 2" /></Svg>
+);
+export const IconActivity = (p: IconProps) => (
+  <Svg {...p}><path d="M3 12h4l3-8 4 16 3-8h4" /></Svg>
+);
+export const IconAlert = (p: IconProps) => (
+  <Svg {...p}><path d="M12 3l10 18H2L12 3z" /><path d="M12 10v5M12 18h.01" /></Svg>
+);
