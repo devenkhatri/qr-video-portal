@@ -7,6 +7,7 @@ import { resolveLang } from '@/lib/languages';
 import { STRINGS } from '@/lib/strings';
 import SiteHeader from '@/components/SiteHeader';
 import SiteFooter from '@/components/SiteFooter';
+import ScreeningBanner from '@/components/ScreeningBanner';
 import ChapterCards from '@/components/ChapterCards';
 import ContinueReading from '@/components/ContinueReading';
 import styles from './guide.module.css';
@@ -33,6 +34,7 @@ export default async function GuidePage({ searchParams }: GuidePageProps) {
   return (
     <>
       <SiteHeader lang={lang} isAdmin={Boolean(session.isAdmin)} back={{ href: `/start?lang=${lang}`, label: t.language, icon: 'language' }} />
+      <ScreeningBanner lang={lang} />
 
       <main id="main" className={styles.main}>
         <div className={styles.wrap} lang={lang}>

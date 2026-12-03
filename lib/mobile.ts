@@ -39,3 +39,21 @@ export function getClientCookie(name: string): string | null {
   }
 }
 
+
+/**
+ * Reads a text cookie (name, role) that older server code URL-encoded twice
+ * (e.g. "Normal%2520Person"). Decodes until the value stops changing.
+ */
+export function getClientTextCookie(name: string): string {
+  let v = getClientCookie(name) || '';
+  for (let i = 0; i < 3 && /%[0-9A-Fa-f]{2}/.test(v); i++) {
+    try {
+      const next = decodeURIComponent(v);
+      if (next === v) break;
+      v = next;
+    } catch {
+      break;
+    }
+  }
+  return v.trim();
+}

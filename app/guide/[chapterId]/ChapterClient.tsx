@@ -5,6 +5,7 @@ import Link from 'next/link';
 import RegistrationForm from '@/components/RegistrationForm';
 import SiteHeader from '@/components/SiteHeader';
 import SiteFooter from '@/components/SiteFooter';
+import ScreeningBanner from '@/components/ScreeningBanner';
 import { IconCheck, IconChevron, IconImage, IconPlay } from '@/components/admin/icons';
 import { useRegistrationGate, trackView } from '@/lib/useRegistrationGate';
 import { useProgress } from '@/lib/progress';
@@ -66,6 +67,7 @@ export default function ChapterClient({ chapter, points, next, lang, isAdmin }: 
   return (
     <>
       {header}
+      <ScreeningBanner lang={lang} />
       <main id="main" className={styles.main} style={{ '--accent': accentFor(chapter.order) } as CSSProperties}>
         <article lang={lang} className={styles.article}>
           {/* Hero */}

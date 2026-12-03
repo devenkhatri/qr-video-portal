@@ -2,7 +2,11 @@
 
 import { useEffect, useRef, useState } from 'react';
 import type { Lang } from '@/lib/languages';
-import { getClientCookie } from '@/lib/mobile';
+import Link from 'next/link';
+import { getClientCookie, getClientTextCookie } from '@/lib/mobile';
+import { IDENTITY_CHANGED_EVENT } from '@/lib/useRegistrationGate';
+import { BANDS, SCREENING_COOKIES, SCREENING_UI } from '@/lib/screening';
+import { readScreeningState, SCREENING_UPDATED_EVENT, type ScreeningState } from '@/lib/useScreeningStatus';
 import { USER_TYPES, regStrings } from '@/lib/registrationStrings';
 import styles from './UserChip.module.css';
 
@@ -13,23 +17,43 @@ const TEXT: Record<Lang, { hi: (n: string) => string; notYou: string; account: s
 };
 
 const STORAGE_KEYS = ['user_registered', 'user_id', 'user_mobile', 'user_name'];
-const COOKIE_KEYS = ['qr_user_registered', 'qr_user_id', 'qr_user_mobile', 'qr_user_name', 'qr_user_role'];
+const COOKIE_KEYS = [
+  'qr_user_registered',
+  'qr_user_id',
+  'qr_user_mobile',
+  'qr_user_name',
+  'qr_user_role',
+  ...Object.values(SCREENING_COOKIES),
+];
 
 /** Shows who is signed in on this device, with a way out for shared phones. */
 export default function UserChip({ lang = 'en' }: { lang?: Lang }) {
   const [name, setName] = useState<string | null>(null);
   const [role, setRole] = useState('');
   const [open, setOpen] = useState(false);
+  const [screening, setScreening] = useState<ScreeningState | null>(null);
   const ref = useRef<HTMLDivElement>(null);
   const t = TEXT[lang];
+  const s = SCREENING_UI[lang];
 
   useEffect(() => {
-    const registered =
-      getClientCookie('qr_user_registered') === 'true' ||
-      localStorage.getItem('user_registered') === 'true';
-    const saved = getClientCookie('qr_user_name') || localStorage.getItem('user_name') || '';
-    setRole((getClientCookie('qr_user_role') || '').trim());
-    setName(registered && saved.trim() ? saved.trim() : null);
+    // Re-read on mount, after signing in on this page, and when the role/score is restored from the Sheet
+    const read = () => {
+      const registered =
+        getClientCookie('qr_user_registered') === 'true' ||
+        localStorage.getItem('user_registered') === 'true';
+      const saved = getClientTextCookie('qr_user_name') || localStorage.getItem('user_name') || '';
+      setRole(getClientTextCookie('qr_user_role'));
+      setName(registered && saved.trim() ? saved.trim() : null);
+      setScreening(readScreeningState());
+    };
+    read();
+    window.addEventListener(IDENTITY_CHANGED_EVENT, read);
+    window.addEventListener(SCREENING_UPDATED_EVENT, read);
+    return () => {
+      window.removeEventListener(IDENTITY_CHANGED_EVENT, read);
+      window.removeEventListener(SCREENING_UPDATED_EVENT, read);
+    };
   }, []);
 
   useEffect(() => {
@@ -56,7 +80,10 @@ export default function UserChip({ lang = 'en' }: { lang?: Lang }) {
     COOKIE_KEYS.forEach(n => {
       document.cookie = `${n}=; path=/; max-age=0; SameSite=Lax`;
     });
-    window.location.reload();
+    // Let the next person on this device get a fresh role/screening lookup
+    sessionStorage.removeItem('screening_synced');
+    // Full page load (not client navigation) so no screen keeps the previous person's state
+    window.location.assign('/');
   };
 
   // Stored in English; shown in the page language. "Other: x" keeps the specified text.
@@ -86,6 +113,18 @@ export default function UserChip({ lang = 'en' }: { lang?: Lang }) {
         <div className={styles.menu} role="menu">
           <p className={styles.hello}>{t.hi(name)}</p>
           {roleLabel && <p className={styles.role}>{roleLabel}</p>}
+          {screening?.applicable && (
+            <div className={styles.screening}>
+              <p className={styles.screeningText}>
+                {screening.done && screening.band !== null && screening.score !== null
+                  ? s.menuScore(screening.score, BANDS[screening.band][lang].title)
+                  : s.menuNotTaken}
+              </p>
+              <Link href={`/screening?lang=${lang}`} role="menuitem" className={styles.screeningLink} onClick={() => setOpen(false)}>
+                {screening.done ? s.menuRetake : s.menuTake}
+              </Link>
+            </div>
+          )}
           <button type="button" role="menuitem" className={styles.signOut} onClick={signOut}>
             {t.notYou}
           </button>

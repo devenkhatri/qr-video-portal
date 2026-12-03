@@ -3,14 +3,15 @@
 import type { ReactNode } from 'react';
 import Link from 'next/link';
 import { SITE_NAME } from '@/lib/site';
-import { IconActivity, IconChart, IconEdit, IconExternal, IconKey, IconLogout, IconQr, IconRefresh, IconUsers } from './icons';
+import { IconActivity, IconChart, IconEdit, IconExternal, IconHeart, IconKey, IconLogout, IconQr, IconRefresh, IconUsers } from './icons';
 import styles from './AdminShell.module.css';
 
-export type AdminTab = 'analytics' | 'users' | 'chapters' | 'content' | 'partners' | 'api';
+export type AdminTab = 'analytics' | 'users' | 'screening' | 'chapters' | 'content' | 'partners' | 'api';
 
 export const ADMIN_TABS: { id: AdminTab; label: string; Icon: typeof IconChart }[] = [
   { id: 'analytics', label: 'Analytics', Icon: IconChart },
   { id: 'users', label: 'Users', Icon: IconUsers },
+  { id: 'screening', label: 'Screening', Icon: IconHeart },
   { id: 'chapters', label: 'Chapters', Icon: IconQr },
   { id: 'content', label: 'Content', Icon: IconEdit },
   { id: 'partners', label: 'Partners', Icon: IconKey },

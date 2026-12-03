@@ -1,0 +1,84 @@
+import { NextResponse } from 'next/server';
+import { isAdminRequest } from '@/lib/adminAuth';
+import { getSheetsClient, SHEET_ID, RANGES } from '@/lib/sheets';
+import { needsScreening, type Band } from '@/lib/screening';
+import { screeningFromRow } from '@/lib/screeningSheet';
+
+export const dynamic = 'force-dynamic';
+
+export interface HighRiskRow {
+  name: string;
+  mobile: string;
+  district: string;
+  userType: string;
+  score: number;
+  at: string;
+}
+
+export interface ScreeningSummary {
+  /** Registered as Normal Person / Relative of Patient (the people asked to take it). */
+  eligible: number;
+  eligibleTaken: number;
+  /** Everyone with a saved result, any role. */
+  taken: number;
+  bands: Record<Band, number>;
+  highRisk: HighRiskRow[];
+  isDemoData?: boolean;
+}
+
+/**
+ * GET /api/admin/screening -> band counts + high-risk (score >= 4) list.
+ * Full mobile numbers are shown on purpose so the foundation can call people back.
+ */
+export async function GET() {
+  try {
+    if (!(await isAdminRequest())) {
+      return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+    }
+
+    const empty: ScreeningSummary = {
+      eligible: 0,
+      eligibleTaken: 0,
+      taken: 0,
+      bands: { none: 0, screen: 0, doctor: 0 },
+      highRisk: [],
+    };
+
+    if (!SHEET_ID || !process.env.GOOGLE_SERVICE_ACCOUNT_EMAIL) {
+      return NextResponse.json({ ...empty, isDemoData: true });
+    }
+
+    const res = await getSheetsClient().spreadsheets.values.get({
+      spreadsheetId: SHEET_ID,
+      range: RANGES.registrations,
+    });
+    const rows = ((res.data.values || []) as string[][]).filter(r => r[0] && r[0] !== 'user_id');
+
+    const summary = empty;
+    for (const r of rows) {
+      const s = screeningFromRow(r);
+      const eligible = needsScreening(r[9]);
+      if (eligible) summary.eligible++;
+      if (!s) continue;
+      summary.taken++;
+      if (eligible) summary.eligibleTaken++;
+      summary.bands[s.band]++;
+      if (s.band === 'doctor') {
+        summary.highRisk.push({
+          name: r[1] || '',
+          mobile: r[4] || '',
+          district: r[8] || '',
+          userType: r[9] || '',
+          score: s.score,
+          at: s.at,
+        });
+      }
+    }
+    summary.highRisk.sort((a, b) => (b.at || '').localeCompare(a.at || ''));
+
+    return NextResponse.json(summary, { headers: { 'Cache-Control': 'no-store' } });
+  } catch (error) {
+    console.error('[admin/screening] Error:', error);
+    return NextResponse.json({ error: 'Failed to load screening data' }, { status: 500 });
+  }
+}

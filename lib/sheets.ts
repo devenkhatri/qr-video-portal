@@ -18,7 +18,7 @@ export function getSheetsClient() {
 export const SHEET_ID = process.env.GOOGLE_SHEET_ID!;
 
 export const RANGES = {
-  registrations: 'registrations!A:M',
+  registrations: 'registrations!A:Q',
   analytics: 'analytics!A:E',
   // A:Z so columns added later (e.g. updated_at) are read; columns are matched by header name
   chapters: 'chapters!A:Z',
