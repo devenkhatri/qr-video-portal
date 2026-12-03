@@ -20,8 +20,9 @@ export const SHEET_ID = process.env.GOOGLE_SHEET_ID!;
 export const RANGES = {
   registrations: 'registrations!A:M',
   analytics: 'analytics!A:E',
-  chapters: 'chapters!A:J',
-  points: 'points!A:P',
+  // A:Z so columns added later (e.g. updated_at) are read; columns are matched by header name
+  chapters: 'chapters!A:Z',
+  points: 'points!A:Z',
   quiz: 'quiz!A:M',
   quizAttempts: 'quiz_attempts!A:K',
 } as const;

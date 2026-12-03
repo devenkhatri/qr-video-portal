@@ -9,6 +9,8 @@ export interface RawChapter {
   titles: Partial<Record<Lang, string>>;
   descriptions: Partial<Record<Lang, string>>;
   icon: string;
+  /** ISO time of the last edit made through the admin screen; '' if never stamped. */
+  updatedAt: string;
 }
 
 /** Raw, all-language point as stored in the sheet. */
@@ -20,6 +22,8 @@ export interface RawPoint {
   texts: Partial<Record<Lang, string>>;
   images: Partial<Record<Lang, string[]>>; // image URLs per language
   videos: Partial<Record<Lang, string>>; // YouTube IDs per language
+  /** ISO time of the last edit made through the admin screen; '' if never stamped. */
+  updatedAt: string;
 }
 
 export type OptionKey = 'a' | 'b' | 'c' | 'd';
