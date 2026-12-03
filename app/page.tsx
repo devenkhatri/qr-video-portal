@@ -4,6 +4,7 @@ import { cookies } from 'next/headers';
 import { getIronSession } from 'iron-session';
 import { sessionOptions, SessionData } from '@/lib/session';
 import { HOME } from '@/lib/homeContent';
+import { SITE_NAME } from '@/lib/site';
 import SiteHeader from '@/components/SiteHeader';
 import SiteFooter from '@/components/SiteFooter';
 import { IconCheck, IconChevron } from '@/components/admin/icons';
@@ -12,7 +13,7 @@ import styles from './page.module.css';
 export const dynamic = 'force-dynamic';
 
 export const metadata: Metadata = {
-  title: 'Community Oncology: Capacity Building Program to Bridge Gaps in Cancer Care',
+  title: `${SITE_NAME}: Capacity Building Program to Bridge Gaps in Cancer Care`,
   description:
     'A free, multilingual cancer education and support program for patients, families, health workers, hospitals and districts. Read the guidebook in Gujarati, Hindi or English.',
 };

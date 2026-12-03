@@ -24,7 +24,9 @@ const notoDevanagari = Noto_Sans_Devanagari({
   variable: '--font-noto-devanagari',
 });
 
-const siteUrl = process.env.NEXT_PUBLIC_APP_URL || 'https://qr-video-portal-dr.vercel.app';
+const siteUrl =
+  process.env.NEXT_PUBLIC_APP_URL ||
+  (process.env.VERCEL_PROJECT_PRODUCTION_URL ? `https://${process.env.VERCEL_PROJECT_PRODUCTION_URL}` : 'http://localhost:3000');
 
 export const metadata: Metadata = {
   metadataBase: new URL(siteUrl),

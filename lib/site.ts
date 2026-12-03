@@ -1,5 +1,8 @@
-/** Single source for the product name shown in the header and page metadata. */
-export const SITE_NAME = 'Community Oncology';
+/**
+ * Single source for the product name shown in the header, page metadata, share text and docs.
+ * Set NEXT_PUBLIC_SITE_NAME to rebrand (NEXT_PUBLIC_ so client components get it; rebuild to apply).
+ */
+export const SITE_NAME = process.env.NEXT_PUBLIC_SITE_NAME || 'Onco Care';
 export const SITE_TAGLINE = 'Patient & caregiver guide';
 export const SITE_DESCRIPTION =
   'A multilingual guide for patients, caregivers and health workers, with chapters, images and videos.';

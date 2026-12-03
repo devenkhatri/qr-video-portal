@@ -1,9 +1,11 @@
+import { SITE_NAME } from './site';
+
 /**
  * Homepage copy, taken from "Community Oncology - For Homepage.docx".
  * Kept in one place so it can be edited (or translated) without touching the layout.
  */
 export const HOME = {
-  eyebrow: 'Community Oncology',
+  eyebrow: SITE_NAME,
   title: 'Capacity Building Program to Bridge Gaps in Cancer Care',
   tagline: 'Education & Support for Everyone - Anywhere!',
   helpline: { label: 'Cancer Helpline', number: '+91 9099902211', tel: '+919099902211' },
