@@ -17,6 +17,12 @@ export default function SiteFooter({ lang = 'gu' }: SiteFooterProps) {
         <p className={styles.disclaimer} lang={lang}>{t.disclaimer}</p>
         <div className={styles.meta}>
           <span>© {new Date().getFullYear()} {SITE_NAME}</span>
+          <span className={styles.credit}>
+            Developed by{' '}
+            <a href="https://dhimahitechnolabs.com" target="_blank" rel="noopener noreferrer">
+              Dhīmahi Technolabs
+            </a>
+          </span>
           <Link href="/admin/login" className={styles.admin} lang={lang}>{t.adminLogin}</Link>
         </div>
       </div>

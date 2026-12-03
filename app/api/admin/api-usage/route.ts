@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { getRecentCalls, getUsageSummary } from '@/lib/apiLog';
+import { getRecentCalls, getUsageSummary, pruneOldLogsDaily } from '@/lib/apiLog';
 import { adminFail, NO_STORE, requireAdmin } from '@/lib/partnerApi/adminHttp';
+import { getActiveAlerts } from '@/lib/partnerApi/alerts';
 import { PartnerError } from '@/lib/partnerApi/partners';
 
 export const dynamic = 'force-dynamic';
@@ -21,7 +22,7 @@ export async function GET(req: NextRequest) {
     const from = new Date(to.getTime() - days * 86_400_000);
     const partnerId = sp.get('partner') || null;
 
-    const [summary, recent] = await Promise.all([
+    const [summary, recent, alerts] = await Promise.all([
       getUsageSummary({ from, to, partnerId }),
       getRecentCalls({
         from,
@@ -31,8 +32,14 @@ export async function GET(req: NextRequest) {
         endpoint: sp.get('endpoint') || null,
         limit: 100,
       }),
+      // A failed alert check shouldn't take the whole dashboard down; null shows as "couldn't check"
+      getActiveAlerts().catch(err => {
+        console.error('[api-usage] alert check failed:', err);
+        return null;
+      }),
+      pruneOldLogsDaily().catch(() => {}),
     ]);
-    return NextResponse.json({ range, from, to, summary, recent }, { headers: NO_STORE });
+    return NextResponse.json({ range, from, to, summary, recent, alerts }, { headers: NO_STORE });
   } catch (error) {
     return adminFail(error, 'GET usage');
   }

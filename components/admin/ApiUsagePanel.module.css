@@ -63,3 +63,31 @@
   .grid2 { grid-template-columns: 1fr 1fr; }
   .chart { height: 300px; }
 }
+
+/* "Needs attention": live checks, independent of the selected range */
+.allClear { display: flex; align-items: center; gap: var(--space-2); margin-bottom: var(--space-4); color: #58d68d; font-size: 0.88rem; }
+.alertsCard { padding: var(--space-4); margin-bottom: var(--space-4); border-color: rgba(243, 156, 18, 0.35); }
+.alerts { list-style: none; padding: 0; margin: var(--space-3) 0 0; display: grid; gap: var(--space-3); }
+.alert {
+  display: flex; flex-direction: column; gap: var(--space-3);
+  padding: var(--space-3) var(--space-4);
+  border-radius: var(--radius-md);
+  border-left: 4px solid;
+  background: rgba(255, 255, 255, 0.03);
+}
+.alert_critical { border-left-color: #E74C3C; background: rgba(231, 76, 60, 0.08); }
+.alert_warning { border-left-color: #F39C12; }
+.alert_info { border-left-color: var(--color-primary); }
+.alertText { display: grid; gap: 2px; min-width: 0; font-size: 0.88rem; color: var(--color-text-muted); }
+.alertText strong { color: var(--color-text); font-size: 0.95rem; overflow-wrap: anywhere; }
+.alertSeverity { font-size: 0.7rem; font-weight: 750; letter-spacing: 0.06em; text-transform: uppercase; }
+.alert_critical .alertSeverity { color: #ff7b6e; }
+.alert_warning .alertSeverity { color: #f5b041; }
+.alert_info .alertSeverity { color: var(--color-primary); }
+.alertAction { align-self: flex-start; flex: none; text-decoration: none; }
+.anchor { scroll-margin-top: 84px; }
+
+@media (min-width: 640px) {
+  .alert { flex-direction: row; align-items: center; justify-content: space-between; }
+  .alertAction { align-self: center; }
+}

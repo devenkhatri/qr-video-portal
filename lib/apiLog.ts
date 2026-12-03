@@ -154,6 +154,24 @@ export async function getTokenLastUsed(): Promise<Record<string, string>> {
   return Object.fromEntries(((data ?? []) as { token_id: string; last_used: string }[]).map(r => [r.token_id, r.last_used]));
 }
 
+let lastPruneAt = 0;
+
+/**
+ * Deletes call logs older than 90 days and stale rate counters, at most once a day per server
+ * instance. Run from the admin usage page instead of a scheduler, so there's nothing extra to host.
+ * If nobody opens the dashboard for a while, old logs just wait until the next visit.
+ */
+export async function pruneOldLogsDaily(): Promise<void> {
+  const db = getSupabase();
+  if (!db || Date.now() - lastPruneAt < 24 * 60 * 60 * 1000) return;
+  lastPruneAt = Date.now();
+  const { error } = await db.rpc('prune_api_data');
+  if (error) {
+    lastPruneAt = 0; // try again on the next visit
+    console.error('[apiLog] prune_api_data failed:', error.message);
+  }
+}
+
 export async function getRecentAudit(limit = 30) {
   const db = getSupabase();
   if (!db) return [];
