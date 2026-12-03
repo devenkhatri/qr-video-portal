@@ -2,13 +2,15 @@
 
 import { useCallback, useEffect, useState } from 'react';
 import { usePathname, useRouter, useSearchParams } from 'next/navigation';
-import AdminShell, { type AdminTab } from './AdminShell';
+import AdminShell, { ADMIN_TABS, type AdminTab } from './AdminShell';
 import AnalyticsPanel from './AnalyticsPanel';
+import ApiUsagePanel from './ApiUsagePanel';
 import ChaptersPanel from './ChaptersPanel';
 import ContentPanel from './ContentPanel';
+import PartnersPanel from './PartnersPanel';
 import UsersPanel from './UsersPanel';
 
-const TABS: AdminTab[] = ['analytics', 'users', 'chapters', 'content'];
+const TABS: AdminTab[] = ADMIN_TABS.map(t => t.id);
 
 /**
  * Admin entry point. The active section lives in the URL (?tab=content), so a refresh or a shared
@@ -58,6 +60,8 @@ export default function AdminDashboard() {
         <ChaptersPanel baseUrl={baseUrl} refreshKey={refreshKey} onFetchingChange={setFetching} />
       )}
       {active === 'content' && <ContentPanel refreshKey={refreshKey} onFetchingChange={setFetching} />}
+      {active === 'partners' && <PartnersPanel refreshKey={refreshKey} onFetchingChange={setFetching} />}
+      {active === 'api' && <ApiUsagePanel refreshKey={refreshKey} onFetchingChange={setFetching} />}
     </AdminShell>
   );
 }
