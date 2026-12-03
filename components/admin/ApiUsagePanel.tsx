@@ -1,6 +1,7 @@
 'use client';
 
 import { useCallback, useEffect, useMemo, useState } from 'react';
+import Link from 'next/link';
 import { Chart as ChartJS, CategoryScale, LinearScale, BarElement, Tooltip, Legend, type ChartOptions } from 'chart.js';
 import { Bar } from 'react-chartjs-2';
 import ui from '../ui.module.css';
@@ -34,7 +35,18 @@ interface Call {
   endpoint: string; lang: string | null; status: number; latency_ms: number; ip: string | null; error_code: string | null;
 }
 
-interface UsageResponse { from: string; to: string; summary: Summary; recent: Call[] }
+interface Alert {
+  kind: 'error-spike' | 'auth-failures' | 'rate-limited' | 'token-expiring';
+  severity: 'critical' | 'warning' | 'info';
+  title: string;
+  detail: string;
+  partnerId?: string;
+}
+
+/** `alerts` is null when the check couldn't run (logs not configured, or the query failed). */
+interface UsageResponse { from: string; to: string; summary: Summary; recent: Call[]; alerts: Alert[] | null }
+
+const SEVERITY_LABEL: Record<Alert['severity'], string> = { critical: 'Critical', warning: 'Warning', info: 'Heads-up' };
 
 // ---------- Time buckets (IST, matching the SQL) ----------
 
@@ -150,6 +162,16 @@ export default function ApiUsagePanel({ refreshKey, onFetchingChange }: { refres
 
   const t = s?.totals;
 
+  /** Narrows the dashboard to the calls behind an alert. */
+  const investigate = (a: Alert) => {
+    setRange('24h');
+    setEndpoint('');
+    if (a.kind === 'error-spike') { setPartner(''); setStatus('5xx'); }
+    if (a.kind === 'auth-failures') { setPartner(''); setStatus('401'); }
+    if (a.kind === 'rate-limited') { setPartner(a.partnerId ?? ''); setStatus('429'); }
+    document.getElementById('recent-calls')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  };
+
   return (
     <div className={ui.fadeUp}>
       <div className={styles.pageHead}>
@@ -184,6 +206,34 @@ export default function ApiUsagePanel({ refreshKey, onFetchingChange }: { refres
         </div>
       ) : t && s ? (
         <>
+          {data!.alerts === null ? null : data!.alerts.length === 0 ? (
+            <p className={styles.allClear} role="status">
+              <span aria-hidden="true">✓</span> No issues right now. Checks the last 15 minutes and hour, and tokens expiring within 7 days.
+            </p>
+          ) : (
+            <section className={`${ui.card} ${styles.alertsCard}`} aria-labelledby="alerts-h">
+              <h2 id="alerts-h" className={ui.cardTitle}>Needs attention ({data!.alerts.length})</h2>
+              <ul className={styles.alerts}>
+                {data!.alerts.map(a => (
+                  <li key={`${a.kind}-${a.partnerId ?? a.title}`} className={`${styles.alert} ${styles[`alert_${a.severity}`]}`}>
+                    <div className={styles.alertText}>
+                      <span className={styles.alertSeverity}>{SEVERITY_LABEL[a.severity]}</span>
+                      <strong>{a.title}</strong>
+                      <span>{a.detail}</span>
+                    </div>
+                    {a.kind === 'token-expiring' ? (
+                      <Link href="/admin?tab=partners" className={`${ui.btn} ${ui.btnSecondary} ${styles.alertAction}`}>Manage tokens</Link>
+                    ) : (
+                      <button type="button" className={`${ui.btn} ${ui.btnSecondary} ${styles.alertAction}`} onClick={() => investigate(a)}>
+                        Show calls
+                      </button>
+                    )}
+                  </li>
+                ))}
+              </ul>
+            </section>
+          )}
+
           <div className={styles.kpis}>
             <div className={`${ui.card} ${styles.kpi}`}>
               <span className={styles.kpiLabel}>Calls</span>
@@ -284,7 +334,7 @@ export default function ApiUsagePanel({ refreshKey, onFetchingChange }: { refres
             </div>
           )}
 
-          <section className={`${ui.card} ${styles.tableCard}`}>
+          <section id="recent-calls" className={`${ui.card} ${styles.tableCard} ${styles.anchor}`}>
             <div className={styles.recentHead}>
               <h2 className={ui.cardTitle}>Recent calls</h2>
               <div className={styles.filters}>

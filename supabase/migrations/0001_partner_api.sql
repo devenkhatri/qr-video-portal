@@ -1,4 +1,4 @@
--- Partner Content API: call logs, rate-limit counters, admin audit log, alert de-duplication.
+-- Partner Content API: call logs, rate-limit counters, admin audit log.
 -- Partners and tokens themselves live in Google Sheets (tabs `api_partners`, `api_tokens`).
 -- Only the server talks to these tables, using the service-role key. RLS is on with no policies,
 -- so the public anon key can read and write nothing.
@@ -74,13 +74,7 @@ create table if not exists admin_audit (
 create index if not exists admin_audit_ts_idx on admin_audit (ts desc);
 alter table admin_audit enable row level security;
 
-create table if not exists alert_state (
-  key          text primary key,
-  last_sent_at timestamptz not null
-);
-alter table alert_state enable row level security;
-
--- Housekeeping, called by the alert cron: keep 90 days of call logs and 2 days of rate counters.
+-- Housekeeping, run daily from the admin API usage page: keep 90 days of call logs and 2 days of rate counters.
 create or replace function prune_api_data(p_keep_days int default 90)
 returns void
 language sql
