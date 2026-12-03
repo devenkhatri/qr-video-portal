@@ -119,7 +119,9 @@
   inset: auto 0 0 0;
   z-index: 60;
   display: grid;
-  grid-template-columns: repeat(4, 1fr);
+  /* One equal column per tab, however many there are */
+  grid-auto-flow: column;
+  grid-auto-columns: 1fr;
   padding-bottom: env(safe-area-inset-bottom);
   background: rgba(14, 20, 36, 0.92);
   backdrop-filter: blur(16px);
@@ -179,7 +181,9 @@
     align-items: center;
     gap: var(--space-2);
     min-height: 40px;
-    padding: 0 var(--space-4);
+    padding: 0 var(--space-3);
+    flex: none;
+    white-space: nowrap;
     border: 0;
     border-radius: var(--radius-md);
     background: transparent;
@@ -203,6 +207,12 @@
 
   .content { padding: var(--space-8) var(--space-6) var(--space-12); }
   .bottomNav { display: none; }
+}
+
+/* Six tabs need the room between 768 and 1100px: drop the brand name and the sign-out label there */
+@media (min-width: 768px) and (max-width: 1099px) {
+  .brandText, .signOutText { display: none; }
+  .topInner { gap: var(--space-3); }
 }
 
 @media (prefers-reduced-motion: reduce) {
