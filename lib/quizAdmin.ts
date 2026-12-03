@@ -1,7 +1,7 @@
 import { getSheetsClient, SHEET_ID } from './sheets';
 import { LANGUAGES, type Lang } from './languages';
 import { invalidateGuideCache } from './guide';
-import { ContentError, isDemoMode } from './guideAdmin';
+import { ContentError, isDemoMode, touchPoint } from './guideAdmin';
 import type { OptionKey } from '@/types/guide';
 import type { AdminQuestion, QuizCounts } from '@/types/quizAdmin';
 
@@ -148,4 +148,6 @@ export async function saveQuestions(pointId: string, chapterId: string, lang: La
   }
   await sheets.spreadsheets.values.clear({ spreadsheetId: SHEET_ID, range: `quiz!A${values.length + 2}:M` });
   invalidateGuideCache();
+  // Quiz questions are part of the partner API's point output, so a quiz edit is a point change
+  await touchPoint(pointId).catch(e => console.error('Could not stamp point after quiz save', pointId, e));
 }

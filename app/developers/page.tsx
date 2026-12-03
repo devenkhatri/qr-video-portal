@@ -238,6 +238,19 @@ export default async function DevelopersPage() {
         "youtubeId": "abc123XYZ_0",
         "url": "https://www.youtube.com/watch?v=abc123XYZ_0"
       },
+      "questions": [
+        {
+          "id": "diagnosis-1-q1",
+          "order": 1,
+          "question": "Which test confirms a cancer diagnosis?",
+          "options": [
+            { "key": "a", "text": "Biopsy" },
+            { "key": "b", "text": "Blood pressure check" }
+          ],
+          "correct": "a",
+          "explanation": "A biopsy examines a tissue sample under a microscope."
+        }
+      ],
       "updatedAt": "2026-11-28T09:14:03.000Z"
     }
   ]
@@ -397,6 +410,12 @@ export default async function DevelopersPage() {
                   <strong>Strictly per language.</strong> There is no fallback to another language. A chapter without a
                   title in your language is not listed, and a point with nothing in your language is left out. Fields with
                   no text are empty strings.
+                </li>
+                <li>
+                  <strong>Quiz.</strong> Each point has a <code>questions</code> array of multiple-choice questions in the
+                  requested language (empty when there are none). <code>correct</code> is the <code>key</code> of the right
+                  option; show <code>explanation</code> after the answer. Editing a quiz updates the point&apos;s{' '}
+                  <code>updatedAt</code>, so <code>/changes</code> reports it.
                 </li>
                 <li>
                   <strong>Text</strong> is plain text (no HTML). Keep line breaks as they are.

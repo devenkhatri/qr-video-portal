@@ -204,9 +204,9 @@ function pick(values: Partial<Record<Lang, string>>, lang: Lang): string {
  * below, this applies no cross-language fallback, so a partner never receives a language they
  * weren't granted.
  */
-export async function getRawContent(): Promise<{ chapters: RawChapter[]; points: RawPoint[] }> {
-  const { chapters, points } = await getGuideData();
-  return { chapters, points };
+export async function getRawContent(): Promise<{ chapters: RawChapter[]; points: RawPoint[]; questions: RawQuestion[] }> {
+  const { chapters, points, questions } = await getGuideData();
+  return { chapters, points, questions };
 }
 
 /** Languages that have at least one chapter title in the sheet. */

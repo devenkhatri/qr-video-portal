@@ -401,6 +401,15 @@ export async function updatePoint(id: string, input: PointInput): Promise<void> 
   invalidateGuideCache();
 }
 
+/** Marks a point as changed without editing it, e.g. when its quiz changes, so the partner change feed reports it. */
+export async function touchPoint(id: string): Promise<void> {
+  const { headers, rows } = await readTab('points');
+  const row = rows.find(r => r.cells.point_id === id);
+  if (!row) return;
+  await updateRow('points', headers, row, stamp());
+  invalidateGuideCache();
+}
+
 export async function setActive(kind: 'chapter' | 'point', id: string, active: boolean): Promise<void> {
   const tab: Tab = kind === 'chapter' ? 'chapters' : 'points';
   const idKey = kind === 'chapter' ? 'chapter_id' : 'point_id';

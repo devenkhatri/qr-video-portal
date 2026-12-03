@@ -1,13 +1,13 @@
 import { getRawContent } from '@/lib/guide';
 import { getContentIndexForFeed } from '@/lib/guideAdmin';
 import type { Lang } from '@/lib/languages';
-import type { RawChapter, RawPoint } from '@/types/guide';
+import type { OptionKey, RawChapter, RawPoint, RawQuestion } from '@/types/guide';
 
 /**
  * Partner-facing shapes. These are a public contract (documented on /developers), so change them
  * only by adding fields; anything else needs a /v2.
  *
- * Content is strictly per language: no fallback to another language. A chapter without a title in
+ * Content is strictly per language: no fallback to another language (quiz questions included). A chapter without a title in
  * the requested language is left out, and so is a point with no heading, text, image or video in it.
  */
 
@@ -21,6 +21,16 @@ export interface ApiChapter {
   updatedAt: string | null;
 }
 
+export interface ApiQuizQuestion {
+  id: string;
+  order: number;
+  question: string;
+  options: { key: OptionKey; text: string }[];
+  /** Key of the correct option. */
+  correct: OptionKey;
+  explanation: string;
+}
+
 export interface ApiPoint {
   id: string;
   chapterId: string;
@@ -29,6 +39,8 @@ export interface ApiPoint {
   text: string;
   images: string[];
   video: { youtubeId: string; url: string } | null;
+  /** Multiple-choice questions for this point in the requested language; empty when there are none. */
+  questions: ApiQuizQuestion[];
   updatedAt: string | null;
 }
 
@@ -36,7 +48,13 @@ function hasPointContent(p: RawPoint, lang: Lang): boolean {
   return Boolean(p.headings[lang] || p.texts[lang] || p.images[lang]?.length || p.videos[lang]);
 }
 
-function toApiPoint(p: RawPoint, lang: Lang): ApiPoint {
+function toApiQuestions(pointId: string, lang: Lang, questions: RawQuestion[]): ApiQuizQuestion[] {
+  return questions
+    .filter(q => q.pointId === pointId && q.lang === lang)
+    .map(q => ({ id: q.id, order: q.order, question: q.question, options: q.options, correct: q.correct, explanation: q.explanation }));
+}
+
+function toApiPoint(p: RawPoint, lang: Lang, questions: RawQuestion[]): ApiPoint {
   const youtubeId = p.videos[lang];
   return {
     id: p.id,
@@ -47,6 +65,7 @@ function toApiPoint(p: RawPoint, lang: Lang): ApiPoint {
     // Original image URLs (not our /_next/image optimiser) so partners don't consume our image quota
     images: p.images[lang] ?? [],
     video: youtubeId ? { youtubeId, url: `https://www.youtube.com/watch?v=${youtubeId}` } : null,
+    questions: toApiQuestions(p.id, lang, questions),
     updatedAt: p.updatedAt || null,
   };
 }
@@ -69,21 +88,21 @@ export async function listChapters(lang: Lang): Promise<ApiChapter[]> {
 }
 
 export async function getChapter(id: string, lang: Lang): Promise<{ chapter: ApiChapter; points: ApiPoint[] } | null> {
-  const { chapters, points } = await getRawContent();
+  const { chapters, points, questions } = await getRawContent();
   const c = chapters.find(ch => ch.id === id && ch.titles[lang]);
   if (!c) return null;
   return {
     chapter: toApiChapter(c, points, lang),
-    points: points.filter(p => p.chapterId === id && hasPointContent(p, lang)).map(p => toApiPoint(p, lang)),
+    points: points.filter(p => p.chapterId === id && hasPointContent(p, lang)).map(p => toApiPoint(p, lang, questions)),
   };
 }
 
 export async function getPoint(id: string, lang: Lang): Promise<ApiPoint | null> {
-  const { chapters, points } = await getRawContent();
+  const { chapters, points, questions } = await getRawContent();
   const p = points.find(pt => pt.id === id);
   // A point is only reachable when its chapter is visible in this language too
   if (!p || !hasPointContent(p, lang) || !chapters.some(c => c.id === p.chapterId && c.titles[lang])) return null;
-  return toApiPoint(p, lang);
+  return toApiPoint(p, lang, questions);
 }
 
 // ---------- Change feed ----------
