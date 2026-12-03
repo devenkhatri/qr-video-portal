@@ -90,6 +90,7 @@ function buildChapters(rows: SheetRow[]): RawChapter[] {
       titles: perLang(r, 'title'),
       descriptions: perLang(r, 'description'),
       icon: r.icon || '',
+      updatedAt: r.updated_at || '',
     }))
     .sort((a, b) => a.order - b.order);
 }
@@ -105,6 +106,7 @@ function buildPoints(rows: SheetRow[]): RawPoint[] {
       texts: perLang(r, 'text'),
       images: parseImagesByLang(r),
       videos: parseVideos(r),
+      updatedAt: r.updated_at || '',
     }))
     .sort((a, b) => a.order - b.order);
 }
@@ -195,6 +197,16 @@ function pick(values: Partial<Record<Lang, string>>, lang: Lang): string {
     if (values[code]) return values[code]!;
   }
   return '';
+}
+
+/**
+ * Visible chapters and points with every language, for the partner API. Unlike the reader helpers
+ * below, this applies no cross-language fallback, so a partner never receives a language they
+ * weren't granted.
+ */
+export async function getRawContent(): Promise<{ chapters: RawChapter[]; points: RawPoint[] }> {
+  const { chapters, points } = await getGuideData();
+  return { chapters, points };
 }
 
 /** Languages that have at least one chapter title in the sheet. */

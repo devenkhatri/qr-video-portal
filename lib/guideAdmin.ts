@@ -88,6 +88,8 @@ function toRowValues(headers: string[], existing: Cells, updates: Cells, tab: Ta
     if (headers.includes(key)) continue;
     // `active` is optional (blank = visible); anything else missing is a setup problem
     if (key === 'active' && value.toUpperCase() === 'TRUE') continue;
+    // `updated_at` feeds the partner API change feed; until the column exists, edits just aren't stamped
+    if (key === 'updated_at') continue;
     if (value === '') continue;
     throw new ContentError(`The "${tab}" tab has no "${key}" column. Add it to the header row first.`, 500);
   }
@@ -162,6 +164,8 @@ function toPoint(r: SheetRow): AdminPoint {
 }
 
 const byOrder = <T extends { order: number }>(a: T, b: T) => a.order - b.order;
+
+const stamp = (): Cells => ({ updated_at: new Date().toISOString() });
 
 // ---------- Validation ----------
 
@@ -278,6 +282,44 @@ export async function getAdminContent(): Promise<AdminContent> {
   };
 }
 
+export interface FeedEntry {
+  id: string;
+  chapterId: string;
+  active: boolean;
+  updatedAt: string;
+}
+
+/**
+ * Every chapter and point (hidden ones too) with its `updated_at`, for the partner change feed.
+ * A point counts as hidden when its chapter is hidden, since partners can't fetch it either way.
+ * Rows never stamped get '' and are treated as unchanged since the epoch by the caller.
+ */
+export async function getContentIndexForFeed(): Promise<{ chapters: FeedEntry[]; points: FeedEntry[] }> {
+  const rows = isDemoMode()
+    ? null
+    : await Promise.all([readTab('chapters'), readTab('points')]).then(([c, p]) => ({ c: c.rows, p: p.rows }));
+  const demo = rows ? null : demoContent();
+
+  const chapterCells: Cells[] = rows ? rows.c.map(r => r.cells) : demo!.chapters.map(c => ({ chapter_id: c.id, active: String(c.active) }));
+  const pointCells: Cells[] = rows
+    ? rows.p.map(r => r.cells)
+    : demo!.points.map(p => ({ point_id: p.id, chapter_id: p.chapterId, active: String(p.active) }));
+
+  const chapters = chapterCells
+    .filter(c => c.chapter_id)
+    .map(c => ({ id: c.chapter_id, chapterId: c.chapter_id, active: isActive(c.active), updatedAt: c.updated_at || '' }));
+  const visibleChapters = new Set(chapters.filter(c => c.active).map(c => c.id));
+  const points = pointCells
+    .filter(c => c.point_id)
+    .map(c => ({
+      id: c.point_id,
+      chapterId: c.chapter_id,
+      active: isActive(c.active) && visibleChapters.has(c.chapter_id),
+      updatedAt: c.updated_at || '',
+    }));
+  return { chapters, points };
+}
+
 export async function createChapter(input: ChapterInput): Promise<AdminChapter> {
   const { headers, rows } = await readTab('chapters');
   const taken = new Set(rows.map(r => r.cells.chapter_id));
@@ -293,6 +335,7 @@ export async function createChapter(input: ChapterInput): Promise<AdminChapter> 
     icon: input.icon,
     ...langCells('title', input.titles),
     ...langCells('description', input.descriptions),
+    ...stamp(),
   };
   await appendRow('chapters', headers, cells);
   invalidateGuideCache();
@@ -309,6 +352,7 @@ export async function updateChapter(id: string, input: ChapterInput): Promise<vo
     icon: input.icon,
     ...langCells('title', input.titles),
     ...langCells('description', input.descriptions),
+    ...stamp(),
   });
   invalidateGuideCache();
 }
@@ -333,6 +377,7 @@ export async function createPoint(input: PointInput): Promise<AdminPoint> {
     ...langCells('heading', input.headings),
     ...langCells('text', input.texts),
     ...langCells('video_url', input.videoUrls),
+    ...stamp(),
   };
   await appendRow('points', points.headers, cells);
   invalidateGuideCache();
@@ -351,6 +396,7 @@ export async function updatePoint(id: string, input: PointInput): Promise<void> 
     ...langCells('heading', input.headings),
     ...langCells('text', input.texts),
     ...langCells('video_url', input.videoUrls),
+    ...stamp(),
   });
   invalidateGuideCache();
 }
@@ -362,7 +408,7 @@ export async function setActive(kind: 'chapter' | 'point', id: string, active: b
   const row = rows.find(r => r.cells[idKey] === id);
   if (!row) throw new ContentError(`${kind === 'chapter' ? 'Chapter' : 'Point'} not found.`, 404);
 
-  await updateRow(tab, headers, row, { active: active ? 'TRUE' : 'FALSE' });
+  await updateRow(tab, headers, row, { active: active ? 'TRUE' : 'FALSE', ...stamp() });
   invalidateGuideCache();
 }
 
@@ -391,10 +437,16 @@ export async function moveItem(kind: 'chapter' | 'point', id: string, direction:
   const orderCol = headers.indexOf('order');
   if (orderCol === -1) throw new ContentError(`The "${tab}" tab has no "order" column.`, 500);
 
+  // A new position is a change partners should pick up, so renumbered rows are stamped too
+  const updatedCol = headers.indexOf('updated_at');
+  const now = new Date().toISOString();
   const data = siblings
     .map((r, i) => ({ r, n: i + 1 }))
     .filter(({ r, n }) => Number(r.cells.order) !== n)
-    .map(({ r, n }) => ({ range: `${tab}!${colLetter(orderCol)}${r.rowNumber}`, values: [[n]] }));
+    .flatMap(({ r, n }) => [
+      { range: `${tab}!${colLetter(orderCol)}${r.rowNumber}`, values: [[n]] as (string | number)[][] },
+      ...(updatedCol === -1 ? [] : [{ range: `${tab}!${colLetter(updatedCol)}${r.rowNumber}`, values: [[now]] }]),
+    ]);
 
   if (data.length > 0) {
     await getSheetsClient().spreadsheets.values.batchUpdate({
