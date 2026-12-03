@@ -5,6 +5,7 @@ import Link from 'next/link';
 import RegistrationForm from '@/components/RegistrationForm';
 import SiteHeader from '@/components/SiteHeader';
 import SiteFooter from '@/components/SiteFooter';
+import ScreeningBanner from '@/components/ScreeningBanner';
 import QrModal, { type QrTarget } from '@/components/QrModal';
 import ImageLightbox from '@/components/ImageLightbox';
 import { optimizedImageSrc } from '@/lib/imageUrl';
@@ -112,6 +113,7 @@ export default function PointClient({
   return (
     <>
       {header}
+      <ScreeningBanner lang={lang} />
       <main id="main" className={styles.main} style={{ '--accent': accentFor(chapter.order) } as CSSProperties}>
         <article lang={lang} className={styles.article}>
           {/* Where am I, plus reader tools */}

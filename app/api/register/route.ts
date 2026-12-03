@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { getSheetsClient, SHEET_ID, RANGES } from '@/lib/sheets';
 import { normalizeMobile } from '@/lib/mobile';
+import { screeningFromRow, setScreeningCookies, type ScreeningStatus } from '@/lib/screeningSheet';
 
 export async function POST(req: NextRequest) {
   try {
@@ -58,12 +59,12 @@ export async function POST(req: NextRequest) {
         path: '/',
         sameSite: 'lax',
       });
-      res.cookies.set('qr_user_name', encodeURIComponent(name || ''), {
+      res.cookies.set('qr_user_name', name || '', {
         maxAge: 31536000,
         path: '/',
         sameSite: 'lax',
       });
-      res.cookies.set('qr_user_role', encodeURIComponent(effectiveUserType), {
+      res.cookies.set('qr_user_role', effectiveUserType, {
         maxAge: 31536000,
         path: '/',
         sameSite: 'lax',
@@ -76,6 +77,8 @@ export async function POST(req: NextRequest) {
     // Check for existing registration with the same mobile number to avoid duplicate entries
     let existingRowIndex = -1;
     let existingSource = '';
+    // Screening (cols N:Q) is never overwritten by re-registering; restore it on this device
+    let existingScreening: ScreeningStatus | null = null;
     let effectiveUserId = userId;
 
     if (cleanMobile) {
@@ -93,6 +96,7 @@ export async function POST(req: NextRequest) {
             existingRowIndex = i + 1; // 1-based index for Google Sheets row
             if (row[0]) effectiveUserId = row[0];
             existingSource = row[11] || '';
+            existingScreening = screeningFromRow(row);
             break;
           }
         }
@@ -142,6 +146,7 @@ export async function POST(req: NextRequest) {
     }
 
     const res = NextResponse.json({ success: true, userId: effectiveUserId, name });
+    setScreeningCookies(res, existingScreening);
     res.cookies.set('qr_user_registered', 'true', {
       maxAge: 31536000,
       path: '/',
@@ -157,12 +162,12 @@ export async function POST(req: NextRequest) {
       path: '/',
       sameSite: 'lax',
     });
-    res.cookies.set('qr_user_name', encodeURIComponent(name || ''), {
+    res.cookies.set('qr_user_name', name || '', {
       maxAge: 31536000,
       path: '/',
       sameSite: 'lax',
     });
-    res.cookies.set('qr_user_role', encodeURIComponent(effectiveUserType), {
+    res.cookies.set('qr_user_role', effectiveUserType, {
       maxAge: 31536000,
       path: '/',
       sameSite: 'lax',

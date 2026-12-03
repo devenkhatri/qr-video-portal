@@ -6,6 +6,9 @@ import { getClientCookie, setClientCookie } from '@/lib/mobile';
 
 export type GateState = 'loading' | 'form' | 'open';
 
+/** Fired after a visitor registers or signs in on this page. */
+export const IDENTITY_CHANGED_EVENT = 'identity-changed';
+
 /**
  * Registration gate shared by every guidebook page that needs it.
  * Uses the same cookie/localStorage convention as the original watch page, so a visitor
@@ -39,7 +42,11 @@ export function useRegistrationGate() {
     }
   }, []);
 
-  const onRegistered = useCallback(() => setState('open'), []);
+  const onRegistered = useCallback(() => {
+    setState('open');
+    // The header (profile menu) stays mounted across the form -> content switch; tell it who signed in
+    window.dispatchEvent(new Event(IDENTITY_CHANGED_EVENT));
+  }, []);
 
   return { state, userId, onRegistered };
 }

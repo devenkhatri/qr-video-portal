@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { getSheetsClient, SHEET_ID, RANGES } from '@/lib/sheets';
+import { screeningFromRow, setScreeningCookies } from '@/lib/screeningSheet';
 import { normalizeMobile, isValidMobile } from '@/lib/mobile';
 
 export const dynamic = 'force-dynamic';
@@ -44,12 +45,12 @@ export async function POST(req: NextRequest) {
           path: '/',
           sameSite: 'lax',
         });
-        response.cookies.set('qr_user_name', encodeURIComponent('Dr. Sharma'), {
+        response.cookies.set('qr_user_name', 'Dr. Sharma', {
           maxAge: 31536000,
           path: '/',
           sameSite: 'lax',
         });
-        response.cookies.set('qr_user_role', encodeURIComponent('Oncologist'), {
+        response.cookies.set('qr_user_role', 'Oncologist', {
           maxAge: 31536000,
           path: '/',
           sameSite: 'lax',
@@ -79,6 +80,8 @@ export async function POST(req: NextRequest) {
       const userId = match[0];
       const name = match[1] || 'User';
 
+      // Restore the self-screening result on this device (the Sheet is the source of truth)
+      const screening = screeningFromRow(match);
       const res = NextResponse.json({
         exists: true,
         user: {
@@ -86,7 +89,9 @@ export async function POST(req: NextRequest) {
           name,
           mobile: match[4] || cleanMobile,
         },
+        screening,
       });
+      setScreeningCookies(res, screening);
 
       // Set long-lived cookie for 1 year
       res.cookies.set('qr_user_registered', 'true', {
@@ -104,12 +109,12 @@ export async function POST(req: NextRequest) {
         path: '/',
         sameSite: 'lax',
       });
-      res.cookies.set('qr_user_name', encodeURIComponent(name), {
+      res.cookies.set('qr_user_name', name, {
         maxAge: 31536000,
         path: '/',
         sameSite: 'lax',
       });
-      res.cookies.set('qr_user_role', encodeURIComponent(match[9] || ''), {
+      res.cookies.set('qr_user_role', match[9] || '', {
         maxAge: 31536000,
         path: '/',
         sameSite: 'lax',
