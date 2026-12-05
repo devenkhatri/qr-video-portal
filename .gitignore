@@ -36,3 +36,6 @@ yarn-error.log*
 next-env.d.ts
 
 /.playwright-mcp/
+
+# superpowers brainstorm/ledger scratch
+.superpowers/

@@ -2,7 +2,6 @@
 
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
-import { useRouter } from 'next/navigation';
 import RegistrationForm from '@/components/RegistrationForm';
 import SiteHeader from '@/components/SiteHeader';
 import { IconCheck, IconClose } from '@/components/admin/icons';
@@ -32,13 +31,13 @@ const LOCALE: Record<Lang, string> = { gu: 'gu-IN', hi: 'hi-IN', en: 'en-IN' };
 
 interface Props {
   lang: Lang;
+  introVideo: { id: string; fallback: boolean } | null;
   isAdmin: boolean;
   returnTo: string;
 }
 
-export default function ScreeningClient({ lang, isAdmin, returnTo }: Props) {
+export default function ScreeningClient({ lang, introVideo, isAdmin, returnTo }: Props) {
   const gate = useRegistrationGate();
-  const router = useRouter();
   const t = SCREENING_UI[lang];
   const [phase, setPhase] = useState<Phase>('loading');
   const [index, setIndex] = useState(0);
@@ -46,18 +45,14 @@ export default function ScreeningClient({ lang, isAdmin, returnTo }: Props) {
   const [result, setResult] = useState<Result | null>(null);
   const [error, setError] = useState('');
 
-  // Once registered: only Normal Person / Relative may continue. Show their saved result, otherwise the intro.
+  // Once registered: show the saved result, otherwise the intro.
   useEffect(() => {
     if (gate.state !== 'open') return;
     let cancelled = false;
 
-    // Anyone else (doctors, nurses, patients…) is sent back to where they came from
+    // Every role may take the screening; only Normal Person / Relative are prompted to by default
     const show = (s: ReturnType<typeof readScreeningState>) => {
       if (cancelled) return;
-      if (!s.applicable) {
-        router.replace(returnTo);
-        return;
-      }
       // Arriving here counts as the one-time prompt, so the guide pages won't redirect again
       markScreeningPrompted();
       if (s.done && s.score !== null && s.band) {
@@ -79,7 +74,7 @@ export default function ScreeningClient({ lang, isAdmin, returnTo }: Props) {
     return () => {
       cancelled = true;
     };
-  }, [gate.state, returnTo, router]);
+  }, [gate.state]);
 
   const header = (
     <SiteHeader lang={lang} isAdmin={isAdmin} back={{ href: returnTo, label: STRINGS[lang].chapters, icon: 'chapters' }} />
@@ -156,6 +151,20 @@ export default function ScreeningClient({ lang, isAdmin, returnTo }: Props) {
               <span className={styles.badge} aria-hidden="true">🩺</span>
               <h1 className={styles.title}>{t.title}</h1>
               <p className={styles.lead}>{t.intro}</p>
+              {introVideo && (
+                <>
+                  <div className={styles.video}>
+                    <iframe
+                      src={`https://www.youtube-nocookie.com/embed/${introVideo.id}?rel=0&modestbranding=1&playsinline=1`}
+                      title={t.title}
+                      loading="lazy"
+                      allow="accelerometer; encrypted-media; gyroscope; picture-in-picture"
+                      allowFullScreen
+                    />
+                  </div>
+                  {introVideo.fallback && t.videoNote && <p className={styles.videoNote}>{t.videoNote}</p>}
+                </>
+              )}
               <button type="button" className={styles.primary} onClick={start}>{t.start}</button>
               <Link href={returnTo} className={styles.later}>{t.later}</Link>
             </div>

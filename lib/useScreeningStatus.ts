@@ -7,6 +7,8 @@ import { isBand, needsScreening, SCREENING_COOKIES, type Band } from './screenin
 export interface ScreeningState {
   /** Cookies have been read (false during SSR and the first client render). */
   ready: boolean;
+  /** Registered on this device, whatever the role. */
+  registered: boolean;
   /** Registered on this device with a role that is asked to take the screening. */
   applicable: boolean;
   done: boolean;
@@ -19,6 +21,7 @@ export interface ScreeningState {
 
 const INITIAL: ScreeningState = {
   ready: false,
+  registered: false,
   applicable: false,
   done: false,
   score: null,
@@ -37,6 +40,7 @@ export function readScreeningState(): ScreeningState {
   const done = !Number.isNaN(score) && isBand(bandRaw);
   return {
     ready: true,
+    registered,
     applicable: registered && needsScreening(role),
     done,
     score: done ? score : null,

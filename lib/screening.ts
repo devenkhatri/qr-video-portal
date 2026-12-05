@@ -134,6 +134,20 @@ export const SCREENING_QUESTIONS: ScreeningQuestion[] = [
   },
 ];
 
+/** Chapter 2 point whose video introduces the self-screening. Read from the Sheet, so edits there apply. */
+export const SCREENING_INTRO_POINT_ID = 'signs-self-check-10';
+
+/** The reader's own-language video, else the Gujarati one (flagged so the page can say so), else none. */
+export function pickIntroVideo(
+  videos: Partial<Record<Lang, string>> | undefined,
+  lang: Lang,
+): { id: string; fallback: boolean } | null {
+  const own = videos?.[lang];
+  if (own) return { id: own, fallback: false };
+  const gu = videos?.gu;
+  return gu ? { id: gu, fallback: true } : null;
+}
+
 export const MAX_SCORE = SCREENING_QUESTIONS.reduce((s, q) => s + q.weight, 0);
 
 /** Roles that are asked to take the screening (values as stored in the Sheet). */
@@ -237,6 +251,8 @@ export const RECOMMENDED_TESTS: Record<Lang, { who: string; tests: string[] }> =
 interface ScreeningUi {
   title: string;
   intro: string;
+  /** Shown under the intro video when it is not in the reader's language. */
+  videoNote: string;
   start: string;
   later: string;
   yes: string;
@@ -258,6 +274,7 @@ interface ScreeningUi {
   menuScore: (score: number, band: string) => string;
   menuNotTaken: string;
   menuTake: string;
+  menuOptional: string;
   menuRetake: string;
   notRegistered: string;
 }
@@ -266,6 +283,7 @@ export const SCREENING_UI: Record<Lang, ScreeningUi> = {
   gu: {
     title: 'કેન્સર સ્વ-તપાસ',
     intro: 'ઘરે બેઠા 2 મિનિટમાં 13 સરળ પ્રશ્નોના હા/ના જવાબ આપો અને જાણો કે તમારે ટેસ્ટ કરાવવાની જરૂર છે કે નહીં.',
+    videoNote: '',
     start: 'શરૂ કરો',
     later: 'પછીથી કરીશ',
     yes: 'હા',
@@ -287,12 +305,14 @@ export const SCREENING_UI: Record<Lang, ScreeningUi> = {
     menuScore: (s, b) => `સ્ક્રીનીંગ સ્કોર: ${s} — ${b}`,
     menuNotTaken: 'સ્વ-તપાસ બાકી છે',
     menuTake: 'સ્વ-તપાસ કરો',
+    menuOptional: 'સ્વ-તપાસ કરો (વૈકલ્પિક)',
     menuRetake: 'ફરીથી તપાસ કરો',
     notRegistered: 'સ્વ-તપાસ માટે પહેલાં નોંધણી કરો.',
   },
   hi: {
     title: 'कैंसर स्व-जाँच',
     intro: 'घर बैठे 2 मिनट में 13 आसान सवालों के हाँ/ना में जवाब दें और जानें कि आपको टेस्ट कराने की ज़रूरत है या नहीं।',
+    videoNote: 'यह वीडियो गुजराती में है।',
     start: 'शुरू करें',
     later: 'बाद में करूँगा',
     yes: 'हाँ',
@@ -314,12 +334,14 @@ export const SCREENING_UI: Record<Lang, ScreeningUi> = {
     menuScore: (s, b) => `स्क्रीनिंग स्कोर: ${s} — ${b}`,
     menuNotTaken: 'स्व-जाँच बाकी है',
     menuTake: 'स्व-जाँच करें',
+    menuOptional: 'स्व-जाँच करें (वैकल्पिक)',
     menuRetake: 'फिर से जाँच करें',
     notRegistered: 'स्व-जाँच के लिए पहले पंजीकरण करें।',
   },
   en: {
     title: 'Cancer self-screening',
     intro: 'Answer 13 simple yes/no questions in 2 minutes at home and find out whether you should get tested.',
+    videoNote: 'This video is in Gujarati.',
     start: 'Start',
     later: "I'll do it later",
     yes: 'Yes',
@@ -341,6 +363,7 @@ export const SCREENING_UI: Record<Lang, ScreeningUi> = {
     menuScore: (s, b) => `Screening score: ${s} — ${b}`,
     menuNotTaken: 'Self-screening pending',
     menuTake: 'Take self-screening',
+    menuOptional: 'Take self-screening (optional)',
     menuRetake: 'Take it again',
     notRegistered: 'Please register first to take the self-screening.',
   },

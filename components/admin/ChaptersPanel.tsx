@@ -4,6 +4,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { LANGUAGES, DEFAULT_LANG, type Lang } from '@/lib/languages';
 import type { ChapterRow, PointRow } from '@/app/api/admin/chapters/route';
 import QrModal, { type QrTarget } from '@/components/QrModal';
+import { SCREENING_UI } from '@/lib/screening';
 import { IconCheck, IconChevron, IconCopy, IconQr } from './icons';
 import ui from '../ui.module.css';
 import styles from './ChaptersPanel.module.css';
@@ -67,6 +68,15 @@ export default function ChaptersPanel({ baseUrl, refreshKey, onFetchingChange }:
 
   const openGuidebookQr = () =>
     setQr({ key: 'guidebook', title: 'Guidebook', url: `${baseUrl}/`, subtext: 'Scan to choose your language' });
+
+  // Opens the self-screening; people register first, then see the intro video. Language follows the admin's choice above.
+  const openScreeningQr = () =>
+    setQr({
+      key: `screening-${lang}`,
+      title: SCREENING_UI[lang].title,
+      url: `${baseUrl}/screening?lang=${lang}`,
+      subtext: `Self-screening • ${langInfo?.english ?? lang.toUpperCase()}`,
+    });
 
   const copy = async (id: string, url: string) => {
     try {
@@ -148,6 +158,17 @@ export default function ChaptersPanel({ baseUrl, refreshKey, onFetchingChange }:
         </div>
         <button type="button" id="qr-btn-guidebook" className={`${ui.btn} ${ui.btnPrimary}`} onClick={openGuidebookQr}>
           <IconQr size={18} /> Guidebook QR
+        </button>
+      </section>
+
+      <section className={`${ui.card} ${styles.hero}`}>
+        <span className={styles.heroIcon}><IconQr size={22} /></span>
+        <div className={styles.heroText}>
+          <h2 className={ui.cardTitle}>Cancer self-screening</h2>
+          <p className={ui.cardSub}>Opens the self-screening in the language selected above. People register first. Good for newspapers, posters and social media.</p>
+        </div>
+        <button type="button" id="qr-btn-screening" className={`${ui.btn} ${ui.btnPrimary}`} onClick={openScreeningQr}>
+          <IconQr size={18} /> Self-screening QR
         </button>
       </section>
 
