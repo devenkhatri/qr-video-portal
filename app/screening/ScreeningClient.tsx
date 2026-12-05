@@ -100,12 +100,23 @@ export default function ScreeningClient({ lang, introVideo, isAdmin, returnTo }:
     );
   }
 
-  const start = () => {
+  const resetAnswers = () => {
     setAnswers({});
     setIndex(0);
     setError('');
+  };
+
+  const start = () => {
+    resetAnswers();
     setPhase('question');
-    // Retaking from the (long) result page: start at the top so the question is visible
+    window.scrollTo({ top: 0 });
+  };
+
+  // A retake always begins at the intro card (video + Start), same as the first time
+  const retake = () => {
+    resetAnswers();
+    setPhase('intro');
+    // Coming from the (long) result page: show the top of the intro
     window.scrollTo({ top: 0 });
   };
 
@@ -259,7 +270,7 @@ export default function ScreeningClient({ lang, introVideo, isAdmin, returnTo }:
 
               <div className={styles.actions}>
                 <Link href={returnTo} className={styles.primary}>{t.continueReading}</Link>
-                <button type="button" className={styles.secondary} onClick={start}>{t.retake}</button>
+                <button type="button" className={styles.secondary} onClick={retake}>{t.retake}</button>
               </div>
             </div>
           )}

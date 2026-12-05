@@ -1,0 +1,45 @@
+.card {
+  --tint: var(--color-primary);
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+  padding: var(--space-4) var(--space-5);
+  border-radius: var(--radius-lg);
+  border: 1px solid color-mix(in srgb, var(--tint) 50%, transparent);
+  background:
+    radial-gradient(320px 120px at 0% 0%, color-mix(in srgb, var(--tint) 20%, transparent), transparent 70%),
+    var(--color-surface);
+  color: var(--color-text);
+  text-decoration: none;
+  -webkit-tap-highlight-color: transparent;
+  transition: transform 0.15s ease, border-color 0.15s ease;
+}
+.card:hover { border-color: var(--tint); transform: translateY(-2px); }
+.card:active { transform: none; }
+.card:focus-visible { outline: 2px solid var(--tint); outline-offset: 2px; }
+
+.band_none { --tint: var(--color-success); }
+.band_screen { --tint: var(--color-warning); }
+.band_doctor { --tint: var(--color-error); }
+.pending { --tint: var(--color-warning); }
+
+.eyebrow {
+  color: var(--tint);
+  font-size: 0.72rem;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  line-height: 1.6;
+}
+
+.row { display: flex; align-items: center; gap: var(--space-3); }
+.score { font-size: 2.4rem; font-weight: 800; line-height: 1.2; flex: none; }
+.bandTitle { font-size: 1.05rem; font-weight: 700; line-height: 1.6; overflow-wrap: anywhere; }
+.pendingText { font-size: 1rem; line-height: 1.7; }
+.date { color: var(--color-text-muted); font-size: 0.82rem; line-height: 1.6; }
+.cta { margin-top: 2px; color: var(--tint); font-size: 0.9rem; font-weight: 700; line-height: 1.6; }
+
+@media (prefers-reduced-motion: reduce) {
+  .card { transition: none; }
+}

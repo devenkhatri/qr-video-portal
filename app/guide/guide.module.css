@@ -13,6 +13,10 @@
 }
 
 .heading { margin-bottom: var(--space-5); }
+.headingText { min-width: 0; }
+/* Under the heading on phones, opposite it on wider screens */
+.risk { margin-top: var(--space-4); }
+.risk:empty { display: none; }
 
 .title {
   font-size: clamp(1.7rem, 6vw, 2.4rem);
@@ -28,5 +32,6 @@
 
 @media (min-width: 640px) {
   .wrap { padding-top: var(--space-10); }
-  .heading { margin-bottom: var(--space-8); }
+  .heading { margin-bottom: var(--space-8); display: flex; align-items: flex-start; justify-content: space-between; gap: var(--space-6); }
+  .risk { margin-top: 0; flex: none; width: 280px; }
 }
