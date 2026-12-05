@@ -113,7 +113,8 @@ export default function UserChip({ lang = 'en' }: { lang?: Lang }) {
         <div className={styles.menu} role="menu">
           <p className={styles.hello}>{t.hi(name)}</p>
           {roleLabel && <p className={styles.role}>{roleLabel}</p>}
-          {screening?.registered && (
+          {/* Wait until the role is known (old devices get it from the Sheet) so the wording is never wrong */}
+          {screening?.registered && (role || screening.done) && (
             <div className={styles.screening}>
               {(screening.applicable || screening.done) && (
                 <p className={styles.screeningText}>
