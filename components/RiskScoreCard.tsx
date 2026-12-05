@@ -21,31 +21,42 @@ export default function RiskScoreCard({ lang }: { lang: Lang }) {
   const href = `/screening?lang=${lang}`;
   const done = status.done && status.score !== null && status.band !== null;
 
+  const chevron = (
+    <svg className={styles.chevron} width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      <path d="m9 18 6-6-6-6" />
+    </svg>
+  );
+
   if (!done) {
     return (
-      <Link href={href} className={`${styles.card} ${styles.pending}`} lang={lang}>
-        <span className={styles.eyebrow}>{t.riskTitle}</span>
-        <span className={styles.pendingText}>{t.riskPending}</span>
-        <span className={styles.cta}>{t.riskTake}</span>
+      <Link href={href} className={`${styles.chip} ${styles.pending}`} lang={lang}>
+        <span className={styles.dot} aria-hidden="true" />
+        <span className={styles.text}>
+          <span className={styles.label}>{t.riskPending}</span>
+          <span className={styles.cta}>{t.riskTake}</span>
+        </span>
+        {chevron}
       </Link>
     );
   }
 
   const band = status.band!;
   const date = status.at ? new Date(status.at) : null;
+  const dateText =
+    date && !Number.isNaN(date.getTime())
+      ? date.toLocaleDateString(LOCALE[lang], { day: 'numeric', month: 'short', year: 'numeric' })
+      : undefined;
   return (
-    <Link href={href} className={`${styles.card} ${styles[`band_${band}`]}`} lang={lang}>
-      <span className={styles.eyebrow}>{t.riskTitle}</span>
-      <span className={styles.row}>
-        <span className={styles.score}>{status.score}</span>
-        <span className={styles.bandTitle}>{BANDS[band][lang].title}</span>
-      </span>
-      {date && !Number.isNaN(date.getTime()) && (
-        <span className={styles.date}>
-          {date.toLocaleDateString(LOCALE[lang], { day: 'numeric', month: 'short', year: 'numeric' })}
+    <Link href={href} className={`${styles.chip} ${styles[`band_${band}`]}`} lang={lang} title={dateText}>
+      <span className={styles.dot} aria-hidden="true" />
+      <span className={styles.text}>
+        <span className={styles.label}>{t.riskTitle}</span>
+        <span className={styles.result}>
+          <strong className={styles.score}>{status.score}</strong>
+          <span className={styles.bandTitle}>{BANDS[band][lang].title}</span>
         </span>
-      )}
-      <span className={styles.cta}>{t.riskView}</span>
+      </span>
+      {chevron}
     </Link>
   );
 }

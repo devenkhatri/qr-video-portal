@@ -44,13 +44,15 @@ export default async function GuidePage({ searchParams }: GuidePageProps) {
               <h1 className={styles.title}>{t.chapters}</h1>
               <p className={styles.hint}>{t.chaptersHint}</p>
             </div>
+          </div>
+
+          <div className={styles.cards}>
             <div className={styles.risk}>
               <RiskScoreCard lang={lang} />
             </div>
-          </div>
-
-          <div className={styles.continue}>
-            <ContinueReading lang={lang} />
+            <div className={styles.continue}>
+              <ContinueReading lang={lang} />
+            </div>
           </div>
 
           <ChapterCards chapters={chapters} lang={lang} />

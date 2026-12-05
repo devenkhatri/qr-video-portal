@@ -10,10 +10,10 @@ import { readScreeningState, SCREENING_UPDATED_EVENT, type ScreeningState } from
 import { USER_TYPES, regStrings } from '@/lib/registrationStrings';
 import styles from './UserChip.module.css';
 
-const TEXT: Record<Lang, { hi: (n: string) => string; notYou: string; account: string }> = {
-  gu: { hi: n => `નમસ્તે, ${n}`, notYou: 'તમે નથી? સાઇન આઉટ', account: 'તમારું ખાતું' },
-  hi: { hi: n => `नमस्ते, ${n}`, notYou: 'आप नहीं हैं? साइन आउट', account: 'आपका खाता' },
-  en: { hi: n => `Hi, ${n}`, notYou: 'Not you? Sign out', account: 'Your account' },
+const TEXT: Record<Lang, { hi: (n: string) => string; signOut: string; account: string }> = {
+  gu: { hi: n => `નમસ્તે, ${n}`, signOut: 'સાઇન આઉટ', account: 'તમારું ખાતું' },
+  hi: { hi: n => `नमस्ते, ${n}`, signOut: 'साइन आउट', account: 'आपका खाता' },
+  en: { hi: n => `Hi, ${n}`, signOut: 'Sign out', account: 'Your account' },
 };
 
 const STORAGE_KEYS = ['user_registered', 'user_id', 'user_mobile', 'user_name'];
@@ -94,7 +94,10 @@ export default function UserChip({ lang = 'en' }: { lang?: Lang }) {
       ? `${regStrings(lang).userTypes.Other}: ${role.slice(7)}`
       : role;
 
-  const initial = Array.from(name)[0]?.toUpperCase() ?? '?';
+  // First letter of the first and last words ("Deven Goratela" -> "DG"); one word gives one letter
+  const words = name.trim().split(/\s+/).filter(Boolean);
+  const first = (w: string) => Array.from(w)[0]?.toUpperCase() ?? '';
+  const initial = (words.length > 1 ? first(words[0]) + first(words[words.length - 1]) : first(words[0] ?? '')) || '?';
 
   return (
     <div className={styles.wrap} ref={ref}>
@@ -116,20 +119,35 @@ export default function UserChip({ lang = 'en' }: { lang?: Lang }) {
           {/* Wait until the role is known (old devices get it from the Sheet) so the wording is never wrong */}
           {screening?.registered && (role || screening.done) && (
             <div className={styles.screening}>
-              {(screening.applicable || screening.done) && (
-                <p className={styles.screeningText}>
-                  {screening.done && screening.band !== null && screening.score !== null
-                    ? s.menuScore(screening.score, BANDS[screening.band][lang].title)
-                    : s.menuNotTaken}
-                </p>
+              {screening.done && screening.band !== null && screening.score !== null ? (
+                // Result on file: the score line itself opens the result page (no separate retake link)
+                <Link
+                  href={`/screening?lang=${lang}`}
+                  role="menuitem"
+                  className={`${styles.resultLink} ${styles[`band_${screening.band}`]}`}
+                  onClick={() => setOpen(false)}
+                >
+                  <span className={styles.bandDot} aria-hidden="true" />
+                  <span className={styles.resultText}>{s.menuScore(screening.score, BANDS[screening.band][lang].title)}</span>
+                  <svg className={styles.resultChevron} width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                    <path d="m9 18 6-6-6-6" />
+                  </svg>
+                </Link>
+              ) : (
+                <>
+                  {screening.applicable && <p className={styles.screeningText}>{s.menuNotTaken}</p>}
+                  <Link href={`/screening?lang=${lang}`} role="menuitem" className={styles.screeningLink} onClick={() => setOpen(false)}>
+                    {screening.done ? s.menuRetake : screening.applicable ? s.menuTake : s.menuOptional}
+                  </Link>
+                </>
               )}
-              <Link href={`/screening?lang=${lang}`} role="menuitem" className={styles.screeningLink} onClick={() => setOpen(false)}>
-                {screening.done ? s.menuRetake : screening.applicable ? s.menuTake : s.menuOptional}
-              </Link>
             </div>
           )}
           <button type="button" role="menuitem" className={styles.signOut} onClick={signOut}>
-            {t.notYou}
+            <svg className={styles.signOutIcon} width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+              <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4M16 17l5-5-5-5M21 12H9" />
+            </svg>
+            <span>{t.signOut}</span>
           </button>
         </div>
       )}

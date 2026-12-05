@@ -14,8 +14,9 @@
 
 .heading { margin-bottom: var(--space-5); }
 .headingText { min-width: 0; }
-/* Under the heading on phones, opposite it on wider screens */
-.risk { margin-top: var(--space-4); }
+/* Risk chip and continue-reading card share a row on wider screens; on phones the chip comes first */
+.cards { display: flex; flex-direction: column; gap: var(--space-4); margin-bottom: var(--space-5); }
+.risk { min-width: 0; }
 .risk:empty { display: none; }
 
 .title {
@@ -27,11 +28,12 @@
 
 .hint { margin-top: 2px; color: var(--color-text-muted); font-size: 1rem; line-height: 1.8; }
 
-.continue { margin-bottom: var(--space-5); max-width: 560px; }
+.continue { flex: 1 1 auto; min-width: 0; max-width: 560px; }
 .continue:empty { display: none; }
 
 @media (min-width: 640px) {
   .wrap { padding-top: var(--space-10); }
-  .heading { margin-bottom: var(--space-8); display: flex; align-items: flex-start; justify-content: space-between; gap: var(--space-6); }
-  .risk { margin-top: 0; flex: none; width: 280px; }
+  .heading { margin-bottom: var(--space-6); }
+  .cards { flex-direction: row; justify-content: space-between; align-items: flex-end; gap: var(--space-6); margin-bottom: var(--space-8); }
+  .risk { flex: none; max-width: 360px; order: 1; }
 }

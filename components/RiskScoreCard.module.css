@@ -1,45 +1,38 @@
-.card {
+/* Compact status chip: coloured dot, label + result, chevron. Tint follows the risk band. */
+.chip {
   --tint: var(--color-primary);
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-  min-width: 0;
-  padding: var(--space-4) var(--space-5);
-  border-radius: var(--radius-lg);
-  border: 1px solid color-mix(in srgb, var(--tint) 50%, transparent);
-  background:
-    radial-gradient(320px 120px at 0% 0%, color-mix(in srgb, var(--tint) 20%, transparent), transparent 70%),
-    var(--color-surface);
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-3);
+  max-width: 100%;
+  min-height: 48px;
+  padding: var(--space-2) var(--space-4);
+  border-radius: var(--radius-full);
+  border: 1px solid color-mix(in srgb, var(--tint) 45%, transparent);
+  background: color-mix(in srgb, var(--tint) 12%, var(--color-surface));
   color: var(--color-text);
   text-decoration: none;
   -webkit-tap-highlight-color: transparent;
-  transition: transform 0.15s ease, border-color 0.15s ease;
+  transition: border-color 0.15s ease, background 0.15s ease;
 }
-.card:hover { border-color: var(--tint); transform: translateY(-2px); }
-.card:active { transform: none; }
-.card:focus-visible { outline: 2px solid var(--tint); outline-offset: 2px; }
+.chip:hover { border-color: var(--tint); background: color-mix(in srgb, var(--tint) 20%, var(--color-surface)); }
+.chip:focus-visible { outline: 2px solid var(--tint); outline-offset: 2px; }
 
 .band_none { --tint: var(--color-success); }
 .band_screen { --tint: var(--color-warning); }
 .band_doctor { --tint: var(--color-error); }
 .pending { --tint: var(--color-warning); }
 
-.eyebrow {
-  color: var(--tint);
-  font-size: 0.72rem;
-  font-weight: 700;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
-  line-height: 1.6;
-}
+.dot { flex: none; width: 10px; height: 10px; border-radius: 50%; background: var(--tint); box-shadow: 0 0 0 4px color-mix(in srgb, var(--tint) 25%, transparent); }
 
-.row { display: flex; align-items: center; gap: var(--space-3); }
-.score { font-size: 2.4rem; font-weight: 800; line-height: 1.2; flex: none; }
-.bandTitle { font-size: 1.05rem; font-weight: 700; line-height: 1.6; overflow-wrap: anywhere; }
-.pendingText { font-size: 1rem; line-height: 1.7; }
-.date { color: var(--color-text-muted); font-size: 0.82rem; line-height: 1.6; }
-.cta { margin-top: 2px; color: var(--tint); font-size: 0.9rem; font-weight: 700; line-height: 1.6; }
+.text { display: flex; flex-direction: column; min-width: 0; }
+.label { color: var(--color-text-muted); font-size: 0.72rem; font-weight: 600; letter-spacing: 0.04em; line-height: 1.5; }
+.result { display: flex; align-items: baseline; gap: var(--space-2); min-width: 0; }
+.score { color: var(--tint); font-size: 1.15rem; font-weight: 800; line-height: 1.5; }
+.bandTitle { font-size: 0.9rem; font-weight: 600; line-height: 1.6; overflow-wrap: anywhere; }
+.cta { color: var(--tint); font-size: 0.85rem; font-weight: 700; line-height: 1.5; }
+.chevron { flex: none; color: var(--tint); }
 
 @media (prefers-reduced-motion: reduce) {
-  .card { transition: none; }
+  .chip { transition: none; }
 }
