@@ -113,15 +113,17 @@ export default function UserChip({ lang = 'en' }: { lang?: Lang }) {
         <div className={styles.menu} role="menu">
           <p className={styles.hello}>{t.hi(name)}</p>
           {roleLabel && <p className={styles.role}>{roleLabel}</p>}
-          {screening?.applicable && (
+          {screening?.registered && (
             <div className={styles.screening}>
-              <p className={styles.screeningText}>
-                {screening.done && screening.band !== null && screening.score !== null
-                  ? s.menuScore(screening.score, BANDS[screening.band][lang].title)
-                  : s.menuNotTaken}
-              </p>
+              {(screening.applicable || screening.done) && (
+                <p className={styles.screeningText}>
+                  {screening.done && screening.band !== null && screening.score !== null
+                    ? s.menuScore(screening.score, BANDS[screening.band][lang].title)
+                    : s.menuNotTaken}
+                </p>
+              )}
               <Link href={`/screening?lang=${lang}`} role="menuitem" className={styles.screeningLink} onClick={() => setOpen(false)}>
-                {screening.done ? s.menuRetake : s.menuTake}
+                {screening.done ? s.menuRetake : screening.applicable ? s.menuTake : s.menuOptional}
               </Link>
             </div>
           )}

@@ -258,6 +258,7 @@ interface ScreeningUi {
   menuScore: (score: number, band: string) => string;
   menuNotTaken: string;
   menuTake: string;
+  menuOptional: string;
   menuRetake: string;
   notRegistered: string;
 }
@@ -287,6 +288,7 @@ export const SCREENING_UI: Record<Lang, ScreeningUi> = {
     menuScore: (s, b) => `સ્ક્રીનીંગ સ્કોર: ${s} — ${b}`,
     menuNotTaken: 'સ્વ-તપાસ બાકી છે',
     menuTake: 'સ્વ-તપાસ કરો',
+    menuOptional: 'સ્વ-તપાસ કરો (વૈકલ્પિક)',
     menuRetake: 'ફરીથી તપાસ કરો',
     notRegistered: 'સ્વ-તપાસ માટે પહેલાં નોંધણી કરો.',
   },
@@ -314,6 +316,7 @@ export const SCREENING_UI: Record<Lang, ScreeningUi> = {
     menuScore: (s, b) => `स्क्रीनिंग स्कोर: ${s} — ${b}`,
     menuNotTaken: 'स्व-जाँच बाकी है',
     menuTake: 'स्व-जाँच करें',
+    menuOptional: 'स्व-जाँच करें (वैकल्पिक)',
     menuRetake: 'फिर से जाँच करें',
     notRegistered: 'स्व-जाँच के लिए पहले पंजीकरण करें।',
   },
@@ -341,6 +344,7 @@ export const SCREENING_UI: Record<Lang, ScreeningUi> = {
     menuScore: (s, b) => `Screening score: ${s} — ${b}`,
     menuNotTaken: 'Self-screening pending',
     menuTake: 'Take self-screening',
+    menuOptional: 'Take self-screening (optional)',
     menuRetake: 'Take it again',
     notRegistered: 'Please register first to take the self-screening.',
   },

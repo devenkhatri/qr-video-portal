@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { getSheetsClient, SHEET_ID, RANGES } from '@/lib/sheets';
 import { normalizeMobile } from '@/lib/mobile';
-import { needsScreening, scoreAnswers, serializeAnswers, SCREENING_QUESTIONS } from '@/lib/screening';
+import { scoreAnswers, serializeAnswers, SCREENING_QUESTIONS } from '@/lib/screening';
 import { screeningFromRow, setScreeningCookies } from '@/lib/screeningSheet';
 
 export const dynamic = 'force-dynamic';
@@ -84,12 +84,8 @@ export async function POST(req: NextRequest) {
     const screening = { ...result, at: new Date().toISOString() };
 
     if (!demoMode()) {
-      const { rows, index } = await findRow(uid, mobile);
+      const { index } = await findRow(uid, mobile);
       if (index === -1) return NextResponse.json({ error: 'Registration not found' }, { status: 404 });
-      // Only Normal Person / Relative of Patient take the self-screening
-      if (!needsScreening(rows[index][9])) {
-        return NextResponse.json({ error: 'Self-screening is not available for this role' }, { status: 403 });
-      }
 
       const rowNumber = index + 1;
       await getSheetsClient().spreadsheets.values.update({
