@@ -276,6 +276,10 @@ interface ScreeningUi {
   menuTake: string;
   menuOptional: string;
   menuRetake: string;
+  riskTitle: string;
+  riskPending: string;
+  riskTake: string;
+  riskView: string;
   notRegistered: string;
 }
 
@@ -307,6 +311,10 @@ export const SCREENING_UI: Record<Lang, ScreeningUi> = {
     menuTake: 'સ્વ-તપાસ કરો',
     menuOptional: 'સ્વ-તપાસ કરો (વૈકલ્પિક)',
     menuRetake: 'ફરીથી તપાસ કરો',
+    riskTitle: 'તમારો જોખમ સ્કોર',
+    riskPending: 'તમારી સ્વ-તપાસ હજી બાકી છે',
+    riskTake: 'સ્વ-તપાસ કરો',
+    riskView: 'પરિણામ જુઓ',
     notRegistered: 'સ્વ-તપાસ માટે પહેલાં નોંધણી કરો.',
   },
   hi: {
@@ -336,6 +344,10 @@ export const SCREENING_UI: Record<Lang, ScreeningUi> = {
     menuTake: 'स्व-जाँच करें',
     menuOptional: 'स्व-जाँच करें (वैकल्पिक)',
     menuRetake: 'फिर से जाँच करें',
+    riskTitle: 'आपका जोखिम स्कोर',
+    riskPending: 'आपकी स्व-जाँच अभी बाकी है',
+    riskTake: 'स्व-जाँच करें',
+    riskView: 'नतीजा देखें',
     notRegistered: 'स्व-जाँच के लिए पहले पंजीकरण करें।',
   },
   en: {
@@ -365,6 +377,10 @@ export const SCREENING_UI: Record<Lang, ScreeningUi> = {
     menuTake: 'Take self-screening',
     menuOptional: 'Take self-screening (optional)',
     menuRetake: 'Take it again',
+    riskTitle: 'Your risk score',
+    riskPending: 'Your self-screening is still pending',
+    riskTake: 'Take self-screening',
+    riskView: 'View result',
     notRegistered: 'Please register first to take the self-screening.',
   },
 };

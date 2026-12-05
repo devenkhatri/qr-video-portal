@@ -10,6 +10,7 @@ import SiteFooter from '@/components/SiteFooter';
 import ScreeningBanner from '@/components/ScreeningBanner';
 import ChapterCards from '@/components/ChapterCards';
 import ContinueReading from '@/components/ContinueReading';
+import RiskScoreCard from '@/components/RiskScoreCard';
 import styles from './guide.module.css';
 
 export const dynamic = 'force-dynamic';
@@ -39,8 +40,13 @@ export default async function GuidePage({ searchParams }: GuidePageProps) {
       <main id="main" className={styles.main}>
         <div className={styles.wrap} lang={lang}>
           <div className={styles.heading}>
-            <h1 className={styles.title}>{t.chapters}</h1>
-            <p className={styles.hint}>{t.chaptersHint}</p>
+            <div className={styles.headingText}>
+              <h1 className={styles.title}>{t.chapters}</h1>
+              <p className={styles.hint}>{t.chaptersHint}</p>
+            </div>
+            <div className={styles.risk}>
+              <RiskScoreCard lang={lang} />
+            </div>
           </div>
 
           <div className={styles.continue}>
