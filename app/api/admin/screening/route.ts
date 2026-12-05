@@ -1,18 +1,21 @@
 import { NextResponse } from 'next/server';
 import { isAdminRequest } from '@/lib/adminAuth';
 import { getSheetsClient, SHEET_ID, RANGES } from '@/lib/sheets';
-import { needsScreening, type Band } from '@/lib/screening';
-import { screeningFromRow } from '@/lib/screeningSheet';
+import { needsScreening, parseAnswers, type Band } from '@/lib/screening';
+import { COL, screeningFromRow } from '@/lib/screeningSheet';
 
 export const dynamic = 'force-dynamic';
 
-export interface HighRiskRow {
+export interface ScreeningRow {
   name: string;
   mobile: string;
   district: string;
   userType: string;
   score: number;
+  band: Band;
   at: string;
+  /** question id -> true if answered Yes */
+  answers: Record<number, boolean>;
 }
 
 export interface ScreeningSummary {
@@ -22,12 +25,13 @@ export interface ScreeningSummary {
   /** Everyone with a saved result, any role. */
   taken: number;
   bands: Record<Band, number>;
-  highRisk: HighRiskRow[];
+  /** Every completed result, newest first. The admin UI filters by band. */
+  results: ScreeningRow[];
   isDemoData?: boolean;
 }
 
 /**
- * GET /api/admin/screening -> band counts + high-risk (score >= 4) list.
+ * GET /api/admin/screening -> band counts + all completed results (newest first).
  * Full mobile numbers are shown on purpose so the foundation can call people back.
  */
 export async function GET() {
@@ -41,7 +45,7 @@ export async function GET() {
       eligibleTaken: 0,
       taken: 0,
       bands: { none: 0, screen: 0, doctor: 0 },
-      highRisk: [],
+      results: [],
     };
 
     if (!SHEET_ID || !process.env.GOOGLE_SERVICE_ACCOUNT_EMAIL) {
@@ -63,18 +67,18 @@ export async function GET() {
       summary.taken++;
       if (eligible) summary.eligibleTaken++;
       summary.bands[s.band]++;
-      if (s.band === 'doctor') {
-        summary.highRisk.push({
-          name: r[1] || '',
-          mobile: r[4] || '',
-          district: r[8] || '',
-          userType: r[9] || '',
-          score: s.score,
-          at: s.at,
-        });
-      }
+      summary.results.push({
+        name: r[1] || '',
+        mobile: r[4] || '',
+        district: r[8] || '',
+        userType: r[9] || '',
+        score: s.score,
+        band: s.band,
+        at: s.at,
+        answers: parseAnswers(r[COL.answers]),
+      });
     }
-    summary.highRisk.sort((a, b) => (b.at || '').localeCompare(a.at || ''));
+    summary.results.sort((a, b) => (b.at || '').localeCompare(a.at || ''));
 
     return NextResponse.json(summary, { headers: { 'Cache-Control': 'no-store' } });
   } catch (error) {

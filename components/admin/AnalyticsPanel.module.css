@@ -153,3 +153,64 @@
 @media (prefers-reduced-motion: reduce) {
   .kpi { animation: none; }
 }
+
+/* Screening answers (expanded under a result) */
+.answers { list-style: decimal inside; display: grid; gap: var(--space-2); margin-top: var(--space-2); width: 100%; font-size: 0.85rem; color: var(--color-text-muted); }
+.answer { display: flex; justify-content: space-between; gap: var(--space-4); align-items: baseline; }
+.answer > span { flex: 1; }
+.answer > strong { white-space: nowrap; }
+.answerYes { color: #E74C3C; }
+.answerNo { color: var(--color-text-dim); }
+
+/* Accordion rows on the Screening tab */
+.rowToggle { all: unset; box-sizing: border-box; width: 100%; display: grid; gap: 4px; cursor: pointer; }
+.rowToggle:focus-visible { outline: 2px solid var(--color-primary); outline-offset: 4px; border-radius: var(--radius-sm); }
+.rowFoot { display: flex; justify-content: space-between; align-items: center; margin-top: 2px; }
+.chev { display: inline-flex; align-items: center; justify-content: center; padding: 0; border: 0; background: transparent; color: var(--color-text-muted); cursor: pointer; transition: transform 0.2s ease; }
+.chevOpen { transform: rotate(90deg); }
+.clickRow { cursor: pointer; }
+@media (prefers-reduced-motion: reduce) { .chev { transition: none; } }
+
+/* Open-row indicator: tinted background + blue accent bar on the summary row only (not the answers) */
+.personOpen { border-top-color: transparent; }
+.personOpen .rowToggle {
+  background: var(--color-primary-subtle);
+  box-shadow: inset 3px 0 0 var(--color-primary);
+  padding: var(--space-2) var(--space-3);
+  border-radius: var(--radius-sm);
+}
+@media (min-width: 768px) {
+  .table tbody tr.openRow td { background: var(--color-primary-subtle); border-bottom-color: transparent; }
+  .table tbody tr.openRow td:first-child { box-shadow: inset 3px 0 0 var(--color-primary); }
+}
+
+/* KPI cards that double as filters */
+.kpiBtn {
+  font: inherit;
+  color: inherit;
+  text-align: left;
+  cursor: pointer;
+  align-items: flex-start;
+  transition: border-color 0.15s ease, box-shadow 0.15s ease, transform 0.15s ease;
+}
+.kpiBtn:hover { border-color: color-mix(in srgb, var(--tone) 55%, transparent); }
+.kpiBtn:focus-visible { outline: 2px solid var(--tone); outline-offset: 2px; }
+.kpiActive {
+  border-color: var(--tone);
+  box-shadow: 0 0 0 1px var(--tone), 0 6px 22px color-mix(in srgb, var(--tone) 22%, transparent);
+  background: color-mix(in srgb, var(--tone) 9%, var(--color-surface, transparent));
+}
+.kpiActive .kpiLabel { color: var(--color-text); }
+
+/* "N pending" status next to the screening title */
+.pendingChip {
+  display: inline-flex;
+  margin-top: var(--space-2);
+  padding: 0.2rem 0.7rem;
+  border-radius: var(--radius-full);
+  background: rgba(46, 204, 113, 0.12);
+  color: #2ECC71;
+  font-size: 0.78rem;
+  font-weight: 700;
+}
+.pendingChipOn { background: rgba(243, 156, 18, 0.16); color: #F5B041; box-shadow: inset 0 0 0 1px rgba(243, 156, 18, 0.45); }

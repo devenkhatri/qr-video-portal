@@ -186,6 +186,17 @@ export function serializeAnswers(answers: Record<number, boolean>): string {
   return SCREENING_QUESTIONS.map(q => `${q.id}:${answers[q.id] ? 'Y' : 'N'}`).join(',');
 }
 
+/** Inverse of serializeAnswers: "1:Y,2:N" -> { 1: true, 2: false }. Unknown or malformed parts are skipped. */
+export function parseAnswers(raw: string | undefined): Record<number, boolean> {
+  const out: Record<number, boolean> = {};
+  for (const part of (raw || '').split(',')) {
+    const [id, v] = part.trim().split(':');
+    const n = parseInt(id, 10);
+    if (SCREENING_QUESTIONS.some(q => q.id === n) && (v === 'Y' || v === 'N')) out[n] = v === 'Y';
+  }
+  return out;
+}
+
 interface BandCopy {
   title: string;
   advice: string;
