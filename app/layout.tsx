@@ -1,5 +1,6 @@
 import type { Metadata, Viewport } from 'next';
 import SourceCapture from '@/components/SourceCapture';
+import FloatingActions from '@/components/FloatingActions';
 import { Inter, Noto_Sans_Gujarati, Noto_Sans_Devanagari } from 'next/font/google';
 import { Analytics } from '@vercel/analytics/next';
 import { SITE_NAME, SHARE_TITLE, SITE_DESCRIPTION } from '@/lib/site';
@@ -83,6 +84,7 @@ export default function RootLayout({
       >
         <SourceCapture />
         {children}
+        <FloatingActions />
         <Analytics />
       </body>
     </html>
