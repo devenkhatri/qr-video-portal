@@ -16,6 +16,7 @@ import {
   SCREENING_QUESTIONS,
   SCREENING_UI,
   type Band,
+  type IntroVideo,
 } from '@/lib/screening';
 import styles from './screening.module.css';
 
@@ -31,12 +32,12 @@ const LOCALE: Record<Lang, string> = { gu: 'gu-IN', hi: 'hi-IN', en: 'en-IN' };
 
 interface Props {
   lang: Lang;
-  introVideo: { id: string; fallback: boolean } | null;
+  introVideos: IntroVideo[];
   isAdmin: boolean;
   returnTo: string;
 }
 
-export default function ScreeningClient({ lang, introVideo, isAdmin, returnTo }: Props) {
+export default function ScreeningClient({ lang, introVideos, isAdmin, returnTo }: Props) {
   const gate = useRegistrationGate();
   const t = SCREENING_UI[lang];
   const [phase, setPhase] = useState<Phase>('loading');
@@ -162,18 +163,23 @@ export default function ScreeningClient({ lang, introVideo, isAdmin, returnTo }:
               <span className={styles.badge} aria-hidden="true">🩺</span>
               <h1 className={styles.title}>{t.title}</h1>
               <p className={styles.lead}>{t.intro}</p>
-              {introVideo && (
+              {introVideos.length > 0 && (
                 <>
-                  <div className={styles.video}>
-                    <iframe
-                      src={`https://www.youtube-nocookie.com/embed/${introVideo.id}?rel=0&modestbranding=1&playsinline=1`}
-                      title={t.title}
-                      loading="lazy"
-                      allow="accelerometer; encrypted-media; gyroscope; picture-in-picture"
-                      allowFullScreen
-                    />
-                  </div>
-                  {introVideo.fallback && t.videoNote && <p className={styles.videoNote}>{t.videoNote}</p>}
+                  {introVideos.map(v => (
+                    <section key={v.key} className={styles.videoBlock}>
+                      <h2 className={styles.videoTitle}>{t.videoTitles[v.key]}</h2>
+                      <div className={styles.video}>
+                        <iframe
+                          src={`https://www.youtube-nocookie.com/embed/${v.id}?rel=0&modestbranding=1&playsinline=1`}
+                          title={t.videoTitles[v.key]}
+                          loading="lazy"
+                          allow="accelerometer; encrypted-media; gyroscope; picture-in-picture"
+                          allowFullScreen
+                        />
+                      </div>
+                    </section>
+                  ))}
+                  {introVideos.some(v => v.fallback) && t.videoNote && <p className={styles.videoNote}>{t.videoNote}</p>}
                 </>
               )}
               <button type="button" className={styles.primary} onClick={start}>{t.start}</button>

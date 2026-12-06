@@ -4,7 +4,7 @@ import { getIronSession } from 'iron-session';
 import { sessionOptions, SessionData } from '@/lib/session';
 import { resolveLang } from '@/lib/languages';
 import { getRawContent } from '@/lib/guide';
-import { pickIntroVideo, SCREENING_INTRO_POINT_ID } from '@/lib/screening';
+import { pickIntroVideo, SCREENING_INTRO_POINTS, type IntroVideo } from '@/lib/screening';
 import SiteFooter from '@/components/SiteFooter';
 import ScreeningClient from './ScreeningClient';
 
@@ -31,20 +31,23 @@ export default async function ScreeningPage({ searchParams }: ScreeningPageProps
   const cookieStore = await cookies();
   const session = await getIronSession<SessionData>(cookieStore, sessionOptions);
 
-  // The intro video lives in chapter 2 of the guide; if the Sheet can't be read the card simply has no video
-  let introVideo: ReturnType<typeof pickIntroVideo> = null;
+  // The intro videos (men / women) live in chapter 2 of the guide; if the Sheet can't be read the card simply has none
+  let introVideos: IntroVideo[] = [];
   try {
     const { points } = await getRawContent();
-    introVideo = pickIntroVideo(points.find(p => p.id === SCREENING_INTRO_POINT_ID)?.videos, lang);
+    for (const { key, pointId } of SCREENING_INTRO_POINTS) {
+      const v = pickIntroVideo(points.find(p => p.id === pointId)?.videos, lang);
+      if (v) introVideos.push({ key, ...v });
+    }
   } catch {
-    introVideo = null;
+    introVideos = [];
   }
 
   return (
     <>
       <ScreeningClient
         lang={lang}
-        introVideo={introVideo}
+        introVideos={introVideos}
         isAdmin={Boolean(session.isAdmin)}
         returnTo={safeReturnTo(returnTo, `/guide?lang=${lang}`)}
       />
