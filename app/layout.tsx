@@ -2,7 +2,7 @@ import type { Metadata, Viewport } from 'next';
 import SourceCapture from '@/components/SourceCapture';
 import { Inter, Noto_Sans_Gujarati, Noto_Sans_Devanagari } from 'next/font/google';
 import { Analytics } from '@vercel/analytics/next';
-import { SITE_NAME, SITE_DESCRIPTION } from '@/lib/site';
+import { SITE_NAME, SHARE_TITLE, SITE_DESCRIPTION } from '@/lib/site';
 import './globals.css';
 
 const inter = Inter({
@@ -38,16 +38,16 @@ export const metadata: Metadata = {
   // Icons come from the app/ file conventions (favicon.ico, icon.png, apple-icon.png), so Next.js
   // generates the <link> tags, with the right sizes, from the files themselves.
   openGraph: {
-    title: SITE_NAME,
+    title: SHARE_TITLE,
     description: SITE_DESCRIPTION,
     url: siteUrl,
     siteName: SITE_NAME,
     images: [
       {
         url: '/og-image.jpg',
-        width: 1200,
-        height: 675,
-        alt: SITE_NAME,
+        width: 1376,
+        height: 768,
+        alt: SHARE_TITLE,
       },
     ],
     locale: 'en_US',
@@ -55,7 +55,7 @@ export const metadata: Metadata = {
   },
   twitter: {
     card: 'summary_large_image',
-    title: SITE_NAME,
+    title: SHARE_TITLE,
     description: SITE_DESCRIPTION,
     images: ['/og-image.jpg'],
   },
