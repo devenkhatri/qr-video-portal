@@ -1,4 +1,5 @@
 import type { Lang } from './languages';
+import type { RawPoint } from '@/types/guide';
 
 /**
  * Cancer self-screening ("કેન્સર નું સ્ક્રીનીંગ") from the foundation's brochure, page 2.
@@ -161,6 +162,41 @@ export function pickIntroVideo(
   return gu ? { id: gu, fallback: true } : null;
 }
 
+/**
+ * Which chapter 2 point explains each question. "Learn more" under the question shows that
+ * point's text and images, read from the Sheet. `imagesOnly` is for point 10, whose text is just
+ * a list of video names and means nothing without the videos.
+ * Q5-13 map one to one; Q1-4 are general, so they use the closest point (tobacco, weight loss, HPV / partners).
+ */
+export const QUESTION_POINTS: Record<number, { pointId: string; imagesOnly?: boolean }> = {
+  1: { pointId: 'signs-self-check-10', imagesOnly: true }, // who should be screened, and which tests
+  2: { pointId: 'signs-self-check-1' }, // tobacco / pan masala (oral cancer)
+  3: { pointId: 'signs-self-check-3' }, // unprotected sex, oral sex, HPV
+  4: { pointId: 'signs-self-check-6' }, // major weight loss (bowel cancer)
+  5: { pointId: 'signs-self-check-4' }, // voice box
+  6: { pointId: 'signs-self-check-5' }, // food pipe
+  7: { pointId: 'signs-self-check-1' }, // mouth
+  8: { pointId: 'signs-self-check-6' }, // bowel
+  9: { pointId: 'signs-self-check-7' }, // prostate
+  10: { pointId: 'signs-self-check-2' }, // breast
+  11: { pointId: 'signs-self-check-3' }, // cervix
+  12: { pointId: 'signs-self-check-8' }, // lung
+  13: { pointId: 'signs-self-check-9' }, // blood
+};
+
+export interface QuestionInfo {
+  text: string;
+  images: string[];
+}
+
+/** The reader's language for the point's text and images, else Gujarati (the source language). */
+export function pickQuestionInfo(point: RawPoint | undefined, lang: Lang, imagesOnly = false): QuestionInfo | null {
+  if (!point) return null;
+  const text = imagesOnly ? '' : point.texts[lang] || point.texts.gu || '';
+  const images = point.images[lang]?.length ? point.images[lang]! : point.images.gu || [];
+  return text || images.length ? { text, images } : null;
+}
+
 export const MAX_SCORE = SCREENING_QUESTIONS.reduce((s, q) => s + q.weight, 0);
 
 /** Roles that are asked to take the screening (values as stored in the Sheet). */
@@ -280,6 +316,7 @@ interface ScreeningUi {
   /** Titles above the two intro videos. */
   videoTitles: Record<IntroVideoKey, string>;
   start: string;
+  learnMore: string;
   later: string;
   yes: string;
   no: string;
@@ -316,6 +353,7 @@ export const SCREENING_UI: Record<Lang, ScreeningUi> = {
     videoNote: '',
     videoTitles: { male: 'પુરુષો માટે વિડીયો', female: 'મહિલાઓ માટે વિડીયો' },
     start: 'શરૂ કરો',
+    learnMore: 'વધુ જાણો',
     later: 'પછીથી કરીશ',
     yes: 'હા',
     no: 'ના',
@@ -350,6 +388,7 @@ export const SCREENING_UI: Record<Lang, ScreeningUi> = {
     videoNote: 'ये वीडियो गुजराती में हैं।',
     videoTitles: { male: 'पुरुषों के लिए वीडियो', female: 'महिलाओं के लिए वीडियो' },
     start: 'शुरू करें',
+    learnMore: 'और जानें',
     later: 'बाद में करूँगा',
     yes: 'हाँ',
     no: 'नहीं',
@@ -384,6 +423,7 @@ export const SCREENING_UI: Record<Lang, ScreeningUi> = {
     videoNote: 'These videos are in Gujarati.',
     videoTitles: { male: 'Video for men', female: 'Video for women' },
     start: 'Start',
+    learnMore: 'Learn more',
     later: "I'll do it later",
     yes: 'Yes',
     no: 'No',

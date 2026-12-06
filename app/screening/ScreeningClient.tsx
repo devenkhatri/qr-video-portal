@@ -3,6 +3,7 @@
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import RegistrationForm from '@/components/RegistrationForm';
+import QuestionHelp from './QuestionHelp';
 import SiteHeader from '@/components/SiteHeader';
 import { IconCheck, IconClose } from '@/components/admin/icons';
 import { useRegistrationGate } from '@/lib/useRegistrationGate';
@@ -17,6 +18,7 @@ import {
   SCREENING_UI,
   type Band,
   type IntroVideo,
+  type QuestionInfo,
 } from '@/lib/screening';
 import styles from './screening.module.css';
 
@@ -33,11 +35,12 @@ const LOCALE: Record<Lang, string> = { gu: 'gu-IN', hi: 'hi-IN', en: 'en-IN' };
 interface Props {
   lang: Lang;
   introVideos: IntroVideo[];
+  questionInfo: Record<number, QuestionInfo>;
   isAdmin: boolean;
   returnTo: string;
 }
 
-export default function ScreeningClient({ lang, introVideos, isAdmin, returnTo }: Props) {
+export default function ScreeningClient({ lang, introVideos, questionInfo, isAdmin, returnTo }: Props) {
   const gate = useRegistrationGate();
   const t = SCREENING_UI[lang];
   const [phase, setPhase] = useState<Phase>('loading');
@@ -204,6 +207,10 @@ export default function ScreeningClient({ lang, introVideos, isAdmin, returnTo }
               </div>
 
               <h1 className={styles.question} key={index}>{SCREENING_QUESTIONS[index].text[lang]}</h1>
+
+              {questionInfo[SCREENING_QUESTIONS[index].id] && (
+                <QuestionHelp key={SCREENING_QUESTIONS[index].id} lang={lang} info={questionInfo[SCREENING_QUESTIONS[index].id]} />
+              )}
 
               {error && <p className={styles.error} role="alert">{error}</p>}
 

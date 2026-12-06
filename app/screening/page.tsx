@@ -4,7 +4,14 @@ import { getIronSession } from 'iron-session';
 import { sessionOptions, SessionData } from '@/lib/session';
 import { resolveLang } from '@/lib/languages';
 import { getRawContent } from '@/lib/guide';
-import { pickIntroVideo, SCREENING_INTRO_POINTS, type IntroVideo } from '@/lib/screening';
+import {
+  pickIntroVideo,
+  pickQuestionInfo,
+  QUESTION_POINTS,
+  SCREENING_INTRO_POINTS,
+  type IntroVideo,
+  type QuestionInfo,
+} from '@/lib/screening';
 import SiteFooter from '@/components/SiteFooter';
 import ScreeningClient from './ScreeningClient';
 
@@ -33,14 +40,21 @@ export default async function ScreeningPage({ searchParams }: ScreeningPageProps
 
   // The intro videos (men / women) live in chapter 2 of the guide; if the Sheet can't be read the card simply has none
   let introVideos: IntroVideo[] = [];
+  // Each question's explanation (chapter 2 text + images); a question without one just has no "Learn more"
+  const questionInfo: Record<number, QuestionInfo> = {};
   try {
     const { points } = await getRawContent();
     for (const { key, pointId } of SCREENING_INTRO_POINTS) {
       const v = pickIntroVideo(points.find(p => p.id === pointId)?.videos, lang);
       if (v) introVideos.push({ key, ...v });
     }
+    for (const [id, { pointId, imagesOnly }] of Object.entries(QUESTION_POINTS)) {
+      const info = pickQuestionInfo(points.find(p => p.id === pointId), lang, imagesOnly);
+      if (info) questionInfo[Number(id)] = info;
+    }
   } catch {
     introVideos = [];
+    for (const k of Object.keys(questionInfo)) delete questionInfo[Number(k)];
   }
 
   return (
@@ -48,6 +62,7 @@ export default async function ScreeningPage({ searchParams }: ScreeningPageProps
       <ScreeningClient
         lang={lang}
         introVideos={introVideos}
+        questionInfo={questionInfo}
         isAdmin={Boolean(session.isAdmin)}
         returnTo={safeReturnTo(returnTo, `/guide?lang=${lang}`)}
       />

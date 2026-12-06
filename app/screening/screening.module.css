@@ -90,6 +90,44 @@
 }
 @keyframes fade { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
 
+.help { display: flex; flex-direction: column; gap: var(--space-2); }
+.helpStrip {
+  display: flex;
+  gap: var(--space-3);
+  overflow-x: auto;
+  scroll-snap-type: x mandatory;
+  padding-bottom: var(--space-2);
+  -webkit-overflow-scrolling: touch;
+}
+.helpThumb {
+  flex: 0 0 auto;
+  height: 150px;
+  padding: 0;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  overflow: hidden;
+  background: var(--color-surface);
+  cursor: zoom-in;
+  scroll-snap-align: start;
+}
+.helpImage { display: block; height: 100%; width: auto; }
+.helpHint { color: var(--color-text-muted); font-size: 0.85rem; }
+.helpDetails {
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  background: rgba(255, 255, 255, 0.03);
+}
+.helpSummary {
+  padding: var(--space-3) var(--space-4);
+  min-height: 44px;
+  display: flex;
+  align-items: center;
+  color: var(--color-primary);
+  font-weight: 650;
+  cursor: pointer;
+}
+.helpText { padding: 0 var(--space-4) var(--space-4); color: #D9DEE5; line-height: 1.9; white-space: pre-line; overflow-wrap: anywhere; }
+
 .choices { display: grid; grid-template-columns: 1fr 1fr; gap: var(--space-3); }
 
 .choice {
