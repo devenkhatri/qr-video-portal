@@ -6,7 +6,10 @@
     "dev": "next dev",
     "build": "next build",
     "start": "next start",
-    "lint": "next lint"
+    "lint": "next lint",
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "check": "next lint && vitest run && GOOGLE_SHEET_ID= GOOGLE_SERVICE_ACCOUNT_EMAIL= SUPABASE_URL= SUPABASE_SERVICE_ROLE_KEY= next build"
   },
   "dependencies": {
     "@supabase/supabase-js": "^2.120.0",
@@ -28,6 +31,7 @@
     "@types/react-dom": "^18",
     "eslint": "^8",
     "eslint-config-next": "14.2.35",
-    "typescript": "^5"
+    "typescript": "^5",
+    "vitest": "^3.2.7"
   }
 }

@@ -120,6 +120,20 @@ npm run build
 
 ---
 
+## Testing
+
+```bash
+npm test             # tests only, a few seconds
+npm run test:watch   # re-runs while you code
+npm run check        # lint + tests + production build: run after any major change
+```
+
+The tests use an in-memory fake Google Sheet and no network, so they need no credentials and never touch real data. `npm run check` rebuilds `.next`, so stop `npm run dev` first.
+
+Covered: registration and screening, guide content and reading progress, quiz logging, the partner API, admin sign-in and content editing. Not covered: page layout, buttons and other in-browser behaviour, and real Google or Supabase connections. Check those by hand.
+
+When you add a feature, add tests in `tests/` and list any new `app/api/` or `lib/` file in `tests/coverage-map.test.ts`. If you change screening weights on purpose, run `npx vitest run -u` and review the snapshot diff.
+
 ## QR code links
 
 | Target | URL |

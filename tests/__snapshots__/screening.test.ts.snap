@@ -1,0 +1,19 @@
+// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
+
+exports[`screening score > keeps the agreed weight of every question 1`] = `
+{
+  "1": 1,
+  "10": 4,
+  "11": 4,
+  "12": 4,
+  "13": 4,
+  "2": 1,
+  "3": 1,
+  "4": 4,
+  "5": 4,
+  "6": 4,
+  "7": 4,
+  "8": 4,
+  "9": 4,
+}
+`;

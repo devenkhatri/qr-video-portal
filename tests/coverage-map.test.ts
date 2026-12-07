@@ -1,0 +1,101 @@
+/**
+ * Every server route and lib module must be listed here: either with the test file that covers it,
+ * or as `skip:` with a reason. A new file that isn't listed fails the run, so new code can't
+ * slip in without someone deciding how it is tested.
+ */
+import { existsSync, readdirSync } from 'node:fs';
+import { join } from 'node:path';
+import { describe, expect, it } from 'vitest';
+
+// admin.test.ts finds admin routes by itself and checks that each one requires sign-in
+const ADMIN = 'admin.test.ts';
+
+const COVERAGE: Record<string, string> = {
+  'app/api/check-user/route.ts': 'registration.test.ts',
+  'app/api/register/route.ts': 'registration.test.ts',
+  'app/api/track-view/route.ts': 'registration.test.ts',
+  'app/api/screening/route.ts': 'screening.test.ts',
+  'app/api/quiz-attempt/route.ts': 'quiz.test.ts',
+  'app/api/v1/changes/route.ts': 'partner-api.test.ts',
+  'app/api/v1/chapters/[id]/route.ts': 'partner-api.test.ts',
+  'app/api/v1/chapters/route.ts': 'partner-api.test.ts',
+  'app/api/v1/languages/route.ts': 'partner-api.test.ts',
+  'app/api/v1/points/[id]/route.ts': 'partner-api.test.ts',
+
+  'app/api/admin/api-usage/route.ts': ADMIN,
+  'app/api/admin/chapters/route.ts': ADMIN,
+  'app/api/admin/content/route.ts': ADMIN,
+  'app/api/admin/insights/route.ts': ADMIN,
+  'app/api/admin/login/route.ts': ADMIN,
+  'app/api/admin/partners/[id]/route.ts': ADMIN,
+  'app/api/admin/partners/[id]/tokens/route.ts': ADMIN,
+  'app/api/admin/partners/route.ts': ADMIN,
+  'app/api/admin/quiz-stats/route.ts': ADMIN,
+  'app/api/admin/quiz/route.ts': ADMIN,
+  'app/api/admin/screening/route.ts': ADMIN,
+  'app/api/admin/stats/route.ts': ADMIN,
+  'app/api/admin/tokens/[tokenId]/route.ts': ADMIN,
+  'app/api/admin/users/[id]/route.ts': ADMIN,
+  'app/api/admin/users/route.ts': ADMIN,
+
+  'lib/adminAuth.ts': ADMIN,
+  'lib/session.ts': ADMIN,
+  'lib/guideAdmin.ts': ADMIN,
+  'lib/quizAdmin.ts': ADMIN,
+  'lib/guide.ts': 'guide.test.ts',
+  'lib/imageUrl.ts': 'guide.test.ts',
+  'lib/languages.ts': 'guide.test.ts',
+  'lib/progress.ts': 'guide.test.ts',
+  'lib/youtube.ts': 'guide.test.ts',
+  'lib/mobile.ts': 'registration.test.ts',
+  'lib/screening.ts': 'screening.test.ts',
+  'lib/screeningSheet.ts': 'screening.test.ts',
+  'lib/partnerApi/content.ts': 'partner-api.test.ts',
+  'lib/partnerApi/ip.ts': 'partner-api.test.ts',
+  'lib/partnerApi/partners.ts': 'partner-api.test.ts',
+  'lib/partnerApi/tokens.ts': 'partner-api.test.ts',
+  'lib/partnerApi/withPartnerAuth.ts': 'partner-api.test.ts',
+
+  // Admin report calculations: their screens are checked to load, the numbers are not
+  'lib/userAnalytics.ts': 'skip: figures not verified, only that the admin routes load',
+  'lib/quizStats.ts': 'skip: figures not verified, only that the admin route loads',
+  'lib/apiLog.ts': 'skip: needs Supabase',
+  'lib/supabase.ts': 'skip: needs Supabase',
+  'lib/partnerApi/alerts.ts': 'skip: needs Supabase data',
+  'lib/partnerApi/adminHttp.ts': 'skip: small helpers used by admin routes',
+  'lib/sheets.ts': 'skip: replaced by the fake Sheet in tests',
+  'lib/accent.ts': 'skip: styling',
+  'lib/homeContent.ts': 'skip: static text',
+  'lib/registrationStrings.ts': 'skip: static text',
+  'lib/shareStrings.ts': 'skip: static text',
+  'lib/strings.ts': 'skip: static text',
+  'lib/site.ts': 'skip: constants',
+  'lib/requestOrigin.ts': 'skip: needs a live request',
+  'lib/useReadingSize.ts': 'skip: browser behaviour',
+  'lib/useRegistrationGate.ts': 'skip: browser behaviour',
+  'lib/useScreeningStatus.ts': 'skip: browser behaviour',
+};
+
+const filesIn = (dir: string, match: (f: string) => boolean) =>
+  (readdirSync(join(process.cwd(), dir), { recursive: true }) as string[]).filter(match).map(f => `${dir}/${f}`);
+
+const sources = [
+  ...filesIn('app/api', f => f.endsWith('route.ts')),
+  ...filesIn('lib', f => f.endsWith('.ts')),
+];
+
+describe('coverage map', () => {
+  it('lists every route and lib file', () => {
+    const unlisted = sources.filter(f => !COVERAGE[f]);
+    expect(unlisted, 'Add a test for these and list them in tests/coverage-map.test.ts').toEqual([]);
+  });
+
+  it('has no entries for files that no longer exist', () => {
+    expect(Object.keys(COVERAGE).filter(f => !sources.includes(f))).toEqual([]);
+  });
+
+  it('only names test files that exist', () => {
+    const missing = Object.values(COVERAGE).filter(v => !v.startsWith('skip:') && !existsSync(join(process.cwd(), 'tests', v)));
+    expect(missing).toEqual([]);
+  });
+});
