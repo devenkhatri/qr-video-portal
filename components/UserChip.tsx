@@ -1,8 +1,10 @@
 'use client';
 
 import { useEffect, useRef, useState } from 'react';
-import type { Lang } from '@/lib/languages';
+import { LANGUAGES, type Lang } from '@/lib/languages';
+import { rememberLang } from '@/lib/langCookie';
 import Link from 'next/link';
+import { usePathname } from 'next/navigation';
 import { getClientCookie, getClientTextCookie } from '@/lib/mobile';
 import { IDENTITY_CHANGED_EVENT } from '@/lib/useRegistrationGate';
 import { BANDS, SCREENING_COOKIES, SCREENING_UI } from '@/lib/screening';
@@ -10,10 +12,10 @@ import { readScreeningState, SCREENING_UPDATED_EVENT, type ScreeningState } from
 import { USER_TYPES, regStrings } from '@/lib/registrationStrings';
 import styles from './UserChip.module.css';
 
-const TEXT: Record<Lang, { hi: (n: string) => string; signOut: string; account: string }> = {
-  gu: { hi: n => `નમસ્તે, ${n}`, signOut: 'સાઇન આઉટ', account: 'તમારું ખાતું' },
-  hi: { hi: n => `नमस्ते, ${n}`, signOut: 'साइन आउट', account: 'आपका खाता' },
-  en: { hi: n => `Hi, ${n}`, signOut: 'Sign out', account: 'Your account' },
+const TEXT: Record<Lang, { hi: (n: string) => string; signOut: string; account: string; language: string }> = {
+  gu: { hi: n => `નમસ્તે, ${n}`, signOut: 'સાઇન આઉટ', account: 'તમારું ખાતું', language: 'ભાષા' },
+  hi: { hi: n => `नमस्ते, ${n}`, signOut: 'साइन आउट', account: 'आपका खाता', language: 'भाषा' },
+  en: { hi: n => `Hi, ${n}`, signOut: 'Sign out', account: 'Your account', language: 'Language' },
 };
 
 const STORAGE_KEYS = ['user_registered', 'user_id', 'user_mobile', 'user_name'];
@@ -33,6 +35,7 @@ export default function UserChip({ lang = 'en' }: { lang?: Lang }) {
   const [open, setOpen] = useState(false);
   const [screening, setScreening] = useState<ScreeningState | null>(null);
   const ref = useRef<HTMLDivElement>(null);
+  const pathname = usePathname();
   const t = TEXT[lang];
   const s = SCREENING_UI[lang];
 
@@ -143,6 +146,25 @@ export default function UserChip({ lang = 'en' }: { lang?: Lang }) {
               )}
             </div>
           )}
+          <div className={styles.language} role="group" aria-label={t.language}>
+            <span className={styles.languageLabel}>{t.language}</span>
+            <div className={styles.languageOptions}>
+              {LANGUAGES.map(l => (
+                <Link
+                  key={l.code}
+                  href={`${pathname}?lang=${l.code}`}
+                  role="menuitemradio"
+                  aria-checked={l.code === lang}
+                  className={`${styles.languageOption} ${l.code === lang ? styles.languageOptionActive : ''}`}
+                  lang={l.code}
+                  scroll={false}
+                  onClick={() => { rememberLang(l.code); setOpen(false); }}
+                >
+                  {l.label}
+                </Link>
+              ))}
+            </div>
+          </div>
           <button type="button" role="menuitem" className={styles.signOut} onClick={signOut}>
             <svg className={styles.signOutIcon} width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
               <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4M16 17l5-5-5-5M21 12H9" />
