@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { GET, POST } from '@/app/api/screening/route';
-import { bandFor, needsScreening, parseAnswers, scoreAnswers, serializeAnswers, SCREENING_QUESTIONS, type Band } from '@/lib/screening';
+import { bandFor, needsScreening, parseAnswers, pickQuestionInfo, scoreAnswers, serializeAnswers, SCREENING_QUESTIONS, type Band } from '@/lib/screening';
+import type { RawPoint } from '@/types/guide';
 import { clearDraft, DRAFT_MAX_AGE_MS, loadDraft, resumeIndex, saveDraft } from '@/lib/screeningDraft';
 import { screeningFromRow } from '@/lib/screeningSheet';
 import { fakeSheet } from './helpers/fakeSheets';
@@ -162,5 +163,43 @@ describe('resuming a half-finished screening on the device', () => {
     localStorage.setItem('screening_draft_v1', '{not json');
     expect(loadDraft('u1')).toEqual({});
     expect(resumeIndex(loadDraft('u1'))).toBe(0);
+  });
+});
+
+describe('pickQuestionInfo', () => {
+  const point = (texts: RawPoint['texts'], images: RawPoint['images']): RawPoint => ({
+    id: 'p', chapterId: 'c', order: 1, headings: {}, texts, images, videos: {}, updatedAt: '',
+  });
+
+  it('returns null for an undefined point', () => {
+    expect(pickQuestionInfo(undefined, 'gu')).toBeNull();
+  });
+
+  it('returns null when the point has neither text nor images', () => {
+    expect(pickQuestionInfo(point({}, {}), 'gu')).toBeNull();
+  });
+
+  it("uses the reader's language text and images", () => {
+    const p = point({ gu: 'gu text', hi: 'hi text' }, { gu: ['gu.png'], hi: ['hi.png'] });
+    expect(pickQuestionInfo(p, 'hi')).toEqual({ text: 'hi text', images: ['hi.png'] });
+  });
+
+  it("falls back to Gujarati text and images when the reader's language has none", () => {
+    const p = point({ gu: 'gu text' }, { gu: ['gu.png'] });
+    expect(pickQuestionInfo(p, 'en')).toEqual({ text: 'gu text', images: ['gu.png'] });
+  });
+
+  it('takes images from Gujarati when only the text is translated', () => {
+    const p = point({ gu: 'gu text', hi: 'hi text' }, { gu: ['gu.png'] });
+    expect(pickQuestionInfo(p, 'hi')).toEqual({ text: 'hi text', images: ['gu.png'] });
+  });
+
+  it('imagesOnly drops the text but keeps the images', () => {
+    const p = point({ gu: 'gu text' }, { gu: ['gu.png'] });
+    expect(pickQuestionInfo(p, 'gu', true)).toEqual({ text: '', images: ['gu.png'] });
+  });
+
+  it('imagesOnly with no images returns null', () => {
+    expect(pickQuestionInfo(point({ gu: 'gu text' }, {}), 'gu', true)).toBeNull();
   });
 });
