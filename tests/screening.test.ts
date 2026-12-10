@@ -1,6 +1,7 @@
-import { describe, expect, it } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { GET, POST } from '@/app/api/screening/route';
 import { bandFor, needsScreening, parseAnswers, scoreAnswers, serializeAnswers, SCREENING_QUESTIONS, type Band } from '@/lib/screening';
+import { clearDraft, DRAFT_MAX_AGE_MS, loadDraft, resumeIndex, saveDraft } from '@/lib/screeningDraft';
 import { screeningFromRow } from '@/lib/screeningSheet';
 import { fakeSheet } from './helpers/fakeSheets';
 import { ASHA, seedRegistrations } from './helpers/fixtures';
@@ -99,5 +100,67 @@ describe('/api/screening', () => {
     seedRegistrations(ASHA);
     const res = await GET(request('/api/screening', { cookies }));
     expect(await res.json()).toMatchObject({ role: 'Normal Person', screening: { score: 4, band: 'doctor' } });
+  });
+});
+
+describe('resuming a half-finished screening on the device', () => {
+  const [q1, q2, q3] = SCREENING_QUESTIONS;
+
+  beforeEach(() => {
+    const store = new Map<string, string>();
+    vi.stubGlobal('localStorage', {
+      getItem: (k: string) => store.get(k) ?? null,
+      setItem: (k: string, v: string) => void store.set(k, v),
+      removeItem: (k: string) => void store.delete(k),
+    });
+  });
+
+  it('brings back the answers and continues at the next unanswered question', () => {
+    saveDraft('u1', { [q1.id]: true, [q2.id]: false });
+    const draft = loadDraft('u1');
+    expect(draft).toEqual({ [q1.id]: true, [q2.id]: false });
+    expect(resumeIndex(draft)).toBe(2);
+  });
+
+  it('starts from the first question when nothing is saved', () => {
+    expect(loadDraft('u1')).toEqual({});
+    expect(resumeIndex({})).toBe(0);
+  });
+
+  it('stays on the last question when every question is answered but it was never sent', () => {
+    expect(resumeIndex(yes(1))).toBe(SCREENING_QUESTIONS.length - 1);
+  });
+
+  it('does not give one reader the answers of another on a shared phone', () => {
+    saveDraft('u1', { [q1.id]: true });
+    expect(loadDraft('u2')).toEqual({});
+    expect(loadDraft('')).toEqual({});
+  });
+
+  it('forgets a draft after 30 days', () => {
+    const t0 = 1_000_000;
+    saveDraft('u1', { [q1.id]: true }, t0);
+    expect(loadDraft('u1', t0 + DRAFT_MAX_AGE_MS)).toEqual({ [q1.id]: true });
+    expect(loadDraft('u1', t0 + DRAFT_MAX_AGE_MS + 1)).toEqual({});
+  });
+
+  it('is gone once cleared (after submit or retake)', () => {
+    saveDraft('u1', { [q1.id]: true });
+    clearDraft();
+    expect(loadDraft('u1')).toEqual({});
+  });
+
+  it('ignores unknown questions and non yes/no values', () => {
+    localStorage.setItem(
+      'screening_draft_v1',
+      JSON.stringify({ uid: 'u1', at: Date.now(), answers: { [q1.id]: true, [q3.id]: 'yes', 999: true } }),
+    );
+    expect(loadDraft('u1')).toEqual({ [q1.id]: true });
+  });
+
+  it('survives damaged storage', () => {
+    localStorage.setItem('screening_draft_v1', '{not json');
+    expect(loadDraft('u1')).toEqual({});
+    expect(resumeIndex(loadDraft('u1'))).toBe(0);
   });
 });
