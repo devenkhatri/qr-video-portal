@@ -67,7 +67,7 @@ const COVERAGE: Record<string, string> = {
   'lib/partnerApi/adminHttp.ts': 'skip: small helpers used by admin routes',
   'lib/sheets.ts': 'skip: replaced by the fake Sheet in tests',
   'lib/accent.ts': 'skip: styling',
-  'lib/homeContent.ts': 'skip: static text',
+  'lib/homeContent.ts': 'language.test.ts',
   'lib/registrationStrings.ts': 'skip: static text',
   'lib/shareStrings.ts': 'skip: static text',
   'lib/strings.ts': 'skip: static text',
