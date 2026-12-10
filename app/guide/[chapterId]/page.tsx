@@ -4,7 +4,7 @@ import { cookies } from 'next/headers';
 import { getIronSession } from 'iron-session';
 import { sessionOptions, SessionData } from '@/lib/session';
 import { getChapterWithPoints } from '@/lib/guide';
-import { resolveLang } from '@/lib/languages';
+import { getRequestLang } from '@/lib/langServer';
 import { STRINGS } from '@/lib/strings';
 import SiteHeader from '@/components/SiteHeader';
 import SiteFooter from '@/components/SiteFooter';
@@ -30,7 +30,7 @@ export default async function ChapterPage({ params, searchParams }: ChapterPageP
 
   const { chapterId } = await params;
   const { lang: langParam } = await searchParams;
-  const lang = resolveLang(langParam);
+  const lang = await getRequestLang(langParam);
   const t = STRINGS[lang];
   const data = await getChapterWithPoints(decodeURIComponent(chapterId), lang);
 

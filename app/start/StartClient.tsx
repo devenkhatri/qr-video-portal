@@ -3,6 +3,7 @@
 import Link from 'next/link';
 import type { Lang } from '@/lib/languages';
 import { STRINGS } from '@/lib/strings';
+import { rememberLang } from '@/lib/langCookie';
 import { useRegistrationGate } from '@/lib/useRegistrationGate';
 import SiteHeader from '@/components/SiteHeader';
 import RegistrationForm from '@/components/RegistrationForm';
@@ -53,14 +54,20 @@ export default function StartClient({ isAdmin, languages, lang, hint }: StartCli
       <main id="main" className={styles.main}>
         <section className={`${styles.container} ${styles.start}`} aria-labelledby="start-title" style={{ paddingTop: 'var(--space-10)' }}>
           <div className={styles.sectionHead}>
-            <h1 id="start-title" className={styles.h2}>Read the guidebook in your language</h1>
+            <h1 id="start-title" className={styles.h2} lang={lang}>{STRINGS[lang].chooseLanguage}</h1>
             <p className={styles.lead} lang={lang}>{hint}</p>
           </div>
 
           <ul className={styles.langList}>
             {languages.map(l => (
               <li key={l.code}>
-                <Link href={`/guide?lang=${l.code}`} className={styles.langCard} lang={l.code}>
+                <Link
+                  href={`/guide?lang=${l.code}`}
+                  className={`${styles.langCard} ${l.code === lang ? styles.langCardSelected : ''}`}
+                  aria-current={l.code === lang ? 'true' : undefined}
+                  lang={l.code}
+                  onClick={() => rememberLang(l.code)}
+                >
                   <span className={styles.langBadge} aria-hidden="true">{l.code.toUpperCase()}</span>
                   <span className={styles.langText}>
                     <span className={styles.langNative}>{l.label}</span>

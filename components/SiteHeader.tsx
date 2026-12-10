@@ -4,6 +4,7 @@ import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { LANGUAGES, type Lang } from '@/lib/languages';
 import { STRINGS } from '@/lib/strings';
+import { rememberLang } from '@/lib/langCookie';
 import { SITE_NAME } from '@/lib/site';
 import { IconBook, IconChevron, IconGlobe, IconHome, IconQr } from './admin/icons';
 import UserChip from './UserChip';
@@ -57,6 +58,7 @@ export default function SiteHeader({ lang, back, backLift, isAdmin }: SiteHeader
                   title={l.english}
                   lang={l.code}
                   scroll={false}
+                  onClick={() => rememberLang(l.code)}
                 >
                   {SHORT[l.code]}
                 </Link>

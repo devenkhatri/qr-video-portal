@@ -80,6 +80,8 @@
   transition: border-color 0.2s ease, transform 0.2s ease, box-shadow 0.2s ease;
 }
 .langCard:hover { border-color: var(--color-primary); transform: translateY(-2px); box-shadow: var(--shadow-card), 0 10px 36px rgba(79, 156, 249, 0.18); }
+.langCardSelected { border-color: var(--color-primary); background: linear-gradient(180deg, var(--color-primary-subtle), rgba(255, 255, 255, 0.015)), var(--color-surface); }
+.langCardSelected .langBadge { background: var(--color-primary); color: #0A0F1E; }
 .langCard:focus-visible { outline: 3px solid var(--color-primary); outline-offset: 3px; }
 .langBadge {
   flex: none; display: inline-flex; align-items: center; justify-content: center; width: 52px; height: 52px;
