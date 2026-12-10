@@ -14,6 +14,8 @@ export interface QrTarget {
   title: string;
   url: string;
   subtext: string;
+  /** Replaces the default "Read <title>" share message */
+  shareMessage?: string;
 }
 
 interface QrModalProps {
@@ -150,7 +152,7 @@ export default function QrModal({ target: baseTarget, onClose, allowSource, shar
   const [canNativeShare, setCanNativeShare] = useState(false);
   const [shareNote, setShareNote] = useState('');
   const sh = shareLang ? SHARE[shareLang] : null;
-  const shareText = sh ? sh.message(baseTarget.title) : '';
+  const shareText = sh ? baseTarget.shareMessage ?? sh.message(baseTarget.title) : '';
 
   // Generate the print-ready card whenever the target changes
   useEffect(() => {
