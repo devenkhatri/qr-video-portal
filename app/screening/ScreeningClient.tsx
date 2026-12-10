@@ -251,18 +251,17 @@ export default function ScreeningClient({ lang, introVideos, questionInfo, isAdm
                 </button>
               </div>
 
+              {/* Right under the buttons: the explanation below can be long, and this must not scroll out of sight */}
+              {phase === 'saving' && <p className={styles.status} role="status">{t.submitting}</p>}
+
               {questionInfo[SCREENING_QUESTIONS[index].id] && (
                 <QuestionHelp key={SCREENING_QUESTIONS[index].id} lang={lang} info={questionInfo[SCREENING_QUESTIONS[index].id]} />
               )}
 
-              {phase === 'saving' ? (
-                <p className={styles.status} role="status">{t.submitting}</p>
-              ) : (
-                index > 0 && (
-                  <button type="button" className={styles.back} onClick={() => { setIndex(index - 1); window.scrollTo({ top: 0 }); }}>
-                    ← {t.back}
-                  </button>
-                )
+              {phase !== 'saving' && index > 0 && (
+                <button type="button" className={styles.back} onClick={() => { setIndex(index - 1); window.scrollTo({ top: 0 }); }}>
+                  ← {t.back}
+                </button>
               )}
             </div>
           )}
