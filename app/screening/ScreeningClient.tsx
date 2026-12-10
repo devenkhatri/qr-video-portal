@@ -163,8 +163,11 @@ export default function ScreeningClient({ lang, introVideos, questionInfo, isAdm
     const next = { ...answers, [q.id]: value };
     setAnswers(next);
     saveDraft(gate.userId, next);
-    if (index < SCREENING_QUESTIONS.length - 1) setIndex(index + 1);
-    else void submit(next);
+    if (index < SCREENING_QUESTIONS.length - 1) {
+      setIndex(index + 1);
+      // The explanation sits under the buttons, so the reader may have scrolled down
+      window.scrollTo({ top: 0 });
+    } else void submit(next);
   };
 
   const total = SCREENING_QUESTIONS.length;
@@ -223,10 +226,6 @@ export default function ScreeningClient({ lang, introVideos, questionInfo, isAdm
 
               <h1 className={styles.question} key={index}>{SCREENING_QUESTIONS[index].text[lang]}</h1>
 
-              {questionInfo[SCREENING_QUESTIONS[index].id] && (
-                <QuestionHelp key={SCREENING_QUESTIONS[index].id} lang={lang} info={questionInfo[SCREENING_QUESTIONS[index].id]} />
-              )}
-
               {error && <p className={styles.error} role="alert">{error}</p>}
 
               <div className={styles.choices}>
@@ -252,14 +251,17 @@ export default function ScreeningClient({ lang, introVideos, questionInfo, isAdm
                 </button>
               </div>
 
-              {phase === 'saving' ? (
-                <p className={styles.status} role="status">{t.submitting}</p>
-              ) : (
-                index > 0 && (
-                  <button type="button" className={styles.back} onClick={() => setIndex(index - 1)}>
-                    ← {t.back}
-                  </button>
-                )
+              {/* Right under the buttons: the explanation below can be long, and this must not scroll out of sight */}
+              {phase === 'saving' && <p className={styles.status} role="status">{t.submitting}</p>}
+
+              {questionInfo[SCREENING_QUESTIONS[index].id] && (
+                <QuestionHelp key={SCREENING_QUESTIONS[index].id} lang={lang} info={questionInfo[SCREENING_QUESTIONS[index].id]} />
+              )}
+
+              {phase !== 'saving' && index > 0 && (
+                <button type="button" className={styles.back} onClick={() => { setIndex(index - 1); window.scrollTo({ top: 0 }); }}>
+                  ← {t.back}
+                </button>
               )}
             </div>
           )}
