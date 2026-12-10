@@ -3,7 +3,8 @@ import { cookies } from 'next/headers';
 import { getIronSession } from 'iron-session';
 import { sessionOptions, SessionData } from '@/lib/session';
 import { getAvailableLanguages } from '@/lib/guide';
-import { LANGUAGES, resolveLang } from '@/lib/languages';
+import { LANGUAGES } from '@/lib/languages';
+import { getRequestLang } from '@/lib/langServer';
 import { STRINGS } from '@/lib/strings';
 import SiteFooter from '@/components/SiteFooter';
 import StartClient from './StartClient';
@@ -21,7 +22,7 @@ interface StartPageProps {
 
 export default async function StartPage({ searchParams }: StartPageProps) {
   const { lang: langParam } = await searchParams;
-  const lang = resolveLang(langParam);
+  const lang = await getRequestLang(langParam);
   const cookieStore = await cookies();
   const session = await getIronSession<SessionData>(cookieStore, sessionOptions);
 

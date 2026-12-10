@@ -2,7 +2,7 @@ import type { Metadata } from 'next';
 import { cookies } from 'next/headers';
 import { getIronSession } from 'iron-session';
 import { sessionOptions, SessionData } from '@/lib/session';
-import { resolveLang } from '@/lib/languages';
+import { getRequestLang } from '@/lib/langServer';
 import { getRawContent } from '@/lib/guide';
 import {
   pickIntroVideo,
@@ -34,7 +34,7 @@ function safeReturnTo(v: string | undefined, fallback: string) {
 
 export default async function ScreeningPage({ searchParams }: ScreeningPageProps) {
   const { lang: langParam, returnTo } = await searchParams;
-  const lang = resolveLang(langParam);
+  const lang = await getRequestLang(langParam);
   const cookieStore = await cookies();
   const session = await getIronSession<SessionData>(cookieStore, sessionOptions);
 
