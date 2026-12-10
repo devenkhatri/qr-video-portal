@@ -71,6 +71,7 @@ const COVERAGE: Record<string, string> = {
   'lib/homeContent.ts': 'language.test.ts',
   'lib/registrationStrings.ts': 'skip: static text',
   'lib/shareStrings.ts': 'skip: static text',
+  'lib/siteShare.ts': 'share.test.ts',
   'lib/strings.ts': 'skip: static text',
   'lib/site.ts': 'skip: constants',
   'lib/requestOrigin.ts': 'skip: needs a live request',

@@ -1,12 +1,16 @@
 import type { Metadata } from 'next';
+import Link from 'next/link';
 import { cookies } from 'next/headers';
 import { getIronSession } from 'iron-session';
 import { sessionOptions, SessionData } from '@/lib/session';
 import { getChapters } from '@/lib/guide';
 import { getRequestLang } from '@/lib/langServer';
 import { STRINGS } from '@/lib/strings';
+import { SHARE } from '@/lib/shareStrings';
 import SiteHeader from '@/components/SiteHeader';
 import SiteFooter from '@/components/SiteFooter';
+import SiteShare from '@/components/SiteShare';
+import { IconHome } from '@/components/admin/icons';
 import ScreeningBanner from '@/components/ScreeningBanner';
 import ChapterCards from '@/components/ChapterCards';
 import ContinueReading from '@/components/ContinueReading';
@@ -43,6 +47,12 @@ export default async function GuidePage({ searchParams }: GuidePageProps) {
             <div className={styles.headingText}>
               <h1 className={styles.title}>{t.chapters}</h1>
               <p className={styles.hint}>{t.chaptersHint}</p>
+            </div>
+            <div className={styles.headingActions}>
+              <Link href={`/?lang=${lang}`} className={styles.homeLink}>
+                <IconHome size={18} /> {SHARE[lang].home}
+              </Link>
+              <SiteShare lang={lang} />
             </div>
           </div>
 

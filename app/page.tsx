@@ -8,6 +8,7 @@ import { getRequestLang } from '@/lib/langServer';
 import { SITE_NAME } from '@/lib/site';
 import SiteHeader from '@/components/SiteHeader';
 import SiteFooter from '@/components/SiteFooter';
+import SiteShare from '@/components/SiteShare';
 import { IconCheck, IconChevron } from '@/components/admin/icons';
 import styles from './page.module.css';
 
@@ -43,6 +44,9 @@ export default async function HomePage({ searchParams }: HomePageProps) {
             </span>
             <h1 id="hero-title" className={styles.title}>{copy.title}</h1>
             <h2 className={styles.tagline}>{copy.tagline}</h2>
+            <div className={styles.heroActions}>
+              <SiteShare lang={lang} />
+            </div>
           </div>
         </section>
 
