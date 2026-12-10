@@ -9,8 +9,9 @@ import type { Lang } from '@/lib/languages';
 import styles from './screening.module.css';
 
 /**
- * The guide's own pictures for this question, always visible as a swipeable strip (tap to enlarge),
- * with the longer text behind "Learn more". Pictures are shown up front because a collapsed link gets missed.
+ * The guide's own pictures for this question (a swipeable strip, tap to enlarge) followed by the
+ * explanation text. Both are always visible: a collapsed "Learn more" link got missed. The screen
+ * renders this under the Yes/No buttons.
  */
 export default function QuestionHelp({ lang, info }: { lang: Lang; info: QuestionInfo }) {
   const [zoom, setZoom] = useState<number | null>(null);
@@ -32,12 +33,7 @@ export default function QuestionHelp({ lang, info }: { lang: Lang; info: Questio
           <p className={styles.helpHint}>🔍 {t.enlarge}</p>
         </>
       )}
-      {info.text && (
-        <details className={styles.helpDetails}>
-          <summary className={styles.helpSummary}>{label}</summary>
-          <p className={styles.helpText}>{info.text}</p>
-        </details>
-      )}
+      {info.text && <p className={styles.helpText}>{info.text}</p>}
       {zoom !== null && (
         <ImageLightbox
           images={info.images}

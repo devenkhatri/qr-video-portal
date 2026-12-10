@@ -223,10 +223,6 @@ export default function ScreeningClient({ lang, introVideos, questionInfo, isAdm
 
               <h1 className={styles.question} key={index}>{SCREENING_QUESTIONS[index].text[lang]}</h1>
 
-              {questionInfo[SCREENING_QUESTIONS[index].id] && (
-                <QuestionHelp key={SCREENING_QUESTIONS[index].id} lang={lang} info={questionInfo[SCREENING_QUESTIONS[index].id]} />
-              )}
-
               {error && <p className={styles.error} role="alert">{error}</p>}
 
               <div className={styles.choices}>
@@ -251,6 +247,10 @@ export default function ScreeningClient({ lang, introVideos, questionInfo, isAdm
                   <span>{t.no}</span>
                 </button>
               </div>
+
+              {questionInfo[SCREENING_QUESTIONS[index].id] && (
+                <QuestionHelp key={SCREENING_QUESTIONS[index].id} lang={lang} info={questionInfo[SCREENING_QUESTIONS[index].id]} />
+              )}
 
               {phase === 'saving' ? (
                 <p className={styles.status} role="status">{t.submitting}</p>
