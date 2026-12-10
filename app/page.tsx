@@ -4,6 +4,7 @@ import { cookies } from 'next/headers';
 import { getIronSession } from 'iron-session';
 import { sessionOptions, SessionData } from '@/lib/session';
 import { HOME } from '@/lib/homeContent';
+import { getRequestLang } from '@/lib/langServer';
 import { SITE_NAME } from '@/lib/site';
 import SiteHeader from '@/components/SiteHeader';
 import SiteFooter from '@/components/SiteFooter';
@@ -18,33 +19,40 @@ export const metadata: Metadata = {
     'A free, multilingual cancer education and support program for patients, families, health workers, hospitals and districts. Read the guidebook in Gujarati, Hindi or English.',
 };
 
-export default async function HomePage() {
+interface HomePageProps {
+  searchParams: Promise<{ lang?: string }>;
+}
+
+export default async function HomePage({ searchParams }: HomePageProps) {
+  const { lang: langParam } = await searchParams;
+  const lang = await getRequestLang(langParam);
+  const copy = HOME[lang];
   const cookieStore = await cookies();
   const session = await getIronSession<SessionData>(cookieStore, sessionOptions);
 
   return (
     <>
-      <SiteHeader isAdmin={Boolean(session.isAdmin)} />
+      <SiteHeader lang={lang} isAdmin={Boolean(session.isAdmin)} />
 
-      <main id="main" className={styles.main}>
+      <main id="main" className={styles.main} lang={lang}>
         {/* 1. Hero: what this is, and the two things most visitors need */}
         <section className={styles.hero} aria-labelledby="hero-title">
           <div className={styles.container}>
             <span className={styles.eyebrow}>
-              <span aria-hidden="true">📞</span> {HOME.helpline.label}: {HOME.helpline.number}
+              <span aria-hidden="true">📞</span> {copy.helpline.label}: {copy.helpline.number}
             </span>
-            <h1 id="hero-title" className={styles.title}>{HOME.title}</h1>
-            <h2 className={styles.tagline}>{HOME.tagline}</h2>
+            <h1 id="hero-title" className={styles.title}>{copy.title}</h1>
+            <h2 className={styles.tagline}>{copy.tagline}</h2>
           </div>
         </section>
 
         {/* 5. What the program offers */}
         <section className={styles.container} aria-labelledby="offer-title">
           <div className={styles.sectionHead}>
-            <h2 id="offer-title" className={styles.h2}>{HOME.highlightsTitle}</h2>
+            <h2 id="offer-title" className={styles.h2}>{copy.highlightsTitle}</h2>
           </div>
           <ul className={styles.highlights}>
-            {HOME.highlights.map(h => (
+            {copy.highlights.map(h => (
               <li key={h}>
                 <span className={styles.tick} aria-hidden="true"><IconCheck size={14} /></span>
                 <span>{h}</span>
@@ -56,12 +64,12 @@ export default async function HomePage() {
         {/* 4. Who it is for */}
         <section className={styles.container} aria-labelledby="who-title">
           <div className={styles.sectionHead}>
-            <h2 id="who-title" className={styles.h2}>Who can benefit?</h2>
-            <p className={styles.lead}>One program, with a path for everyone: self-learn and self-help, or personalised assistance.</p>
+            <h2 id="who-title" className={styles.h2}>{copy.audiencesTitle}</h2>
+            <p className={styles.lead}>{copy.audiencesLead}</p>
           </div>
 
           <ul className={styles.audiences}>
-            {HOME.audiences.map(a => (
+            {copy.audiences.map(a => (
               <li key={a.title} className={styles.audience} style={{ ['--accent' as string]: a.accent }}>
                 <span className={styles.audienceIcon} aria-hidden="true">{a.icon}</span>
                 <h3 className={styles.audienceTitle}>{a.title}</h3>
@@ -73,9 +81,9 @@ export default async function HomePage() {
         </section>
 
         {/* 2. Proof */}
-        <section className={styles.container} aria-label="Our impact">
+        <section className={styles.container} aria-label={copy.impactLabel}>
           <ul className={styles.stats}>
-            {HOME.stats.map(s => (
+            {copy.stats.map(s => (
               <li key={s.label} className={styles.stat}>
                 <strong>{s.value}</strong>
                 <span>{s.label}</span>
@@ -88,15 +96,12 @@ export default async function HomePage() {
         <section className={styles.container} aria-labelledby="help-title">
           <div className={styles.helpBand}>
             <div>
-              <h2 id="help-title" className={styles.helpTitle}>Begin your self-support journey</h2>
-              <p className={styles.helpText}>
-                Register for free, choose your language and learn at your own pace, with simple guidance
-                on every step of cancer care.
-              </p>
+              <h2 id="help-title" className={styles.helpTitle}>{copy.journeyTitle}</h2>
+              <p className={styles.helpText}>{copy.journeyText}</p>
             </div>
             <div className={styles.helpActions}>
-              <Link href="/start" className={styles.primaryBtn}>
-                Register and Self Support <IconChevron size={18} />
+              <Link href={`/start?lang=${lang}`} className={styles.primaryBtn}>
+                {copy.registerCta} <IconChevron size={18} />
               </Link>
             </div>
           </div>
@@ -104,14 +109,14 @@ export default async function HomePage() {
 
         {/* 7. Credits */}
         <section className={`${styles.container} ${styles.supporters}`} aria-labelledby="support-title">
-          <h2 id="support-title" className={styles.supportTitle}>Supported by</h2>
+          <h2 id="support-title" className={styles.supportTitle}>{copy.supportedByTitle}</h2>
           <ul className={styles.supportList}>
-            {HOME.supportedBy.map(s => <li key={s}>{s}</li>)}
+            {copy.supportedBy.map(s => <li key={s}>{s}</li>)}
           </ul>
         </section>
       </main>
 
-      <SiteFooter lang="gu" />
+      <SiteFooter lang={lang} />
     </>
   );
 }
