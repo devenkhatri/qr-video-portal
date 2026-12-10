@@ -163,8 +163,11 @@ export default function ScreeningClient({ lang, introVideos, questionInfo, isAdm
     const next = { ...answers, [q.id]: value };
     setAnswers(next);
     saveDraft(gate.userId, next);
-    if (index < SCREENING_QUESTIONS.length - 1) setIndex(index + 1);
-    else void submit(next);
+    if (index < SCREENING_QUESTIONS.length - 1) {
+      setIndex(index + 1);
+      // The explanation sits under the buttons, so the reader may have scrolled down
+      window.scrollTo({ top: 0 });
+    } else void submit(next);
   };
 
   const total = SCREENING_QUESTIONS.length;
@@ -256,7 +259,7 @@ export default function ScreeningClient({ lang, introVideos, questionInfo, isAdm
                 <p className={styles.status} role="status">{t.submitting}</p>
               ) : (
                 index > 0 && (
-                  <button type="button" className={styles.back} onClick={() => setIndex(index - 1)}>
+                  <button type="button" className={styles.back} onClick={() => { setIndex(index - 1); window.scrollTo({ top: 0 }); }}>
                     ← {t.back}
                   </button>
                 )
