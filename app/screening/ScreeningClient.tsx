@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import RegistrationForm from '@/components/RegistrationForm';
 import QuestionHelp from './QuestionHelp';
@@ -8,6 +8,7 @@ import SiteHeader from '@/components/SiteHeader';
 import { IconCheck, IconClose } from '@/components/admin/icons';
 import { useRegistrationGate } from '@/lib/useRegistrationGate';
 import { getClientTextCookie } from '@/lib/mobile';
+import { clearDraft, loadDraft, resumeIndex, saveDraft } from '@/lib/screeningDraft';
 import { markScreeningPrompted, readScreeningState, syncScreeningFromServer } from '@/lib/useScreeningStatus';
 import { STRINGS } from '@/lib/strings';
 import type { Lang } from '@/lib/languages';
@@ -48,6 +49,8 @@ export default function ScreeningClient({ lang, introVideos, questionInfo, isAdm
   const [answers, setAnswers] = useState<Record<number, boolean>>({});
   const [result, setResult] = useState<Result | null>(null);
   const [error, setError] = useState('');
+  // The saved half-finished answers are picked up once per visit, never over what the reader is doing now
+  const draftChecked = useRef(false);
 
   // Once registered: show the saved result, otherwise the intro.
   useEffect(() => {
@@ -63,7 +66,16 @@ export default function ScreeningClient({ lang, introVideos, questionInfo, isAdm
         setResult({ score: s.score, band: s.band, at: s.at });
         setPhase(p => (p === 'loading' || p === 'intro' ? 'result' : p));
       } else {
-        setPhase(p => (p === 'loading' ? 'intro' : p));
+        // Left half way last time: continue at the next unanswered question instead of the intro
+        const draft = draftChecked.current ? {} : loadDraft(gate.userId);
+        draftChecked.current = true;
+        if (Object.keys(draft).length > 0) {
+          setAnswers(draft);
+          setIndex(resumeIndex(draft));
+          setPhase(p => (p === 'loading' ? 'question' : p));
+        } else {
+          setPhase(p => (p === 'loading' ? 'intro' : p));
+        }
       }
     };
 
@@ -78,7 +90,7 @@ export default function ScreeningClient({ lang, introVideos, questionInfo, isAdm
     return () => {
       cancelled = true;
     };
-  }, [gate.state]);
+  }, [gate.state, gate.userId]);
 
   const header = (
     <SiteHeader lang={lang} isAdmin={isAdmin} back={{ href: returnTo, label: STRINGS[lang].chapters, icon: 'chapters' }} />
@@ -105,6 +117,7 @@ export default function ScreeningClient({ lang, introVideos, questionInfo, isAdm
   }
 
   const resetAnswers = () => {
+    clearDraft();
     setAnswers({});
     setIndex(0);
     setError('');
@@ -135,6 +148,7 @@ export default function ScreeningClient({ lang, introVideos, questionInfo, isAdm
       });
       const data = await res.json().catch(() => null);
       if (!res.ok || !data?.screening) throw new Error(data?.error || 'failed');
+      clearDraft();
       setResult(data.screening);
       setPhase('result');
       window.scrollTo({ top: 0 });
@@ -148,6 +162,7 @@ export default function ScreeningClient({ lang, introVideos, questionInfo, isAdm
     const q = SCREENING_QUESTIONS[index];
     const next = { ...answers, [q.id]: value };
     setAnswers(next);
+    saveDraft(gate.userId, next);
     if (index < SCREENING_QUESTIONS.length - 1) setIndex(index + 1);
     else void submit(next);
   };

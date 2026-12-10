@@ -52,6 +52,7 @@ const COVERAGE: Record<string, string> = {
   'lib/mobile.ts': 'registration.test.ts',
   'lib/screening.ts': 'screening.test.ts',
   'lib/screeningSheet.ts': 'screening.test.ts',
+  'lib/screeningDraft.ts': 'screening.test.ts',
   'lib/partnerApi/content.ts': 'partner-api.test.ts',
   'lib/partnerApi/ip.ts': 'partner-api.test.ts',
   'lib/partnerApi/partners.ts': 'partner-api.test.ts',
