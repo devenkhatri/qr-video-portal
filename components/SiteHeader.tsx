@@ -6,6 +6,8 @@ import { LANGUAGES, type Lang } from '@/lib/languages';
 import { STRINGS } from '@/lib/strings';
 import { rememberLang } from '@/lib/langCookie';
 import { SITE_NAME } from '@/lib/site';
+import { homeHref } from '@/lib/homeLink';
+import { useIsRegistered } from '@/lib/useRegistrationGate';
 import { IconBook, IconChevron, IconGlobe, IconHome, IconQr } from './admin/icons';
 import UserChip from './UserChip';
 import styles from './SiteHeader.module.css';
@@ -27,6 +29,7 @@ const SHORT: Record<Lang, string> = { gu: 'ગુ', hi: 'हि', en: 'EN' };
 export default function SiteHeader({ lang, back, backLift, isAdmin }: SiteHeaderProps) {
   const pathname = usePathname();
   const t = lang ? STRINGS[lang] : null;
+  const signedIn = useIsRegistered();
 
   return (
     <>
@@ -34,7 +37,7 @@ export default function SiteHeader({ lang, back, backLift, isAdmin }: SiteHeader
       <a href="#main" className={styles.skip}>{STRINGS[lang ?? 'en'].skipToContent}</a>
 
       <div className={styles.inner}>
-        <Link href="/" className={styles.brand} aria-label={`${SITE_NAME} home`}>
+        <Link href={homeHref(signedIn, lang)} className={styles.brand} aria-label={`${SITE_NAME} home`}>
           <span className={styles.mark} aria-hidden="true">
             <IconQr size={18} />
           </span>
