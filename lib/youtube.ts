@@ -83,8 +83,13 @@ export function extractYouTubeId(urlOrId: string): string | null {
 
 /**
  * Returns a YouTube thumbnail image URL for a given YouTube ID.
- * Uses mqdefault (320x180) by default.
+ * Uses mqdefault (320x180) by default; hqdefault (480x360) for large boxes.
  */
-export function getYouTubeThumbnail(youtubeId: string): string {
-  return `https://img.youtube.com/vi/${youtubeId}/mqdefault.jpg`;
+export function getYouTubeThumbnail(youtubeId: string, quality: 'mqdefault' | 'hqdefault' = 'mqdefault'): string {
+  return `https://img.youtube.com/vi/${youtubeId}/${quality}.jpg`;
+}
+
+/** Privacy-friendly embed that starts playing at once; use it only after the visitor has tapped. */
+export function getYouTubeEmbedUrl(youtubeId: string): string {
+  return `https://www.youtube-nocookie.com/embed/${youtubeId}?autoplay=1&rel=0&modestbranding=1&playsinline=1`;
 }

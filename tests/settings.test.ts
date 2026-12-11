@@ -3,8 +3,9 @@ import { GET, PUT } from '@/app/api/admin/settings/route';
 import { HOME } from '@/lib/homeContent';
 import { LANGUAGES } from '@/lib/languages';
 import { SHARE_TITLE } from '@/lib/site';
-import { introVideoId, resolveSetting, SETTING_DEFAULTS, SETTING_DEFS, type SettingKey } from '@/lib/settingKeys';
+import { homeCopy, introVideoId, resolveSetting, SETTING_DEFAULTS, SETTING_DEFS, type SettingKey } from '@/lib/settingKeys';
 import { getSettings, invalidateSettingsCache, readSettings, saveSettings, SettingsError } from '@/lib/settings';
+import { getYouTubeEmbedUrl, getYouTubeThumbnail } from '@/lib/youtube';
 import { fakeSheet } from './helpers/fakeSheets';
 import { request } from './helpers/http';
 
@@ -106,5 +107,26 @@ describe('admin settings API', () => {
   it('answers 500, not the defaults, when the Sheet is down', async () => {
     fakeSheet.down = true;
     expect((await GET()).status).toBe(500);
+  });
+});
+
+describe('Home page values', () => {
+  const D = SETTING_DEFAULTS;
+
+  it('puts the settings into the Home copy', () => {
+    const copy = homeCopy('en', { ...D, helpline_number: '+91 98765-43210', stat_districts: '', supporters: 'One\n\nTwo\n' });
+    expect(copy.helpline).toMatchObject({ number: '+91 98765-43210', tel: '+919876543210' });
+    expect(copy.stats.map(s => s.label)).toEqual(HOME.en.stats.filter((_, i) => i !== 4).map(s => s.label));
+    expect(copy.supportedBy).toEqual(['One', 'Two']);
+  });
+
+  it('leaves the Home copy as it is by default', () => {
+    for (const l of LANGUAGES) expect(homeCopy(l.code, D)).toEqual(HOME[l.code]);
+  });
+
+  it('builds the video addresses', () => {
+    expect(getYouTubeEmbedUrl('E2khI2iBYj8')).toBe(
+      'https://www.youtube-nocookie.com/embed/E2khI2iBYj8?autoplay=1&rel=0&modestbranding=1&playsinline=1');
+    expect(getYouTubeThumbnail('E2khI2iBYj8', 'hqdefault')).toBe('https://img.youtube.com/vi/E2khI2iBYj8/hqdefault.jpg');
   });
 });

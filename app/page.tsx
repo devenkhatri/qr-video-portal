@@ -3,7 +3,9 @@ import Link from 'next/link';
 import { cookies } from 'next/headers';
 import { getIronSession } from 'iron-session';
 import { sessionOptions, SessionData } from '@/lib/session';
-import { HOME } from '@/lib/homeContent';
+import { homeCopy, introVideoId } from '@/lib/settingKeys';
+import { getSettings } from '@/lib/settings';
+import IntroVideo from '@/components/IntroVideo';
 import { getRequestLang } from '@/lib/langServer';
 import { SITE_NAME } from '@/lib/site';
 import SiteHeader from '@/components/SiteHeader';
@@ -27,7 +29,9 @@ interface HomePageProps {
 export default async function HomePage({ searchParams }: HomePageProps) {
   const { lang: langParam } = await searchParams;
   const lang = await getRequestLang(langParam);
-  const copy = HOME[lang];
+  const settings = await getSettings();
+  const copy = homeCopy(lang, settings);
+  const videoId = introVideoId(settings, lang);
   const cookieStore = await cookies();
   const session = await getIronSession<SessionData>(cookieStore, sessionOptions);
 
@@ -39,11 +43,15 @@ export default async function HomePage({ searchParams }: HomePageProps) {
         {/* 1. Hero: what this is, and the two things most visitors need */}
         <section className={styles.hero} aria-labelledby="hero-title">
           <div className={styles.container}>
-            <span className={styles.eyebrow}>
-              <span aria-hidden="true">📞</span> {copy.helpline.label}: {copy.helpline.number}
-            </span>
+            {copy.helpline.number && (
+              <span className={styles.eyebrow}>
+                <span aria-hidden="true">📞</span> {copy.helpline.label}: {copy.helpline.number}
+              </span>
+            )}
             <h1 id="hero-title" className={styles.title}>{copy.title}</h1>
             <h2 className={styles.tagline}>{copy.tagline}</h2>
+            {/* key: a new video (language change) starts from its thumbnail again */}
+            {videoId && <IntroVideo key={videoId} youtubeId={videoId} label={copy.videoLabel} />}
             <div className={styles.heroActions}>
               <SiteShare lang={lang} />
             </div>
@@ -112,12 +120,14 @@ export default async function HomePage({ searchParams }: HomePageProps) {
         </section>
 
         {/* 7. Credits */}
-        <section className={`${styles.container} ${styles.supporters}`} aria-labelledby="support-title">
-          <h2 id="support-title" className={styles.supportTitle}>{copy.supportedByTitle}</h2>
-          <ul className={styles.supportList}>
-            {copy.supportedBy.map(s => <li key={s}>{s}</li>)}
-          </ul>
-        </section>
+        {copy.supportedBy.length > 0 && (
+          <section className={`${styles.container} ${styles.supporters}`} aria-labelledby="support-title">
+            <h2 id="support-title" className={styles.supportTitle}>{copy.supportedByTitle}</h2>
+            <ul className={styles.supportList}>
+              {copy.supportedBy.map(s => <li key={s}>{s}</li>)}
+            </ul>
+          </section>
+        )}
       </main>
 
       <SiteFooter lang={lang} />

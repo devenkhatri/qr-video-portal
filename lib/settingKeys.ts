@@ -2,7 +2,7 @@
  * Site-wide settings the admin can edit: which ones exist, their defaults and what counts as valid.
  * No server imports here, so the Admin screen can use it too. Reading and saving is in lib/settings.ts.
  */
-import { HELPLINE, STAT_VALUES, SUPPORTED_BY } from './homeContent';
+import { HELPLINE, HOME, STAT_VALUES, SUPPORTED_BY, type HomeCopy } from './homeContent';
 import type { Lang } from './languages';
 import { SHARE_TITLE, SITE_DESCRIPTION, SITE_NAME } from './site';
 import { extractYouTubeId } from './youtube';
@@ -99,4 +99,16 @@ export const introVideoKey = (lang: Lang): SettingKey => `intro_video_url_${lang
 
 export function introVideoId(settings: Settings, lang: Lang): string | null {
   return extractYouTubeId(settings[introVideoKey(lang)]);
+}
+
+/** The Home page copy with the editable values put in. An empty figure is dropped with its label. */
+export function homeCopy(lang: Lang, settings: Settings): HomeCopy {
+  const copy = HOME[lang];
+  const number = settings.helpline_number;
+  return {
+    ...copy,
+    helpline: { ...copy.helpline, number, tel: number.replace(/[^\d+]/g, '') },
+    stats: STAT_KEYS.map((key, i) => ({ value: settings[key], label: copy.stats[i].label })).filter(s => s.value),
+    supportedBy: settings.supporters.split('\n').map(s => s.trim()).filter(Boolean),
+  };
 }
