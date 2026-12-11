@@ -29,6 +29,13 @@
   font-size: 0.75rem;
 }
 
+.links {
+  flex-basis: 100%;
+  display: flex;
+  flex-wrap: wrap;
+  column-gap: var(--space-6);
+}
+
 .footerLink {
   display: inline-flex;
   align-items: center;
