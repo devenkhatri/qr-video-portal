@@ -65,11 +65,13 @@ step is needed. Rows the app does not know are left alone.
 - A row with an empty value: as in the last column of the table.
 - A value that is not valid (typed straight into the Sheet): the default is used. Video values must be
   YouTube links; the helpline must be a phone number.
-- The Sheet cannot be read: the defaults are used, and the pages still load.
+- The Sheet cannot be read: the pages still load with the last values read, or the defaults if none were read yet.
+  The next try is a minute later.
 
 ### Reading and saving
 - `lib/settings.ts` (new): the list of settings with their defaults, reading with a 60-second cache,
-  and saving. Saving clears the cache. Pages and other server instances catch up within a minute.
+  and saving. Only the fields the admin changed are saved, with existing rows written in one request.
+  Pages and other server instances catch up within a minute.
 - `app/api/admin/settings/route.ts` (new): `GET` and `PUT`, signed-in admin only. An invalid
   value is rejected and nothing is written.
 

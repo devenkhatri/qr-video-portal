@@ -16,12 +16,13 @@ const HEADERS = ['key', 'value', 'updated_at'];
 
 // Same 60s cache as the guide content, to stay under the Sheets API rate limits
 const CACHE_TTL_MS = 60 * 1000;
-let cache: Settings | null = null;
-let lastFetch = 0;
+let cache: Settings | null = null; // the last values read successfully
+let freshUntil = 0;
 
+/** Forgets everything, including the last good values. */
 export function invalidateSettingsCache() {
   cache = null;
-  lastFetch = 0;
+  freshUntil = 0;
 }
 
 export function isSettingsDemoMode() {
@@ -55,17 +56,21 @@ export async function readSettings(): Promise<Settings> {
   return toSettings((await readRows()) ?? []);
 }
 
-/** For pages: cached, and falls back to the defaults so a Sheet outage never takes the site down. */
+/**
+ * For pages: cached. If the Sheet cannot be read, keeps the last good values (the defaults if there are none yet),
+ * so an outage never takes the site down or brings back something the admin removed.
+ */
 export async function getSettings(): Promise<Settings> {
-  if (cache && Date.now() - lastFetch < CACHE_TTL_MS) return cache;
-  try {
-    cache = await readSettings();
-    lastFetch = Date.now();
-    return cache;
-  } catch (error) {
-    console.error('[settings] Could not read the Sheet, using defaults:', error);
-    return { ...SETTING_DEFAULTS };
+  if (Date.now() >= freshUntil) {
+    try {
+      cache = await readSettings();
+    } catch (error) {
+      console.error('[settings] Could not read the Sheet:', error);
+    }
+    // Also after a failure, so an outage is not retried on every page view
+    freshUntil = Date.now() + CACHE_TTL_MS;
   }
+  return cache ?? { ...SETTING_DEFAULTS };
 }
 
 function clean(input: unknown): [SettingDef, string][] {
@@ -101,16 +106,11 @@ export async function saveSettings(input: unknown): Promise<void> {
     rows = [];
   }
 
-  const write = (row: number, values: string[]) =>
-    sheets.spreadsheets.values.update({
-      spreadsheetId: SHEET_ID,
-      range: `${TAB}!A${row}:C${row}`,
-      valueInputOption: 'RAW',
-      requestBody: { values: [values] },
-    });
+  const updates: { range: string; values: string[][] }[] = [];
+  const write = (row: number, values: string[]) => updates.push({ range: `${TAB}!A${row}:C${row}`, values: [values] });
 
   if (!rows.length) {
-    await write(1, HEADERS);
+    write(1, HEADERS);
   } else if (HEADERS.some((h, i) => String(rows![0][i] ?? '').trim().toLowerCase() !== h)) {
     throw new SettingsError(`The "${TAB}" tab must have the header row: ${HEADERS.join(', ')}.`, 500);
   }
@@ -119,8 +119,15 @@ export async function saveSettings(input: unknown): Promise<void> {
   const added: string[][] = [];
   for (const [def, value] of changes) {
     const index = rows.findIndex((r, i) => i > 0 && rowKey(r) === def.key);
-    if (index > 0) await write(index + 1, [def.key, value, now]);
+    if (index > 0) write(index + 1, [def.key, value, now]);
     else added.push([def.key, value, now]);
+  }
+  // One request for the existing rows, so a rate limit cannot leave half of them saved
+  if (updates.length) {
+    await sheets.spreadsheets.values.batchUpdate({
+      spreadsheetId: SHEET_ID,
+      requestBody: { valueInputOption: 'RAW', data: updates },
+    });
   }
   if (added.length) {
     await sheets.spreadsheets.values.append({
@@ -131,5 +138,5 @@ export async function saveSettings(input: unknown): Promise<void> {
       requestBody: { values: added },
     });
   }
-  invalidateSettingsCache();
+  freshUntil = 0; // read again now, still keeping the old copy in case that read fails
 }

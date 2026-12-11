@@ -1,10 +1,11 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { GET, PUT } from '@/app/api/admin/settings/route';
 import { HOME } from '@/lib/homeContent';
 import { LANGUAGES } from '@/lib/languages';
 import { SHARE_TITLE } from '@/lib/site';
 import { homeCopy, introVideoId, resolveSetting, SETTING_DEFAULTS, SETTING_DEFS, type SettingKey } from '@/lib/settingKeys';
 import { getSettings, invalidateSettingsCache, readSettings, saveSettings, SettingsError } from '@/lib/settings';
+import { saveChangedSettings } from '@/lib/settingsClient';
 import { getYouTubeEmbedUrl, getYouTubeThumbnail } from '@/lib/youtube';
 import { fakeSheet } from './helpers/fakeSheets';
 import { request } from './helpers/http';
@@ -18,6 +19,11 @@ const D = SETTING_DEFAULTS;
 const def = (key: SettingKey) => SETTING_DEFS.find(d => d.key === key)!;
 
 beforeEach(() => invalidateSettingsCache());
+afterEach(() => {
+  vi.useRealTimers();
+  vi.restoreAllMocks();
+  vi.unstubAllGlobals();
+});
 
 describe('settings', () => {
 it.each([
@@ -48,6 +54,35 @@ it('uses the defaults when there is no settings tab, or the Sheet is down', asyn
   fakeSheet.down = true;
   expect(await getSettings()).toEqual(D);
   await expect(readSettings()).rejects.toThrow();
+});
+
+it('keeps the last good values when a read fails, and does not retry for a minute', async () => {
+  vi.useFakeTimers({ toFake: ['Date'] });
+  vi.spyOn(console, 'error').mockImplementation(() => {});
+  fakeSheet.seed('settings', [HEAD, ['helpline_number', '', '']]);
+  expect((await getSettings()).helpline_number).toBe('');
+
+  fakeSheet.down = true;
+  const get = vi.spyOn(fakeSheet.client.spreadsheets.values, 'get');
+  vi.advanceTimersByTime(61_000);
+  expect((await getSettings()).helpline_number).toBe(''); // not the default number
+  expect((await getSettings()).helpline_number).toBe('');
+  expect(get).toHaveBeenCalledTimes(1);
+
+  fakeSheet.down = false;
+  vi.advanceTimersByTime(61_000);
+  await getSettings();
+  expect(get).toHaveBeenCalledTimes(2);
+});
+
+it('changes existing rows in one write, so a save cannot stop half way', async () => {
+  fakeSheet.seed('settings', [HEAD, ['site_name', 'Old', ''], ['stat_districts', '1', '']]);
+  const single = vi.spyOn(fakeSheet.client.spreadsheets.values, 'update');
+  const batch = vi.spyOn(fakeSheet.client.spreadsheets.values, 'batchUpdate');
+  await saveSettings({ site_name: 'New', stat_districts: '2' });
+  expect(single).not.toHaveBeenCalled();
+  expect(batch).toHaveBeenCalledTimes(1);
+  expect(fakeSheet.rows('settings').slice(1).map(r => r[1])).toEqual(['New', '2']);
 });
 
 it('creates the tab on the first save and readers see it at once', async () => {
@@ -107,6 +142,40 @@ describe('admin settings API', () => {
   it('answers 500, not the defaults, when the Sheet is down', async () => {
     fakeSheet.down = true;
     expect((await GET()).status).toBe(500);
+  });
+});
+
+describe('saving from the Admin screen', () => {
+  /** The panel's request, answered by the real route. */
+  const useRoute = () => {
+    const send = vi.fn(async (url: string, init: { method: string; body: string }) =>
+      PUT(request(url, { method: init.method, body: JSON.parse(init.body) })));
+    vi.stubGlobal('fetch', send);
+    return send;
+  };
+
+  it('sends only the changed fields, then refreshes the screen', async () => {
+    useRoute();
+    const refresh = vi.fn();
+    const result = await saveChangedSettings(D, { ...D, site_name: 'Renamed' }, refresh);
+    expect(result?.site_name).toBe('Renamed');
+    expect(fakeSheet.rows('settings').map(r => r[0])).toEqual(['key', 'site_name']);
+    expect(refresh).toHaveBeenCalledTimes(1);
+  });
+
+  it('sends nothing when nothing changed', async () => {
+    const send = useRoute();
+    const refresh = vi.fn();
+    expect(await saveChangedSettings(D, { ...D }, refresh)).toBeNull();
+    expect(send).not.toHaveBeenCalled();
+    expect(refresh).not.toHaveBeenCalled();
+  });
+
+  it('reports why a save was refused and does not refresh', async () => {
+    useRoute();
+    const refresh = vi.fn();
+    await expect(saveChangedSettings(D, { ...D, helpline_number: 'call us' }, refresh)).rejects.toThrow('phone number');
+    expect(refresh).not.toHaveBeenCalled();
   });
 });
 

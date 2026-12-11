@@ -1,7 +1,9 @@
 'use client';
 
 import { useCallback, useEffect, useState, type FormEvent } from 'react';
+import { useRouter } from 'next/navigation';
 import { SETTING_DEFS, type SettingDef, type Settings } from '@/lib/settingKeys';
+import { saveChangedSettings } from '@/lib/settingsClient';
 import { extractYouTubeId, getYouTubeThumbnail } from '@/lib/youtube';
 import ui from '../ui.module.css';
 import styles from './SettingsPanel.module.css';
@@ -14,7 +16,9 @@ interface PanelProps {
 }
 
 export default function SettingsPanel({ refreshKey, onFetchingChange }: PanelProps) {
+  const router = useRouter();
   const [values, setValues] = useState<Settings | null>(null);
+  const [saved, setSaved] = useState<Settings | null>(null);
   const [demo, setDemo] = useState(false);
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState('');
@@ -28,6 +32,7 @@ export default function SettingsPanel({ refreshKey, onFetchingChange }: PanelPro
       const body = await res.json().catch(() => ({}));
       if (!res.ok) throw new Error(body.error || 'Could not load settings.');
       setValues(body.settings);
+      setSaved(body.settings);
       setDemo(Boolean(body.isDemoData));
       setLoadError('');
       setResult(null);
@@ -52,18 +57,16 @@ export default function SettingsPanel({ refreshKey, onFetchingChange }: PanelPro
 
   const save = async (e: FormEvent) => {
     e.preventDefault();
+    if (!values || !saved) return;
     setSaving(true);
     setResult(null);
     try {
-      const res = await fetch('/api/admin/settings', {
-        method: 'PUT',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ values }),
-      });
-      const body = await res.json().catch(() => ({}));
-      if (!res.ok) throw new Error(body.error || 'Could not save settings.');
-      setValues(body.settings);
-      setResult({ ok: true, text: 'Saved. The site updates within a minute.' });
+      const settings = await saveChangedSettings(saved, values, router.refresh);
+      if (settings) {
+        setValues(settings);
+        setSaved(settings);
+      }
+      setResult({ ok: true, text: settings ? 'Saved. The site updates within a minute.' : 'Nothing has changed.' });
     } catch (err) {
       setResult({ ok: false, text: err instanceof Error ? err.message : 'Could not save settings.' });
     } finally {

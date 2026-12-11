@@ -71,6 +71,7 @@ const COVERAGE: Record<string, string> = {
   'lib/accent.ts': 'skip: styling',
   'lib/settings.ts': 'settings.test.ts',
   'lib/settingKeys.ts': 'settings.test.ts',
+  'lib/settingsClient.ts': 'settings.test.ts',
   'lib/homeContent.ts': 'language.test.ts',
   'lib/homeLink.ts': 'home-link.test.ts',
   'lib/registrationStrings.ts': 'skip: static text',
