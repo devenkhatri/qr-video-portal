@@ -28,6 +28,8 @@ interface UiStrings {
   hasVideo: string;
   hasImages: string;
   pointNotFound: string;
+  pageNotFound: string;
+  pageNotFoundText: string;
   progress: string;
   qrCode: string;
   welcomeSub: string;
@@ -87,6 +89,8 @@ export const STRINGS: Record<Lang, UiStrings> = {
     hasVideo: 'વિડિયો',
     hasImages: 'ચિત્રો',
     pointNotFound: 'મુદ્દો મળ્યો નથી',
+    pageNotFound: 'પેજ મળ્યું નથી',
+    pageNotFoundText: 'લિંક જૂની હોઈ શકે છે અથવા સરનામું ખોટું લખાયું હોઈ શકે છે.',
     progress: 'પ્રગતિ',
     qrCode: 'QR કોડ',
     welcomeSub: 'કેન્સરની સંભાળ વિશે સરળ, વિશ્વસનીય માહિતી — તમારી પોતાની ભાષામાં.',
@@ -144,6 +148,8 @@ export const STRINGS: Record<Lang, UiStrings> = {
     hasVideo: 'वीडियो',
     hasImages: 'चित्र',
     pointNotFound: 'बिंदु नहीं मिला',
+    pageNotFound: 'पेज नहीं मिला',
+    pageNotFoundText: 'हो सकता है कि लिंक पुराना हो या पता गलत लिखा गया हो।',
     progress: 'प्रगति',
     qrCode: 'QR कोड',
     welcomeSub: 'कैंसर की देखभाल के बारे में सरल, भरोसेमंद जानकारी — आपकी अपनी भाषा में।',
@@ -201,6 +207,8 @@ export const STRINGS: Record<Lang, UiStrings> = {
     hasVideo: 'Video',
     hasImages: 'Images',
     pointNotFound: 'Point not found',
+    pageNotFound: 'Page not found',
+    pageNotFoundText: 'The link may be old, or the address may be mistyped.',
     progress: 'Progress',
     qrCode: 'QR code',
     welcomeSub: 'Simple, trustworthy information about cancer care, in your own language.',
