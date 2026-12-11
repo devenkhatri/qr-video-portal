@@ -50,6 +50,18 @@ describe('Home page copy', () => {
       expect(HOME[l].supportedBy).toHaveLength(HOME.en.supportedBy.length);
     }
   });
+  it("uses the client's title and tagline in Gujarati and Hindi (DRNT-1)", () => {
+    expect(HOME.gu.title).toBe('કેન્સરની સારવારની અસરકારકતા વધારવા માટેનો એજ્યુકેશન અને સપોર્ટ પ્રોગ્રામ');
+    expect(HOME.gu.tagline).toBe('બધા માટે - ગમે ત્યાં!');
+    expect(HOME.hi.title).toBe('कैंसर के इलाज को ज़्यादा असरदार बनाने के लिए एजुकेशन और सपोर्ट प्रोग्राम');
+    expect(HOME.hi.tagline).toBe('सबके लिए - कहीं भी!');
+  });
+  it('does not use the formal words the client replaced', () => {
+    const replaced = { gu: ['પુનર્વસન', 'ઉપશામક', 'એસએમએસ'], hi: ['पुनर्वास', 'उपशामक', 'एसएमएस'] } as const;
+    for (const l of ['gu', 'hi'] as const)
+      for (const word of replaced[l])
+        expect(strings(HOME[l]).filter(s => s.includes(word)), `${l}: ${word}`).toEqual([]);
+  });
   it('keeps the helpline and the figures identical in every language', () => {
     for (const l of langs) {
       expect(HOME[l].helpline.tel).toBe(HOME.en.helpline.tel);
