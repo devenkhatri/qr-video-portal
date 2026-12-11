@@ -42,6 +42,8 @@ export async function generateMetadata(): Promise<Metadata> {
       template: `%s | ${name}`,
     },
     description,
+    // Google Search Console ownership of www.oncocare.co.in; removing it drops the verification
+    verification: { google: 'm91STssQuxqIaMlv4zWcqEk8IJxkQ275EnrcDHmNML4' },
     // Icons come from the app/ file conventions (favicon.ico, icon.png, apple-icon.png), so Next.js
     // generates the <link> tags, with the right sizes, from the files themselves.
     openGraph: {
