@@ -8,3 +8,8 @@ export const SHARE_TITLE = 'Oncocare - Self Help Education Portal for Cancer Car
 export const SITE_TAGLINE = 'Patient & caregiver guide';
 export const SITE_DESCRIPTION =
   'A multilingual guide for patients, caregivers and health workers, with chapters, images and videos.';
+/** Public address of the site, without a trailing slash, for absolute links in metadata and the sitemap. */
+export const SITE_URL = (
+  process.env.NEXT_PUBLIC_APP_URL ||
+  (process.env.VERCEL_PROJECT_PRODUCTION_URL ? `https://${process.env.VERCEL_PROJECT_PRODUCTION_URL}` : 'http://localhost:3000')
+).replace(/\/+$/, '');

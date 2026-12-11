@@ -4,6 +4,7 @@ import FloatingActions from '@/components/FloatingActions';
 import { Inter, Noto_Sans_Gujarati, Noto_Sans_Devanagari } from 'next/font/google';
 import { Analytics } from '@vercel/analytics/next';
 import { getSettings } from '@/lib/settings';
+import { SITE_URL } from '@/lib/site';
 import { SiteNameProvider } from '@/components/SiteNameProvider';
 import './globals.css';
 
@@ -26,17 +27,13 @@ const notoDevanagari = Noto_Sans_Devanagari({
   variable: '--font-noto-devanagari',
 });
 
-const siteUrl =
-  process.env.NEXT_PUBLIC_APP_URL ||
-  (process.env.VERCEL_PROJECT_PRODUCTION_URL ? `https://${process.env.VERCEL_PROJECT_PRODUCTION_URL}` : 'http://localhost:3000');
-
 // Pages that are not forced dynamic pick up edited settings within a minute
 export const revalidate = 60;
 
 export async function generateMetadata(): Promise<Metadata> {
   const { site_name: name, share_title: shareTitle, site_description: description } = await getSettings();
   return {
-    metadataBase: new URL(siteUrl),
+    metadataBase: new URL(SITE_URL),
     title: {
       default: name,
       template: `%s | ${name}`,
@@ -49,7 +46,7 @@ export async function generateMetadata(): Promise<Metadata> {
     openGraph: {
       title: shareTitle,
       description,
-      url: siteUrl,
+      url: SITE_URL,
       siteName: name,
       images: [
         {
