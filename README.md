@@ -27,6 +27,8 @@ All pages take `?lang=gu|hi|en`. Gujarati is the default.
 
 ## Editing content (admin)
 
+The **Settings** tab (`/admin?tab=settings`) changes site-wide values: the site name, link preview text, helpline number, Home page figures, supporters and the introduction videos.
+
 Sign in at `/admin` and open the **Content** tab (`/admin?tab=content`). The admin is built mobile-first: on a phone the three sections (Analytics, Chapters, Content) sit in a bottom tab bar.
 
 - **Add chapter / Add point**: a form with Gujarati, Hindi and English tabs (a green dot marks languages that have content). Points take a heading, text and YouTube link per language, plus a list of image links per language.

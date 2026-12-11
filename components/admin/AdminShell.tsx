@@ -1,12 +1,12 @@
 'use client';
 
-import type { ReactNode } from 'react';
+import { useEffect, useRef, type ReactNode } from 'react';
 import Link from 'next/link';
 import { useSiteName } from '@/components/SiteNameProvider';
-import { IconActivity, IconChart, IconEdit, IconExternal, IconHeart, IconKey, IconLogout, IconQr, IconRefresh, IconUsers } from './icons';
+import { IconActivity, IconChart, IconEdit, IconExternal, IconHeart, IconKey, IconLogout, IconQr, IconRefresh, IconSettings, IconUsers } from './icons';
 import styles from './AdminShell.module.css';
 
-export type AdminTab = 'analytics' | 'users' | 'screening' | 'chapters' | 'content' | 'partners' | 'api';
+export type AdminTab = 'analytics' | 'users' | 'screening' | 'chapters' | 'content' | 'partners' | 'api' | 'settings';
 
 export const ADMIN_TABS: { id: AdminTab; label: string; Icon: typeof IconChart }[] = [
   { id: 'analytics', label: 'Analytics', Icon: IconChart },
@@ -16,6 +16,7 @@ export const ADMIN_TABS: { id: AdminTab; label: string; Icon: typeof IconChart }
   { id: 'content', label: 'Content', Icon: IconEdit },
   { id: 'partners', label: 'Partners', Icon: IconKey },
   { id: 'api', label: 'API usage', Icon: IconActivity },
+  { id: 'settings', label: 'Settings', Icon: IconSettings },
 ];
 const TABS = ADMIN_TABS;
 
@@ -30,6 +31,12 @@ interface AdminShellProps {
 
 export default function AdminShell({ active, onTabChange, onRefresh, refreshing, onLogout, children }: AdminShellProps) {
   const siteName = useSiteName();
+  const bottomNav = useRef<HTMLElement>(null);
+
+  // The bottom bar scrolls on narrow phones: keep the open section's button in sight
+  useEffect(() => {
+    bottomNav.current?.querySelector('[aria-current]')?.scrollIntoView({ inline: 'nearest', block: 'nearest' });
+  }, [active]);
 
   return (
     <div className={styles.shell}>
@@ -88,7 +95,7 @@ export default function AdminShell({ active, onTabChange, onRefresh, refreshing,
       <main className={styles.content}>{children}</main>
 
       {/* Mobile bottom tab bar: reachable with a thumb */}
-      <nav className={styles.bottomNav} aria-label="Admin sections">
+      <nav ref={bottomNav} className={styles.bottomNav} aria-label="Admin sections">
         {TABS.map(({ id, label, Icon }) => (
           <button
             key={id}

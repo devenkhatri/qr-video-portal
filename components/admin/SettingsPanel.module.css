@@ -1,0 +1,35 @@
+/* Settings panel: one card per group, mobile first. */
+.pageHead { margin-bottom: var(--space-5); }
+.pageTitle { font-size: clamp(1.4rem, 5vw, 1.9rem); font-weight: 750; letter-spacing: -0.02em; line-height: 1.25; }
+.pageSub { margin-top: 2px; color: var(--color-text-muted); font-size: 0.9rem; }
+.gap { margin-bottom: var(--space-4); }
+.skeleton { height: 240px; }
+
+.form { display: grid; gap: var(--space-4); max-width: 640px; }
+
+.group { min-width: 0; display: grid; gap: var(--space-4); }
+/* Float keeps the legend inside the card instead of cut into its border */
+.legend { float: left; width: 100%; font-size: 0.95rem; font-weight: 650; }
+.legend + * { clear: left; }
+
+.field { display: grid; gap: var(--space-2); min-width: 0; }
+.field label { font-size: 0.8rem; font-weight: 600; color: var(--color-text-muted); }
+
+.input {
+  width: 100%;
+  min-height: 44px;
+  padding: 0.6rem var(--space-3);
+  border-radius: var(--radius-md);
+  border: 1px solid var(--color-border-hover);
+  background: rgba(255, 255, 255, 0.04);
+  color: var(--color-text);
+  font: inherit;
+  font-size: 1rem; /* 16px stops iOS zooming in on focus */
+}
+textarea.input { resize: vertical; line-height: 1.6; }
+.input:focus-visible { outline: 2px solid var(--color-primary); outline-offset: 1px; }
+
+.hint { font-size: 0.8rem; color: var(--color-text-dim); }
+.thumb { width: 160px; aspect-ratio: 16 / 9; object-fit: cover; border-radius: var(--radius-md); border: 1px solid var(--color-border); }
+
+.saveBar { display: grid; gap: var(--space-3); justify-items: start; }

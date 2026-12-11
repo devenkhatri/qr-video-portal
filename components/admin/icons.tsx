@@ -37,6 +37,14 @@ export const IconQr = (p: IconProps) => (
 export const IconEdit = (p: IconProps) => (
   <Svg {...p}><path d="M4 20h4L19 9a2.1 2.1 0 0 0-3-3L5 17v3zM14 7l3 3" /></Svg>
 );
+export const IconSettings = (p: IconProps) => (
+  <Svg {...p}>
+    <path d="M4 6h10M18 6h2M4 12h2M10 12h10M4 18h12M20 18h0" />
+    <circle cx="16" cy="6" r="2" />
+    <circle cx="8" cy="12" r="2" />
+    <circle cx="18" cy="18" r="2" />
+  </Svg>
+);
 export const IconRefresh = (p: IconProps) => (
   <Svg {...p}><path d="M20 11a8 8 0 0 0-14.5-4M4 13a8 8 0 0 0 14.5 4M5 3v4h4M19 21v-4h-4" /></Svg>
 );
