@@ -52,8 +52,6 @@ export default async function HomePage({ searchParams }: HomePageProps) {
             )}
             <h1 id="hero-title" className={styles.title}>{copy.title}</h1>
             <h2 className={styles.tagline}>{copy.tagline}</h2>
-            {/* key: a new video (language change) starts from its thumbnail again */}
-            {videoId && <IntroVideo key={videoId} youtubeId={videoId} label={copy.videoLabel} />}
             <div className={styles.heroActions}>
               <SiteShare lang={lang} />
             </div>
@@ -120,6 +118,14 @@ export default async function HomePage({ searchParams }: HomePageProps) {
             </div>
           </div>
         </section>
+
+        {/* Intro video: follows the registration area */}
+        {videoId && (
+          <section className={styles.container} aria-label={copy.videoLabel}>
+            {/* key: a new video (language change) starts from its thumbnail again */}
+            <IntroVideo key={videoId} youtubeId={videoId} label={copy.videoLabel} />
+          </section>
+        )}
 
         {/* 7. Credits */}
         {copy.supportedBy.length > 0 && (
