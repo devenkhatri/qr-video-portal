@@ -5,6 +5,7 @@ import Image from 'next/image';
 import QRCode from 'qrcode';
 import type { Lang } from '@/lib/languages';
 import { SHARE } from '@/lib/shareStrings';
+import { useSiteName } from '@/components/SiteNameProvider';
 import { IconCheck, IconClose, IconCopy } from './admin/icons';
 import styles from './QrModal.module.css';
 
@@ -152,7 +153,8 @@ export default function QrModal({ target: baseTarget, onClose, allowSource, shar
   const [canNativeShare, setCanNativeShare] = useState(false);
   const [shareNote, setShareNote] = useState('');
   const sh = shareLang ? SHARE[shareLang] : null;
-  const shareText = sh ? baseTarget.shareMessage ?? sh.message(baseTarget.title) : '';
+  const siteName = useSiteName();
+  const shareText = sh ? baseTarget.shareMessage ?? sh.message(baseTarget.title, siteName) : '';
 
   // Generate the print-ready card whenever the target changes
   useEffect(() => {
@@ -343,7 +345,7 @@ export default function QrModal({ target: baseTarget, onClose, allowSource, shar
                   ))}
                   <li><button type="button" className={styles.shareChip} onClick={instagram}>Instagram</button></li>
                   <li>
-                    <a className={styles.shareChip} href={`mailto:?subject=${encodeURIComponent(sh.emailSubject)}&body=${encodeURIComponent(`${shareText}\n${target.url}`)}`}>Email</a>
+                    <a className={styles.shareChip} href={`mailto:?subject=${encodeURIComponent(siteName)}&body=${encodeURIComponent(`${shareText}\n${target.url}`)}`}>Email</a>
                   </li>
                   <li>
                     <a className={styles.shareChip} href={`sms:?&body=${encodeURIComponent(`${shareText} ${target.url}`)}`}>SMS</a>

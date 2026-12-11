@@ -1,7 +1,9 @@
+'use client';
+
 import Link from 'next/link';
 import type { Lang } from '@/lib/languages';
 import { STRINGS } from '@/lib/strings';
-import { SITE_NAME } from '@/lib/site';
+import { useSiteName } from '@/components/SiteNameProvider';
 import styles from './SiteFooter.module.css';
 
 interface SiteFooterProps {
@@ -11,6 +13,7 @@ interface SiteFooterProps {
 /** Medical disclaimer on every reader page, plus the way back to the homepage and a quiet way into the admin. */
 export default function SiteFooter({ lang = 'gu' }: SiteFooterProps) {
   const t = STRINGS[lang];
+  const siteName = useSiteName();
   return (
     <footer className={styles.footer}>
       <div className={styles.inner}>
@@ -21,7 +24,7 @@ export default function SiteFooter({ lang = 'gu' }: SiteFooterProps) {
             <Link href="/" className={styles.footerLink} lang={lang}>{t.homepage}</Link>
             <Link href="/admin/login" className={styles.footerLink} lang={lang}>{t.adminLogin}</Link>
           </span>
-          <span>© {new Date().getFullYear()} {SITE_NAME}</span>
+          <span>© {new Date().getFullYear()} {siteName}</span>
           <span className={styles.credit}>
             Developed by{' '}
             <a href="https://dhimahitechnolabs.com" target="_blank" rel="noopener noreferrer">

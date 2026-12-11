@@ -1,11 +1,14 @@
 import type { MetadataRoute } from 'next';
-import { SITE_NAME } from '@/lib/site';
+import { getSettings } from '@/lib/settings';
 
 // Makes the site installable ("Add to Home Screen") on Android/Chrome; iOS uses apple-icon.png.
-export default function manifest(): MetadataRoute.Manifest {
+export const revalidate = 60;
+
+export default async function manifest(): Promise<MetadataRoute.Manifest> {
+  const { site_name: name } = await getSettings();
   return {
-    name: SITE_NAME,
-    short_name: SITE_NAME,
+    name,
+    short_name: name,
     start_url: '/',
     display: 'standalone',
     background_color: '#0A0F1E',

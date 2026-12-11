@@ -3,11 +3,12 @@
 import { useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { SITE_NAME } from '@/lib/site';
+import { useSiteName } from '@/components/SiteNameProvider';
 import { IconQr } from '@/components/admin/icons';
 import styles from './login.module.css';
 
 export default function AdminLoginPage() {
+  const siteName = useSiteName();
   const [password, setPassword] = useState('');
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
@@ -44,7 +45,7 @@ export default function AdminLoginPage() {
         <span className={styles.mark} aria-hidden="true">
           <IconQr size={26} />
         </span>
-        <p className={styles.eyebrow}>{SITE_NAME}</p>
+        <p className={styles.eyebrow}>{siteName}</p>
         <h1 className={styles.title}>Admin sign in</h1>
         <p className={styles.subtitle}>Manage chapters and points, print QR codes and see how the guidebook is being read.</p>
 

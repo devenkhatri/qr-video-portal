@@ -2,7 +2,7 @@
 
 import type { ReactNode } from 'react';
 import Link from 'next/link';
-import { SITE_NAME } from '@/lib/site';
+import { useSiteName } from '@/components/SiteNameProvider';
 import { IconActivity, IconChart, IconEdit, IconExternal, IconHeart, IconKey, IconLogout, IconQr, IconRefresh, IconUsers } from './icons';
 import styles from './AdminShell.module.css';
 
@@ -29,16 +29,18 @@ interface AdminShellProps {
 }
 
 export default function AdminShell({ active, onTabChange, onRefresh, refreshing, onLogout, children }: AdminShellProps) {
+  const siteName = useSiteName();
+
   return (
     <div className={styles.shell}>
       <header className={styles.topbar}>
         <div className={styles.topInner}>
-          <Link href="/admin" className={styles.brand} aria-label={`${SITE_NAME} admin`}>
+          <Link href="/admin" className={styles.brand} aria-label={`${siteName} admin`}>
             <span className={styles.mark} aria-hidden="true">
               <IconQr size={18} />
             </span>
             <span className={styles.brandText}>
-              <span className={styles.brandName}>{SITE_NAME}</span>
+              <span className={styles.brandName}>{siteName}</span>
               <span className={styles.brandRole}>Admin</span>
             </span>
           </Link>

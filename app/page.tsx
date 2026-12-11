@@ -7,7 +7,6 @@ import { homeCopy, introVideoId } from '@/lib/settingKeys';
 import { getSettings } from '@/lib/settings';
 import IntroVideo from '@/components/IntroVideo';
 import { getRequestLang } from '@/lib/langServer';
-import { SITE_NAME } from '@/lib/site';
 import SiteHeader from '@/components/SiteHeader';
 import SiteFooter from '@/components/SiteFooter';
 import SiteShare from '@/components/SiteShare';
@@ -16,11 +15,14 @@ import styles from './page.module.css';
 
 export const dynamic = 'force-dynamic';
 
-export const metadata: Metadata = {
-  title: `${SITE_NAME}: Capacity Building Program to Bridge Gaps in Cancer Care`,
-  description:
-    'A free, multilingual cancer education and support program for patients, families, health workers, hospitals and districts. Read the guidebook in Gujarati, Hindi or English.',
-};
+export async function generateMetadata(): Promise<Metadata> {
+  const { site_name: name } = await getSettings();
+  return {
+    title: `${name}: Capacity Building Program to Bridge Gaps in Cancer Care`,
+    description:
+      'A free, multilingual cancer education and support program for patients, families, health workers, hospitals and districts. Read the guidebook in Gujarati, Hindi or English.',
+  };
+}
 
 interface HomePageProps {
   searchParams: Promise<{ lang?: string }>;

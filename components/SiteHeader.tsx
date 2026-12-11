@@ -5,7 +5,7 @@ import { usePathname } from 'next/navigation';
 import { LANGUAGES, type Lang } from '@/lib/languages';
 import { STRINGS } from '@/lib/strings';
 import { rememberLang } from '@/lib/langCookie';
-import { SITE_NAME } from '@/lib/site';
+import { useSiteName } from '@/components/SiteNameProvider';
 import { homeHref } from '@/lib/homeLink';
 import { useIsRegistered } from '@/lib/useRegistrationGate';
 import { IconBook, IconChevron, IconGlobe, IconHome, IconQr } from './admin/icons';
@@ -30,6 +30,7 @@ export default function SiteHeader({ lang, back, backLift, isAdmin }: SiteHeader
   const pathname = usePathname();
   const t = lang ? STRINGS[lang] : null;
   const signedIn = useIsRegistered();
+  const siteName = useSiteName();
 
   return (
     <>
@@ -37,11 +38,11 @@ export default function SiteHeader({ lang, back, backLift, isAdmin }: SiteHeader
       <a href="#main" className={styles.skip}>{STRINGS[lang ?? 'en'].skipToContent}</a>
 
       <div className={styles.inner}>
-        <Link href={homeHref(signedIn, lang)} className={styles.brand} aria-label={`${SITE_NAME} home`}>
+        <Link href={homeHref(signedIn, lang)} className={styles.brand} aria-label={`${siteName} home`}>
           <span className={styles.mark} aria-hidden="true">
             <IconQr size={18} />
           </span>
-          <span className={styles.brandName}>{SITE_NAME}</span>
+          <span className={styles.brandName}>{siteName}</span>
         </Link>
 
         <div className={styles.right}>
