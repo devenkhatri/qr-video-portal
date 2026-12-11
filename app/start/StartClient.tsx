@@ -24,7 +24,9 @@ interface StartClientProps {
 export default function StartClient({ isAdmin, languages, lang, hint }: StartClientProps) {
   const { state, userId, onRegistered } = useRegistrationGate();
 
-  const header = <SiteHeader lang={lang} isAdmin={isAdmin} back={{ href: '/', label: STRINGS[lang].home, icon: 'home' }} />;
+  // Once signed in this page is the reader's home, so there is no "Home" to go back to
+  const back = state === 'open' ? undefined : { href: '/', label: STRINGS[lang].home, icon: 'home' as const };
+  const header = <SiteHeader lang={lang} isAdmin={isAdmin} back={back} />;
 
   if (state === 'loading') {
     return (

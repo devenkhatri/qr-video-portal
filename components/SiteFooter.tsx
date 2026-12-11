@@ -8,7 +8,7 @@ interface SiteFooterProps {
   lang?: Lang;
 }
 
-/** Medical disclaimer on every reader page, plus a quiet way into the admin. */
+/** Medical disclaimer on every reader page, plus the way back to the homepage and a quiet way into the admin. */
 export default function SiteFooter({ lang = 'gu' }: SiteFooterProps) {
   const t = STRINGS[lang];
   return (
@@ -16,6 +16,11 @@ export default function SiteFooter({ lang = 'gu' }: SiteFooterProps) {
       <div className={styles.inner}>
         <p className={styles.disclaimer} lang={lang}>{t.disclaimer}</p>
         <div className={styles.meta}>
+          {/* Own row, left-grouped: the floating buttons sit over the footer's bottom corners */}
+          <span className={styles.links}>
+            <Link href="/" className={styles.footerLink} lang={lang}>{t.homepage}</Link>
+            <Link href="/admin/login" className={styles.footerLink} lang={lang}>{t.adminLogin}</Link>
+          </span>
           <span>© {new Date().getFullYear()} {SITE_NAME}</span>
           <span className={styles.credit}>
             Developed by{' '}
@@ -23,7 +28,6 @@ export default function SiteFooter({ lang = 'gu' }: SiteFooterProps) {
               Dhīmahi Technolabs
             </a>
           </span>
-          <Link href="/admin/login" className={styles.admin} lang={lang}>{t.adminLogin}</Link>
         </div>
       </div>
     </footer>
