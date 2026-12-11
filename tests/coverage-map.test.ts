@@ -69,6 +69,7 @@ const COVERAGE: Record<string, string> = {
   'lib/sheets.ts': 'skip: replaced by the fake Sheet in tests',
   'lib/accent.ts': 'skip: styling',
   'lib/homeContent.ts': 'language.test.ts',
+  'lib/homeLink.ts': 'home-link.test.ts',
   'lib/registrationStrings.ts': 'skip: static text',
   'lib/shareStrings.ts': 'skip: static text',
   'lib/siteShare.ts': 'share.test.ts',
@@ -76,7 +77,7 @@ const COVERAGE: Record<string, string> = {
   'lib/site.ts': 'skip: constants',
   'lib/requestOrigin.ts': 'skip: needs a live request',
   'lib/useReadingSize.ts': 'skip: browser behaviour',
-  'lib/useRegistrationGate.ts': 'skip: browser behaviour',
+  'lib/useRegistrationGate.ts': 'home-link.test.ts', // only readRegistered; the hooks are browser behaviour
   'lib/useScreeningStatus.ts': 'skip: browser behaviour',
 };
 

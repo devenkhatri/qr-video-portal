@@ -9,6 +9,31 @@ export type GateState = 'loading' | 'form' | 'open';
 /** Fired after a visitor registers or signs in on this page. */
 export const IDENTITY_CHANGED_EVENT = 'identity-changed';
 
+/** Whether the visitor has registered on this device. Browser only. */
+export function readRegistered(): boolean {
+  if (getClientCookie('qr_user_registered') === 'true') return true;
+  try {
+    return localStorage.getItem('user_registered') === 'true';
+  } catch {
+    // storage blocked; the cookie is all there is
+    return false;
+  }
+}
+
+/** False until the page has loaded in the browser, so it matches the server-rendered HTML. */
+export function useIsRegistered(): boolean {
+  const [registered, setRegistered] = useState(false);
+
+  useEffect(() => {
+    const read = () => setRegistered(readRegistered());
+    read();
+    window.addEventListener(IDENTITY_CHANGED_EVENT, read);
+    return () => window.removeEventListener(IDENTITY_CHANGED_EVENT, read);
+  }, []);
+
+  return registered;
+}
+
 /**
  * Registration gate shared by every guidebook page that needs it.
  * Uses the same cookie/localStorage convention as the original watch page, so a visitor
@@ -19,9 +44,7 @@ export function useRegistrationGate() {
   const [userId, setUserId] = useState('');
 
   useEffect(() => {
-    const registered =
-      getClientCookie('qr_user_registered') === 'true' ||
-      localStorage.getItem('user_registered') === 'true';
+    const registered = readRegistered();
 
     let uid = localStorage.getItem('user_id') || getClientCookie('qr_user_id');
     if (!uid) uid = uuidv4();
