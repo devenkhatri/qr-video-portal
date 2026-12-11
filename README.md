@@ -89,6 +89,18 @@ The `video_id` column holds a **chapter id** (chapter overview views) or a **poi
 
 The old per-video catalog is no longer read. The tab can stay in the sheet or be deleted.
 
+### `settings`
+
+Site-wide settings, edited in **Admin → Settings**. The app creates this tab on the first save.
+
+| Column | Notes |
+|---|---|
+| `key` | Which setting, e.g. `site_name`, `helpline_number`, `intro_video_url_gu`. |
+| `value` | Its value. Empty switches off the helpline, a figure, the supporters or a video; for the site name and link preview text it means "use the default". |
+| `updated_at` | Set by the app. |
+
+A missing tab or row means the built-in default.
+
 ---
 
 ## Getting started

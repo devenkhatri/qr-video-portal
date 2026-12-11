@@ -25,9 +25,9 @@ export interface HomeCopy {
   supportedBy: string[];
 }
 
-const HELPLINE = { number: '+91 9099902211', tel: '+919099902211' };
-const SUPPORTED_BY = ['Harikrushna Cancer Foundation, Mehsana', 'Shashwat Oncocare LLP', 'Trivedi Oncodigital LLP'];
-const STAT_VALUES = ['8', '65,000+', '10,000+', '1,00,000+', '3', '10+'];
+export const HELPLINE = { number: '+91 9099902211', tel: '+919099902211' };
+export const SUPPORTED_BY = ['Harikrushna Cancer Foundation, Mehsana', 'Shashwat Oncocare LLP', 'Trivedi Oncodigital LLP'];
+export const STAT_VALUES = ['8', '65,000+', '10,000+', '1,00,000+', '3', '10+'];
 const AUDIENCE = [
   { icon: '💙', accent: '#4F9CF9' },
   { icon: '🔍', accent: '#2ECC71' },
