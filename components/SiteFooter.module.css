@@ -8,7 +8,8 @@
 .inner {
   max-width: 720px;
   margin: 0 auto;
-  padding: var(--space-6) var(--space-4) var(--space-8);
+  /* 80px puts the last row above the back button, and on point pages between the pager and the lifted back button */
+  padding: var(--space-6) var(--space-4) 80px;
   display: grid;
   gap: var(--space-4);
 }
@@ -22,7 +23,7 @@
 .meta {
   display: flex;
   align-items: center;
-  justify-content: space-between;
+  justify-content: flex-start; /* keep the credit link away from the bottom-right buttons */
   gap: var(--space-4);
   flex-wrap: wrap;
   color: var(--color-text-dim);
@@ -46,10 +47,11 @@
 .footerLink:hover { color: var(--color-text-muted); text-decoration: underline; }
 
 @media (min-width: 640px) {
-  .inner { padding: var(--space-8) var(--space-6) var(--space-10); }
+  .inner { padding: var(--space-8) var(--space-6) 80px; }
 }
 
 .credit {
+  flex-basis: 100%; /* own last row, so the link stays left of the bottom-right buttons */
   color: var(--color-text-dim);
   font-size: 0.65rem;
   letter-spacing: 0.02em;
