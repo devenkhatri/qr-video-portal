@@ -85,7 +85,7 @@
 .alert_warning .alertSeverity { color: #f5b041; }
 .alert_info .alertSeverity { color: var(--color-primary); }
 .alertAction { align-self: flex-start; flex: none; text-decoration: none; }
-.anchor { scroll-margin-top: 84px; }
+.anchor { scroll-margin-top: 112px; }
 
 @media (min-width: 640px) {
   .alert { flex-direction: row; align-items: center; justify-content: space-between; }

@@ -9,6 +9,7 @@ import ChaptersPanel from './ChaptersPanel';
 import ContentPanel from './ContentPanel';
 import PartnersPanel from './PartnersPanel';
 import ScreeningPanel from './ScreeningPanel';
+import SettingsPanel from './SettingsPanel';
 import UsersPanel from './UsersPanel';
 
 const TABS: AdminTab[] = ADMIN_TABS.map(t => t.id);
@@ -64,6 +65,7 @@ export default function AdminDashboard() {
       {active === 'content' && <ContentPanel refreshKey={refreshKey} onFetchingChange={setFetching} />}
       {active === 'partners' && <PartnersPanel refreshKey={refreshKey} onFetchingChange={setFetching} />}
       {active === 'api' && <ApiUsagePanel refreshKey={refreshKey} onFetchingChange={setFetching} />}
+      {active === 'settings' && <SettingsPanel refreshKey={refreshKey} onFetchingChange={setFetching} />}
     </AdminShell>
   );
 }

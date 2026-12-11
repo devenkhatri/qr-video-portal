@@ -25,4 +25,5 @@ export const RANGES = {
   points: 'points!A:Z',
   quiz: 'quiz!A:M',
   quizAttempts: 'quiz_attempts!A:K',
+  settings: 'settings!A:C',
 } as const;

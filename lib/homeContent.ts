@@ -21,13 +21,15 @@ export interface HomeCopy {
   journeyTitle: string;
   journeyText: string;
   registerCta: string;
+  /** Accessible name of the intro video's play button. */
+  videoLabel: string;
   supportedByTitle: string;
   supportedBy: string[];
 }
 
-const HELPLINE = { number: '+91 9099902211', tel: '+919099902211' };
-const SUPPORTED_BY = ['Harikrushna Cancer Foundation, Mehsana', 'Shashwat Oncocare LLP', 'Trivedi Oncodigital LLP'];
-const STAT_VALUES = ['8', '65,000+', '10,000+', '1,00,000+', '3', '10+'];
+export const HELPLINE = { number: '+91 9099902211', tel: '+919099902211' };
+export const SUPPORTED_BY = ['Harikrushna Cancer Foundation, Mehsana', 'Shashwat Oncocare LLP', 'Trivedi Oncodigital LLP'];
+export const STAT_VALUES = ['8', '65,000+', '10,000+', '1,00,000+', '3', '10+'];
 const AUDIENCE = [
   { icon: '💙', accent: '#4F9CF9' },
   { icon: '🔍', accent: '#2ECC71' },
@@ -100,6 +102,7 @@ const en: HomeCopy = {
   journeyText:
     'Register for free, choose your language and learn at your own pace, with simple guidance on every step of cancer care.',
   registerCta: 'Register and Self Support',
+  videoLabel: 'Watch the introduction video',
   supportedByTitle: 'Supported by',
   supportedBy: SUPPORTED_BY,
 };
@@ -166,6 +169,7 @@ const hi: HomeCopy = {
   journeyText:
     'फ़्री रजिस्ट्रेशन करें, अपनी भाषा चुनें और कैंसर देखभाल के हर कदम पर आसान गाइडेंस के साथ अपनी रफ़्तार से सीखें।',
   registerCta: 'रजिस्टर करें और अपनी मदद करें',
+  videoLabel: 'परिचय वीडियो देखें',
   supportedByTitle: 'सहयोगी संस्थाएँ',
   supportedBy: SUPPORTED_BY,
 };
@@ -230,6 +234,7 @@ const gu: HomeCopy = {
   journeyText:
     'ફ્રી રજિસ્ટ્રેશન કરો, તમારી ભાષા પસંદ કરો અને કેન્સર સંભાળના દરેક પગલે સરળ ગાઇડન્સ સાથે તમારી ઝડપે શીખો.',
   registerCta: 'રજિસ્ટર કરો અને પોતાની મદદ કરો',
+  videoLabel: 'પરિચય વિડિયો જુઓ',
   supportedByTitle: 'સહયોગી સંસ્થાઓ',
   supportedBy: SUPPORTED_BY,
 };

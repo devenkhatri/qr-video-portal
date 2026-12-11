@@ -3,7 +3,8 @@ import SourceCapture from '@/components/SourceCapture';
 import FloatingActions from '@/components/FloatingActions';
 import { Inter, Noto_Sans_Gujarati, Noto_Sans_Devanagari } from 'next/font/google';
 import { Analytics } from '@vercel/analytics/next';
-import { SITE_NAME, SHARE_TITLE, SITE_DESCRIPTION } from '@/lib/site';
+import { getSettings } from '@/lib/settings';
+import { SiteNameProvider } from '@/components/SiteNameProvider';
 import './globals.css';
 
 const inter = Inter({
@@ -29,38 +30,44 @@ const siteUrl =
   process.env.NEXT_PUBLIC_APP_URL ||
   (process.env.VERCEL_PROJECT_PRODUCTION_URL ? `https://${process.env.VERCEL_PROJECT_PRODUCTION_URL}` : 'http://localhost:3000');
 
-export const metadata: Metadata = {
-  metadataBase: new URL(siteUrl),
-  title: {
-    default: SITE_NAME,
-    template: `%s | ${SITE_NAME}`,
-  },
-  description: SITE_DESCRIPTION,
-  // Icons come from the app/ file conventions (favicon.ico, icon.png, apple-icon.png), so Next.js
-  // generates the <link> tags, with the right sizes, from the files themselves.
-  openGraph: {
-    title: SHARE_TITLE,
-    description: SITE_DESCRIPTION,
-    url: siteUrl,
-    siteName: SITE_NAME,
-    images: [
-      {
-        url: '/og-image.jpg',
-        width: 1376,
-        height: 768,
-        alt: SHARE_TITLE,
-      },
-    ],
-    locale: 'en_US',
-    type: 'website',
-  },
-  twitter: {
-    card: 'summary_large_image',
-    title: SHARE_TITLE,
-    description: SITE_DESCRIPTION,
-    images: ['/og-image.jpg'],
-  },
-};
+// Pages that are not forced dynamic pick up edited settings within a minute
+export const revalidate = 60;
+
+export async function generateMetadata(): Promise<Metadata> {
+  const { site_name: name, share_title: shareTitle, site_description: description } = await getSettings();
+  return {
+    metadataBase: new URL(siteUrl),
+    title: {
+      default: name,
+      template: `%s | ${name}`,
+    },
+    description,
+    // Icons come from the app/ file conventions (favicon.ico, icon.png, apple-icon.png), so Next.js
+    // generates the <link> tags, with the right sizes, from the files themselves.
+    openGraph: {
+      title: shareTitle,
+      description,
+      url: siteUrl,
+      siteName: name,
+      images: [
+        {
+          url: '/og-image.jpg',
+          width: 1376,
+          height: 768,
+          alt: shareTitle,
+        },
+      ],
+      locale: 'en_US',
+      type: 'website',
+    },
+    twitter: {
+      card: 'summary_large_image',
+      title: shareTitle,
+      description,
+      images: ['/og-image.jpg'],
+    },
+  };
+}
 
 export const viewport: Viewport = {
   width: 'device-width',
@@ -68,11 +75,13 @@ export const viewport: Viewport = {
   maximumScale: 5,
 };
 
-export default function RootLayout({
+export default async function RootLayout({
   children,
 }: {
   children: React.ReactNode;
 }) {
+  const { site_name: siteName } = await getSettings();
+
   return (
     <html lang="en" className={inter.className}>
       <body
@@ -82,9 +91,11 @@ export default function RootLayout({
             "var(--font-inter), var(--font-noto-gujarati), var(--font-noto-devanagari), system-ui, sans-serif",
         }}
       >
-        <SourceCapture />
-        {children}
-        <FloatingActions />
+        <SiteNameProvider name={siteName}>
+          <SourceCapture />
+          {children}
+          <FloatingActions />
+        </SiteNameProvider>
         <Analytics />
       </body>
     </html>

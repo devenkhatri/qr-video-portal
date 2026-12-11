@@ -3,14 +3,17 @@ import type { ReactNode } from 'react';
 import SiteHeader from '@/components/SiteHeader';
 import SiteFooter from '@/components/SiteFooter';
 import { LANGUAGES } from '@/lib/languages';
-import { SITE_NAME } from '@/lib/site';
+import { getSettings } from '@/lib/settings';
 import { getRequestOrigin } from '@/lib/requestOrigin';
 import styles from './developers.module.css';
 
-export const metadata: Metadata = {
-  title: 'Partner API documentation',
-  description: `How hospitals and partner organisations fetch ${SITE_NAME} guide content (chapters and points in Gujarati, Hindi and English) through a token-authenticated REST API.`,
-};
+export async function generateMetadata(): Promise<Metadata> {
+  const { site_name: name } = await getSettings();
+  return {
+    title: 'Partner API documentation',
+    description: `How hospitals and partner organisations fetch ${name} guide content (chapters and points in Gujarati, Hindi and English) through a token-authenticated REST API.`,
+  };
+}
 
 const TOKEN = 'qrp_live_XXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXX';
 const LANG_CODES = LANGUAGES.map(l => l.code);
@@ -93,6 +96,7 @@ function Endpoint({
 
 
 export default async function DevelopersPage() {
+  const { site_name: siteName } = await getSettings();
   // The docs show the host the reader is on, so examples work on any domain or preview
   const BASE = `${await getRequestOrigin()}/api/v1`;
   const curl = (path: string) => `curl -H "Authorization: Bearer $API_TOKEN" \\\n  "${BASE}${path}"`;
@@ -105,7 +109,7 @@ export default async function DevelopersPage() {
             <span className={styles.eyebrow}>Partner API · v1</span>
             <h1 className={styles.title}>Use our guide content in your own systems</h1>
             <p className={styles.lead}>
-              Hospitals and partner organisations can fetch the {SITE_NAME} patient guide (chapters, points, images and
+              Hospitals and partner organisations can fetch the {siteName} patient guide (chapters, points, images and
               videos in Gujarati, Hindi and English) over a simple read-only REST API, and keep their copy up to date.
             </p>
           </div>

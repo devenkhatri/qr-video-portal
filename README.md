@@ -27,6 +27,8 @@ All pages take `?lang=gu|hi|en`. Gujarati is the default.
 
 ## Editing content (admin)
 
+The **Settings** tab (`/admin?tab=settings`) changes site-wide values: the site name, link preview text, helpline number, Home page figures, supporters and the introduction videos.
+
 Sign in at `/admin` and open the **Content** tab (`/admin?tab=content`). The admin is built mobile-first: on a phone the three sections (Analytics, Chapters, Content) sit in a bottom tab bar.
 
 - **Add chapter / Add point**: a form with Gujarati, Hindi and English tabs (a green dot marks languages that have content). Points take a heading, text and YouTube link per language, plus a list of image links per language.
@@ -88,6 +90,18 @@ The `video_id` column holds a **chapter id** (chapter overview views) or a **poi
 ### `videos` (retired)
 
 The old per-video catalog is no longer read. The tab can stay in the sheet or be deleted.
+
+### `settings`
+
+Site-wide settings, edited in **Admin → Settings**. The app creates this tab on the first save.
+
+| Column | Notes |
+|---|---|
+| `key` | Which setting, e.g. `site_name`, `helpline_number`, `intro_video_url_gu`. |
+| `value` | Its value. Empty switches off the helpline, a figure, the supporters or a video; for the site name and link preview text it means "use the default". |
+| `updated_at` | Set by the app. |
+
+A missing tab or row means the built-in default.
 
 ---
 
