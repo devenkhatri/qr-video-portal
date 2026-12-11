@@ -1,10 +1,15 @@
-import { beforeEach, describe, expect, it } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { GET, PUT } from '@/app/api/admin/settings/route';
 import { HOME } from '@/lib/homeContent';
 import { LANGUAGES } from '@/lib/languages';
 import { SHARE_TITLE } from '@/lib/site';
 import { introVideoId, resolveSetting, SETTING_DEFAULTS, SETTING_DEFS, type SettingKey } from '@/lib/settingKeys';
 import { getSettings, invalidateSettingsCache, readSettings, saveSettings, SettingsError } from '@/lib/settings';
 import { fakeSheet } from './helpers/fakeSheets';
+import { request } from './helpers/http';
+
+// Signed in for this file; that signed-out visitors are refused is checked by admin.test.ts
+vi.mock('@/lib/adminAuth', () => ({ isAdminRequest: async () => true }));
 
 const HEAD = ['key', 'value', 'updated_at'];
 const D = SETTING_DEFAULTS;
@@ -83,4 +88,23 @@ it('refuses to write into a tab with other headers', async () => {
   await expect(saveSettings({ intro_video_url_en: '' })).rejects.toThrow(SettingsError);
   expect(fakeSheet.writes).toEqual([]);
 });
+});
+
+describe('admin settings API', () => {
+  const put = (values: unknown) => PUT(request('/api/admin/settings', { method: 'PUT', body: { values } }));
+
+  it('saves from the admin and reads it back', async () => {
+    expect((await put({ intro_video_url_en: '' })).status).toBe(200);
+    expect((await (await GET()).json()).settings.intro_video_url_en).toBe('');
+  });
+
+  it('answers 400 for a bad link', async () => {
+    expect((await put({ intro_video_url_en: 'nope' })).status).toBe(400);
+    expect(fakeSheet.writes).toEqual([]);
+  });
+
+  it('answers 500, not the defaults, when the Sheet is down', async () => {
+    fakeSheet.down = true;
+    expect((await GET()).status).toBe(500);
+  });
 });

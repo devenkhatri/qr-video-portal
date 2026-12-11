@@ -33,6 +33,7 @@ const COVERAGE: Record<string, string> = {
   'app/api/admin/quiz-stats/route.ts': ADMIN,
   'app/api/admin/quiz/route.ts': ADMIN,
   'app/api/admin/screening/route.ts': ADMIN,
+  'app/api/admin/settings/route.ts': ADMIN,
   'app/api/admin/stats/route.ts': ADMIN,
   'app/api/admin/tokens/[tokenId]/route.ts': ADMIN,
   'app/api/admin/users/[id]/route.ts': ADMIN,
