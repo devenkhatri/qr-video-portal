@@ -29,14 +29,14 @@
   font-size: 0.75rem;
 }
 
-.admin {
+.footerLink {
   display: inline-flex;
   align-items: center;
   min-height: 44px;
   color: var(--color-text-dim);
   text-decoration: none;
 }
-.admin:hover { color: var(--color-text-muted); text-decoration: underline; }
+.footerLink:hover { color: var(--color-text-muted); text-decoration: underline; }
 
 @media (min-width: 640px) {
   .inner { padding: var(--space-8) var(--space-6) var(--space-10); }
