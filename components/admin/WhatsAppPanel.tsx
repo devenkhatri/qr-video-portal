@@ -32,7 +32,7 @@ export default function WhatsAppPanel({ refreshKey, onFetchingChange }: WhatsApp
       <div className={base.pageHead}>
         <div>
           <h1 className={base.pageTitle}>WhatsApp</h1>
-          <p className={base.pageSub}>Nothing is sent yet.</p>
+          <p className={base.pageSub}>Points are sent on each user type&apos;s schedule.</p>
         </div>
       </div>
 

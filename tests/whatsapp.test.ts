@@ -101,6 +101,7 @@ function fakeMessenger(fail = false) {
     sendText: (to, text) => record('text', to, text),
     sendButtons: (to, text, buttons) => record('buttons', to, text, buttons.map(b => b.id).join()),
     sendList: (to, text) => record('list', to, text),
+    sendUpdate: to => record('update', to),
   };
   return { m, sent };
 }

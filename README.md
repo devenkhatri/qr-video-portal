@@ -89,7 +89,11 @@ The app adds a `verified` column (R): `Yes` once the reader has accepted or reje
 
 ### `whatsapp_plan` (written by the app)
 
-One row per user type, saved from Admin → WhatsApp → Content plan: `user_type, frequency, point_ids, updated_at`. `frequency` is `weekly`, `fortnightly` or `monthly`; `point_ids` is a JSON list of point ids in send order. The tab is created on the first save. Nothing is sent from it yet.
+One row per user type, saved from Admin → WhatsApp → Content plan: `user_type, frequency, point_ids, updated_at`. `frequency` is `weekly`, `fortnightly` or `monthly`; `point_ids` is a JSON list of point ids in send order. The tab is created on the first save.
+
+### `whatsapp_sends` (Supabase, written by the app)
+
+One row per point sent to a reader: mobile, user id and type, point, kind (`scheduled`, `selected`, `default`, `broadcast`), India date and status. Create it with [`supabase/migrations/0004_whatsapp_sends.sql`](./supabase/migrations/0004_whatsapp_sends.sql).
 
 ### `analytics` (written by the app)
 
@@ -129,11 +133,14 @@ Environment variables:
 - `SESSION_SECRET`: random string of 32+ characters for cookie encryption.
 - `GOOGLE_SERVICE_ACCOUNT_EMAIL`, `GOOGLE_PRIVATE_KEY`, `GOOGLE_SHEET_ID`: Google Sheets access.
 - `NEXT_PUBLIC_SITE_NAME`: product name shown across the site (default `Community Oncology`). Rebuild after changing.
-- `NEXT_PUBLIC_APP_URL`: optional, only for social-preview metadata. QR codes and the `/developers` docs use the URL the visitor is on.
+- `NEXT_PUBLIC_APP_URL`: the public address, used for social-preview metadata and the links in WhatsApp content. QR codes and the `/developers` docs use the URL the visitor is on.
 
 - `MSG91_AUTH_KEY`, `MSG91_WHATSAPP_NUMBER`, `MSG91_CONSENT_TEMPLATE`, `MSG91_TEMPLATE_NAMESPACE`, `MSG91_WEBHOOK_SECRET`: WhatsApp consent messages. All five are needed; otherwise nothing is sent.
+- `MSG91_CONTENT_TEMPLATE`, `CRON_SECRET`: WhatsApp content. Needed along with the five above and Supabase.
 
 **WhatsApp consent.** A reader who is not yet verified is sent the approved template when they register or enter their mobile number. For replies to arrive, create an inbound webhook in MSG91 (WhatsApp → Webhook (New)) pointing to `https://<your-domain>/api/whatsapp/webhook`, with the header `x-webhook-secret` set to `MSG91_WEBHOOK_SECRET`.
+
+**WhatsApp content.** A reader who accepted consent can pick a chapter and point in the chat. `/api/whatsapp/send-due` sends each due reader their next point; [`vercel.json`](./vercel.json) calls it daily at 10:00 IST, and any other scheduler can call it with `Authorization: Bearer <CRON_SECRET>`.
 
 **Demo mode.** Without the Google variables the app runs on the sample content in [`data/guide.json`](./data/guide.json) and simulates registration and tracking, so it can be previewed without a sheet. Content is cached for 60 seconds, so Sheet edits show up within a minute.
 

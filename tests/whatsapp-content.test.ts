@@ -5,7 +5,9 @@ import { loadLibrary } from '@/lib/whatsapp/library';
 import { listReaders } from '@/lib/whatsapp/readers';
 import { saveConsent, setOptOut, type ConsentRow } from '@/lib/whatsapp/store';
 import { SITE_URL } from '@/lib/site';
+import { GET as sendDueGet, POST as sendDuePost } from '@/app/api/whatsapp/send-due/route';
 import { POST as webhook } from '@/app/api/whatsapp/webhook/route';
+import { sendDue } from '@/lib/whatsapp/sendDue';
 import { handleContent } from '@/lib/whatsapp/chat';
 import { handleInbound } from '@/lib/whatsapp/consent';
 import { contentConfig, type Inbound, type ListRow, type Messenger } from '@/lib/whatsapp/messenger';
@@ -214,6 +216,7 @@ function chatMessenger(fail = false) {
     sendText: (to, text) => record('text', to, text),
     sendButtons: to => record('other', to),
     sendList: (to, body, _button, rows) => record('list', to, body, rows),
+    sendUpdate: (to, lang, heading, path) => record('other', to, `${lang}|${heading}|${path}`),
   };
   return { m, sent };
 }
@@ -385,5 +388,120 @@ describe('content over MSG91', () => {
     expect(contentConfig()).toBeNull();
     expect((await post()).status).toBe(200);
     expect(calls).toEqual([]);
+  });
+});
+
+const SECOND = '9900022222';
+const day = (d: string) => new Date(`2026-12-${d}T04:30:00Z`);
+
+describe('the daily run', () => {
+  beforeEach(async () => {
+    vi.useFakeTimers();
+    vi.setSystemTime(day('01'));
+    seedGuide();
+    seedRegistrations(registration('u-ravi', READER, 'ASHA'), registration('u-b', SECOND, 'ASHA'));
+    fakeSheet.seed('whatsapp_plan', [PLAN_HEADER, ['ASHA', 'weekly', '["p1","p2","s1"]', '']]);
+    await saveConsent(consent());
+  });
+  afterEach(() => vi.useRealTimers());
+
+  const second = () => saveConsent(consent({ userId: 'u-b', registeredMobile: SECOND, consentMobile: SECOND }));
+  async function run(on: string, m = chatMessenger()) {
+    vi.setSystemTime(day(on));
+    return { counts: await sendDue(m.m), sent: m.sent.map(s => `${s.to} ${s.body}`) };
+  }
+
+  it('sends each due reader their next point, once per period', async () => {
+    expect(await run('01')).toEqual({ counts: { sent: 1, failed: 0, remaining: 0 }, sent: [`${READER} en|Heading 1|first/p1?lang=en`] });
+    expect((await run('01')).sent).toEqual([]);
+    expect((await run('07')).sent).toEqual([]);
+    expect((await run('08')).sent).toEqual([`${READER} en|Heading 2|first/p2?lang=en`]);
+  });
+
+  it('sends once when two runs overlap', async () => {
+    const m = chatMessenger();
+    await Promise.all([sendDue(m.m), sendDue(m.m)]);
+    expect(m.sent).toHaveLength(1);
+  });
+
+  it('never retries a failed send', async () => {
+    expect((await run('01', chatMessenger(true))).counts).toEqual({ sent: 0, failed: 1, remaining: 0 });
+    expect((await run('02')).sent).toEqual([]);
+    expect((await run('08')).sent).toEqual([`${READER} en|Heading 2|first/p2?lang=en`]);
+  });
+
+  it('honours a STOP that arrives during the run', async () => {
+    await second();
+    const m = chatMessenger();
+    const first = m.m.sendUpdate;
+    m.m.sendUpdate = async (to, ...rest) => {
+      await first(to, ...rest);
+      await setOptOut(to === READER ? SECOND : READER, true);
+      vi.setSystemTime(Date.now() + 31_000);
+    };
+    expect(await sendDue(m.m)).toMatchObject({ sent: 1 });
+    expect(m.sent).toHaveLength(1);
+  });
+
+  it('sends nothing when the history cannot be read', async () => {
+    fakeSupabase.down = true;
+    const m = chatMessenger();
+    await expect(sendDue(m.m)).rejects.toThrow('Supabase');
+    expect(m.sent).toEqual([]);
+  });
+
+  it('leaves the rest for the next run at the deadline', async () => {
+    await second();
+    const m = chatMessenger();
+    expect(await sendDue(m.m, { deadline: Date.now() - 1 })).toEqual({ sent: 0, failed: 0, remaining: 2 });
+  });
+});
+
+describe('the scheduled endpoint', () => {
+  beforeEach(async () => {
+    for (const [k, v] of Object.entries(ENV)) vi.stubEnv(k, v);
+    seedGuide();
+    seedRegistrations(registration('u-ravi', READER, 'ASHA'));
+    fakeSheet.seed('whatsapp_plan', [PLAN_HEADER, ['ASHA', 'weekly', '["p1"]', '']]);
+    await saveConsent(consent({ language: 'gu' }));
+    vi.stubGlobal('fetch', async () => new Response('{"status":"success"}'));
+  });
+  afterEach(() => vi.unstubAllEnvs());
+
+  const call = (auth?: string) => request('/api/whatsapp/send-due', { headers: auth ? { authorization: auth } : {} });
+
+  it.each([undefined, 'Bearer wrong', 'cron'])('refuses %s', async auth => {
+    expect((await sendDueGet(call(auth))).status).toBe(401);
+    expect(fakeSupabase.rows).toEqual([]);
+  });
+
+  it.each([sendDueGet, sendDuePost])('runs with the secret', async handler => {
+    const res = await handler(call('Bearer cron'));
+    expect([res.status, await res.json()]).toEqual([200, { sent: 1, failed: 0, remaining: 0 }]);
+  });
+
+  it('is off without its settings, and reports a failed run', async () => {
+    fakeSupabase.down = true;
+    expect((await sendDueGet(call('Bearer cron'))).status).toBe(500);
+    vi.stubEnv('CRON_SECRET', '');
+    expect((await sendDueGet(call('Bearer cron'))).status).toBe(503);
+  });
+
+  it('sends the update template in the reader’s language', async () => {
+    const bodies: string[] = [];
+    vi.stubGlobal('fetch', async (_url: string, init: RequestInit) => {
+      bodies.push(String(init.body));
+      return new Response('{"status":"success"}');
+    });
+    await msg91Messenger(contentConfig()!).sendUpdate(READER, 'gu', 'મથાળું', 'first/p1?lang=gu');
+    expect(JSON.parse(bodies[0]).payload.template).toEqual({
+      name: 'program_update_v1',
+      language: { code: 'gu', policy: 'deterministic' },
+      namespace: 'ns',
+      to_and_components: [{
+        to: [`91${READER}`],
+        components: { body_1: { type: 'text', value: 'મથાળું' }, button_1: { subtype: 'url', type: 'text', value: 'first/p1?lang=gu' } },
+      }],
+    });
   });
 });

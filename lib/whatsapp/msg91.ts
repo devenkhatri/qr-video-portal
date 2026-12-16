@@ -10,7 +10,7 @@ const TIMEOUT_MS = 5000;
 
 const international = (mobile: string) => `91${mobile}`;
 
-export function msg91Messenger(config: Msg91Config): Messenger {
+export function msg91Messenger(config: Msg91Config & { contentTemplate?: string }): Messenger {
   async function post(url: string, body?: unknown) {
     const res = await fetch(url, {
       method: 'POST',
@@ -56,6 +56,24 @@ export function msg91Messenger(config: Msg91Config): Messenger {
           type: 'button',
           body: { text },
           action: { buttons: buttons.map(b => ({ type: 'reply', reply: { id: b.id, title: b.label } })) },
+        },
+      }),
+    sendUpdate: (to, lang, heading, path) =>
+      post(TEMPLATE_URL, {
+        integrated_number: config.number,
+        content_type: 'template',
+        payload: {
+          messaging_product: 'whatsapp',
+          type: 'template',
+          template: {
+            name: config.contentTemplate,
+            language: { code: lang, policy: 'deterministic' },
+            namespace: config.namespace,
+            to_and_components: [
+              // button_1 is not in MSG91's public docs: compare with the approved template's sample code
+              { to: [international(to)], components: { body_1: { type: 'text', value: heading }, button_1: { subtype: 'url', type: 'text', value: path } } },
+            ],
+          },
         },
       }),
     sendList: (to, text, button, rows) =>

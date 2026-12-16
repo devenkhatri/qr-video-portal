@@ -1,10 +1,21 @@
-/** What the consent conversation needs from a WhatsApp provider, and the MSG91 settings. Server only. */
+/** What the WhatsApp conversations need from a provider, and the MSG91 settings. Server only. */
+import { timingSafeEqual } from 'node:crypto';
+import type { Lang } from '../languages';
+
+/** Compares a secret from a request without leaking how much of it matched. */
+export function sameSecret(given: string, expected: string): boolean {
+  const a = Buffer.from(given);
+  const b = Buffer.from(expected);
+  return a.length === b.length && timingSafeEqual(a, b);
+}
 
 export interface Messenger {
   /** The approved consent template; `to` is also the number named in the message. */
   sendConsentTemplate(to: string, name: string): Promise<void>;
   sendText(to: string, text: string): Promise<void>;
   sendButtons(to: string, text: string, buttons: readonly { id: string; label: string }[]): Promise<void>;
+  /** The approved content template; `path` follows `/guide/` in its link button. */
+  sendUpdate(to: string, lang: Lang, heading: string, path: string): Promise<void>;
   /** At most 10 rows. */
   sendList(to: string, body: string, button: string, rows: ListRow[]): Promise<void>;
 }
