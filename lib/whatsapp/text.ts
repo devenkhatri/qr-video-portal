@@ -50,3 +50,13 @@ export function consentText(name: string, mobile: string): string {
     'Reply STOP to stop these messages.',
   ].join('\n\n');
 }
+
+/** The quick reply on the approved `program_update_v1` template, per language: a tap asks for the chapters. */
+export const MENU_LABELS = ['Choose a topic', 'विषय चुनें', 'વિષય પસંદ કરો'] as const;
+
+/** What the content chat says (DRNT-37). `listButton` is at most 20 characters and `more` 24. */
+export const CONTENT: Record<Lang, { chooseChapter: string; choosePoint: string; listButton: string; more: string; also: string; nothing: string }> = {
+  en: { chooseChapter: 'Choose a chapter.', choosePoint: 'Choose a topic.', listButton: 'View list', more: 'More', also: 'Also for you:', nothing: 'There is nothing to share yet.' },
+  hi: { chooseChapter: 'एक अध्याय चुनें।', choosePoint: 'एक विषय चुनें।', listButton: 'सूची देखें', more: 'और', also: 'आपके लिए एक और:', nothing: 'अभी भेजने के लिए कुछ नहीं है।' },
+  gu: { chooseChapter: 'એક પ્રકરણ પસંદ કરો.', choosePoint: 'એક વિષય પસંદ કરો.', listButton: 'યાદી જુઓ', more: 'વધુ', also: 'તમારા માટે વધુ એક:', nothing: 'હમણાં મોકલવા માટે કંઈ નથી.' },
+};

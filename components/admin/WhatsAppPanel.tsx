@@ -1,8 +1,10 @@
 'use client';
 
 import { useRef, useState } from 'react';
+import BroadcastView from './BroadcastView';
 import ConsentsView from './ConsentsView';
 import ContentPlanView from './ContentPlanView';
+import SendsView from './SendsView';
 import ui from '../ui.module.css';
 import base from './AnalyticsPanel.module.css';
 import styles from './WhatsAppPanel.module.css';
@@ -12,7 +14,7 @@ interface WhatsAppPanelProps {
   onFetchingChange: (busy: boolean) => void;
 }
 
-const VIEWS = [{ id: 'plan', label: 'Content plan' }, { id: 'consents', label: 'Consents' }] as const;
+const VIEWS = [{ id: 'plan', label: 'Content plan' }, { id: 'consents', label: 'Consents' }, { id: 'broadcast', label: 'Send now' }, { id: 'sends', label: 'Sends' }] as const;
 type View = (typeof VIEWS)[number]['id'];
 
 export default function WhatsAppPanel({ refreshKey, onFetchingChange }: WhatsAppPanelProps) {
@@ -32,7 +34,7 @@ export default function WhatsAppPanel({ refreshKey, onFetchingChange }: WhatsApp
       <div className={base.pageHead}>
         <div>
           <h1 className={base.pageTitle}>WhatsApp</h1>
-          <p className={base.pageSub}>Nothing is sent yet.</p>
+          <p className={base.pageSub}>Points are sent on each user type&apos;s schedule.</p>
         </div>
       </div>
 
@@ -54,6 +56,8 @@ export default function WhatsAppPanel({ refreshKey, onFetchingChange }: WhatsApp
         <ContentPlanView refreshKey={refreshKey} onFetchingChange={onFetchingChange} onDirtyChange={d => (dirty.current = d)} />
       )}
       {view === 'consents' && <ConsentsView refreshKey={refreshKey} onFetchingChange={onFetchingChange} />}
+      {view === 'broadcast' && <BroadcastView refreshKey={refreshKey} onFetchingChange={onFetchingChange} />}
+      {view === 'sends' && <SendsView refreshKey={refreshKey} onFetchingChange={onFetchingChange} />}
     </div>
   );
 }

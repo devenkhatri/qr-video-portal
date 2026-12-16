@@ -1,16 +1,11 @@
-import { timingSafeEqual } from 'node:crypto';
 import { NextRequest, NextResponse } from 'next/server';
+import { getSupabase } from '@/lib/supabase';
+import { handleContent } from '@/lib/whatsapp/chat';
 import { handleInbound } from '@/lib/whatsapp/consent';
-import { msg91Config } from '@/lib/whatsapp/messenger';
+import { contentConfig, msg91Config, sameSecret } from '@/lib/whatsapp/messenger';
 import { msg91Messenger, parseInbound } from '@/lib/whatsapp/msg91';
 
 export const dynamic = 'force-dynamic';
-
-function sameSecret(given: string, expected: string) {
-  const a = Buffer.from(given);
-  const b = Buffer.from(expected);
-  return a.length === b.length && timingSafeEqual(a, b);
-}
 
 /** Replies from readers, posted by MSG91. The secret is a custom header set on the MSG91 webhook. */
 export async function POST(req: NextRequest) {
@@ -23,7 +18,11 @@ export async function POST(req: NextRequest) {
   // Always 200 from here: MSG91 pauses a webhook that returns errors, and the reader can tap again
   try {
     const message = parseInbound(await req.json(), config.number);
-    if (message) await handleInbound(msg91Messenger(config), message);
+    if (message) {
+      const messenger = msg91Messenger(config);
+      const handled = await handleInbound(messenger, message);
+      if (!handled && contentConfig() && getSupabase()) await handleContent(messenger, message);
+    }
   } catch (error) {
     console.error('[whatsapp] Could not handle a reply:', error);
   }

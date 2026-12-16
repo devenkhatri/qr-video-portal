@@ -1,0 +1,109 @@
+/**
+ * In-memory stand-in for the parts of supabase-js that lib/whatsapp/sends.ts uses. Like the real service it
+ * returns at most 1,000 rows per select, and it enforces the table's two unique indexes.
+ */
+type Row = Record<string, unknown>;
+
+const DUPLICATE = { code: '23505', message: 'duplicate key value violates unique constraint' };
+const DOWN = { code: '500', message: 'Supabase is down' };
+
+const clashes = (a: Row, b: Row) =>
+  a.kind === b.kind && a.mobile === b.mobile && a.send_date === b.send_date &&
+  (a.kind === 'scheduled' || (a.kind === 'broadcast' && a.point_id === b.point_id));
+
+class FakeSupabase {
+  /** `whatsapp_sends` */
+  rows: Row[] = [];
+  /** `whatsapp_stops` */
+  stops: Row[] = [];
+  down = false;
+  /** Set to make only writes to `whatsapp_stops` fail. */
+  stopsFail = false;
+  private nextId = 1;
+
+  reset() {
+    this.rows = [];
+    this.stops = [];
+    this.down = false;
+    this.stopsFail = false;
+    this.nextId = 1;
+  }
+
+  private insert(input: Row | Row[]) {
+    if (this.down) return { data: null, error: DOWN };
+    const added: Row[] = [];
+    for (const r of Array.isArray(input) ? input : [input]) {
+      if ([...this.rows, ...added].some(x => clashes(x, r))) return { data: null, error: DUPLICATE };
+      const now = new Date().toISOString();
+      added.push({ created_at: now, updated_at: now, ...r, id: this.nextId++ });
+    }
+    this.rows.push(...added);
+    return { data: added.map(r => ({ ...r })), error: null };
+  }
+
+  client = {
+    from: (table: string) => ({
+      upsert: async (input: Row[]) => {
+        if (this.down || this.stopsFail) return { error: DOWN };
+        for (const r of input) if (!this.stops.some(x => x.mobile === r.mobile)) this.stops.push({ ...r });
+        return { error: null };
+      },
+      delete: () => ({
+        eq: async (column: string, value: unknown) => {
+          if (this.down) return { error: DOWN };
+          this.stops = this.stops.filter(r => r[column] !== value);
+          return { error: null };
+        },
+      }),
+      insert: (input: Row | Row[]) => {
+        let result: ReturnType<FakeSupabase['insert']> | undefined;
+        const run = () => (result ??= this.insert(input));
+        return {
+          then: (ok: (v: unknown) => unknown, fail?: (e: unknown) => unknown) => Promise.resolve(run()).then(ok, fail),
+          select: () => ({
+            single: async () => {
+              const { data, error } = run();
+              return { data: data?.[0] ?? null, error };
+            },
+          }),
+        };
+      },
+      update: (changes: Row) => ({
+        eq: async (column: string, value: unknown) => {
+          if (this.down) return { error: DOWN };
+          for (const r of this.rows) if (r[column] === value) Object.assign(r, changes);
+          return { error: null };
+        },
+      }),
+      select: () => {
+        const filters: [string, unknown][] = [];
+        const orders: [string, boolean][] = [];
+        const minimums: [string, string][] = [];
+        const query = {
+          gte: (column: string, value: string) => (minimums.push([column, value]), query),
+          eq: (column: string, value: unknown) => (filters.push([column, value]), query),
+          order: (column: string, opts?: { ascending?: boolean }) => (orders.push([column, opts?.ascending !== false]), query),
+          range: async (from: number, to: number) => {
+            if (this.down) return { data: null, error: DOWN };
+            const source = table === 'whatsapp_stops' ? this.stops : this.rows;
+            const found = source.filter(
+              r => filters.every(([c, v]) => r[c] === v) && minimums.every(([c, v]) => String(r[c]) >= v)
+            );
+            found.sort((a, b) => {
+              for (const [column, ascending] of orders) {
+                const x = a[column] as string | number;
+                const y = b[column] as string | number;
+                if (x !== y) return (x < y ? -1 : 1) * (ascending ? 1 : -1);
+              }
+              return 0;
+            });
+            return { data: found.slice(from, Math.min(to + 1, from + 1000)).map(r => ({ ...r })), error: null };
+          },
+        };
+        return query;
+      },
+    }),
+  };
+}
+
+export const fakeSupabase = new FakeSupabase();

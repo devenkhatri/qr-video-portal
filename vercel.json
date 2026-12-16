@@ -1,0 +1,11 @@
+{
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "schedules": {
+    "whatsapp-send-due": {
+      "schedule": "0 10 * * *",
+      "timezone": "Asia/Kolkata",
+      "path": "/api/whatsapp/send-due",
+      "requestMethod": "GET"
+    }
+  }
+}

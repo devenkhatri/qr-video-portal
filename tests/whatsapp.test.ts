@@ -100,6 +100,8 @@ function fakeMessenger(fail = false) {
     sendConsentTemplate: (to, name) => record('template', to, name),
     sendText: (to, text) => record('text', to, text),
     sendButtons: (to, text, buttons) => record('buttons', to, text, buttons.map(b => b.id).join()),
+    sendList: (to, text) => record('list', to, text),
+    sendUpdate: to => record('update', to),
   };
   return { m, sent };
 }
@@ -281,7 +283,7 @@ describe('the consent conversation', () => {
   });
 
   it('keeps a STOP that arrives while the message is being sent', async () => {
-    const slow: Messenger = { ...chat.m, sendConsentTemplate: () => say(MINE, 'STOP') };
+    const slow: Messenger = { ...chat.m, sendConsentTemplate: async () => void (await say(MINE, 'STOP')) };
     await ask(RAVI, slow);
     expect((await consent()).status).toBe('stopped');
     expect(verified()).toBe('Yes');

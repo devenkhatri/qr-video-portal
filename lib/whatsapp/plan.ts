@@ -68,6 +68,12 @@ function parseIds(cell: string, userType: string): string[] {
 }
 
 export async function loadPlanScreen(): Promise<PlanScreen> {
+  const { chapters, plans } = await loadPlanWithContent();
+  return { chapters, plans };
+}
+
+/** The plan screen with the guide content it was built from, so a caller reads the Sheet once. */
+export async function loadPlanWithContent(): Promise<PlanScreen & { content: AdminContent }> {
   const [content, rows] = await Promise.all([getAdminContent(), isDemoMode() ? null : readRows()]);
   const chapters = visible(content);
   const known = idsOf(chapters);
@@ -81,7 +87,7 @@ export async function loadPlanScreen(): Promise<PlanScreen> {
       return [userType, plan];
     })
   ) as Record<UserType, Plan>;
-  return { chapters, plans };
+  return { chapters, plans, content };
 }
 
 export async function savePlan(input: unknown): Promise<Plan> {
