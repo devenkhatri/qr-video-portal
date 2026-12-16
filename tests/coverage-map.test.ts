@@ -15,6 +15,7 @@ const COVERAGE: Record<string, string> = {
   'app/api/register/route.ts': 'registration.test.ts',
   'app/api/track-view/route.ts': 'registration.test.ts',
   'app/api/screening/route.ts': 'screening.test.ts',
+  'app/api/whatsapp/webhook/route.ts': 'whatsapp.test.ts',
   'app/api/quiz-attempt/route.ts': 'quiz.test.ts',
   'app/api/v1/changes/route.ts': 'partner-api.test.ts',
   'app/api/v1/chapters/[id]/route.ts': 'partner-api.test.ts',
@@ -83,6 +84,11 @@ const COVERAGE: Record<string, string> = {
   'lib/useReadingSize.ts': 'skip: browser behaviour',
   'lib/useRegistrationGate.ts': 'home-link.test.ts', // only readRegistered; the hooks are browser behaviour
   'lib/useScreeningStatus.ts': 'skip: browser behaviour',
+  'lib/whatsapp/text.ts': 'whatsapp.test.ts',
+  'lib/whatsapp/store.ts': 'whatsapp.test.ts',
+  'lib/whatsapp/messenger.ts': 'whatsapp.test.ts',
+  'lib/whatsapp/consent.ts': 'whatsapp.test.ts',
+  'lib/whatsapp/msg91.ts': 'whatsapp.test.ts',
 };
 
 const filesIn = (dir: string, match: (f: string) => boolean) =>
