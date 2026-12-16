@@ -110,7 +110,7 @@ describe('consent list', () => {
 
   it('shows a user who was never asked', async () => {
     expect(await list()).toEqual([
-      { userId: 'u-asha', name: 'Asha', userType: 'Normal Person', maskedMobile: maskMobile('9812345678'), status: 'not_asked', acceptedAt: '' },
+      { key: expect.any(String), userId: 'u-asha', name: 'Asha', userType: 'Normal Person', maskedMobile: maskMobile('9812345678'), status: 'not_asked', acceptedAt: '' },
     ]);
   });
 
@@ -147,13 +147,25 @@ describe('consent list', () => {
     expect(await list()).toMatchObject([{ userId: 'u-new', status: 'accepted' }]);
   });
 
+  it('keeps apart two people who registered from one device', async () => {
+    // Same user id, different mobiles: only the first one has accepted
+    seedRegistrations(ASHA, ['u-asha', 'Meena', '50', 'Female', '9900000001', '', 'India', 'Gujarat', 'Surat', 'ASHA', '2026-02-01T00:00:00.000Z']);
+    seedConsents(consent({ status: 'accepted' }));
+    const [meena, asha] = await list();
+    expect([meena.status, asha.status]).toEqual(['not_asked', 'accepted']);
+    expect(meena.key).not.toBe(asha.key);
+    const opened = await (await get(`?key=${asha.key}`)).json();
+    expect(opened.user).toMatchObject({ name: 'Asha', registeredMobile: '9812345678' });
+  });
+
   it('gives full numbers only for one opened user', async () => {
     seedConsents(consent({ status: 'accepted', consent_mobile: '9900000000', language: 'gu' }));
     expect(JSON.stringify(await list())).not.toContain('9900000000');
-    expect((await (await get('?userId=u-asha')).json()).user).toMatchObject({
+    const [{ key }] = await list();
+    expect((await (await get(`?key=${key}`)).json()).user).toMatchObject({
       registeredMobile: '9812345678', consentMobile: '9900000000', consentText: 'text', language: 'gu',
     });
-    expect((await get('?userId=nobody')).status).toBe(404);
+    expect((await get('?key=nobody')).status).toBe(404);
   });
 
   it('errors instead of listing everyone as not asked when the Sheet is down', async () => {

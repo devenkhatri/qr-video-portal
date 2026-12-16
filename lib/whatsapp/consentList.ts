@@ -1,4 +1,5 @@
 /** Each registered user's WhatsApp consent, for the admin screen (DRNT-36). Read-only. Server only. */
+import { createHash } from 'node:crypto';
 import { isDemoMode } from '../guideAdmin';
 import { normalizeMobile } from '../mobile';
 import { maskMobile, userTypeGroup } from '../userAnalytics';
@@ -7,6 +8,8 @@ import { isVerified, listConsents, listOptOuts, readRegistrations, type ConsentR
 export type ListStatus = ConsentStatus | 'not_asked' | 'verified_sheet' | 'unknown';
 
 export interface ConsentSummary {
+  /** Identifies one person: a user id alone is shared by everyone who registered on the same device. */
+  key: string;
   userId: string;
   name: string;
   userType: string;
@@ -33,6 +36,9 @@ export function consentStatusOf(row: ConsentRow | undefined, optedOut: boolean, 
   return verifiedInSheet ? 'verified_sheet' : 'not_asked';
 }
 
+const personKey = (userId: string, mobile: string) =>
+  createHash('sha256').update(`${userId}|${mobile}`).digest('hex').slice(0, 16);
+
 /** One entry per mobile number, newest registration first. */
 export async function loadConsentList(): Promise<ConsentDetail[]> {
   if (isDemoMode()) return [];
@@ -51,10 +57,11 @@ export async function loadConsentList(): Promise<ConsentDetail[]> {
     .sort((a, b) => String(b.latest[10] ?? '').localeCompare(String(a.latest[10] ?? '')))
     .map(({ latest, ids }) => {
       const mobile = normalizeMobile(latest[4]);
-      const row = newestFirst.find(c => ids.includes(c.userId));
+      const row = newestFirst.find(c => ids.includes(c.userId) && c.registeredMobile === mobile);
       const verified = ids.some(id => isVerified(registrations, id, mobile));
       const consentMobile = row?.consentMobile ?? '';
       return {
+        key: personKey(latest[0], mobile),
         userId: latest[0],
         name: latest[1] ?? '',
         userType: userTypeGroup(latest[9] ?? ''),
