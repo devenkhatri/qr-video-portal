@@ -3,6 +3,7 @@ import { BUTTONS, consentText, LANGUAGE_BUTTONS, parseTypedMobile } from '@/lib/
 import { isVerified, listConsents, saveConsent, setVerified, type ConsentRow } from '@/lib/whatsapp/store';
 import { handleInbound, requestConsent } from '@/lib/whatsapp/consent';
 import { msg91Config, type Messenger } from '@/lib/whatsapp/messenger';
+import { msg91Messenger, parseInbound } from '@/lib/whatsapp/msg91';
 import { fakeSheet } from './helpers/fakeSheets';
 import { ASHA, seedRegistrations } from './helpers/fixtures';
 
@@ -298,5 +299,103 @@ describe('MSG91 settings', () => {
       expect(msg91Config()).toBeNull();
       vi.stubEnv(v, 'x');
     }
+  });
+});
+
+const CONFIG = { authKey: 'key', number: '919000000000', template: 'program_consent_v1', namespace: 'ns', webhookSecret: 's' };
+
+describe('MSG91 requests', () => {
+  const calls: { url: URL; init: RequestInit }[] = [];
+  const reply = (body: string, status = 200) =>
+    vi.stubGlobal('fetch', async (url: string | URL, init: RequestInit) => {
+      calls.push({ url: new URL(url), init });
+      return new Response(body, { status });
+    });
+  const sent = () => JSON.parse(String(calls[0].init.body));
+
+  beforeEach(() => {
+    calls.length = 0;
+    reply('{"status":"success","hasError":false}');
+  });
+  afterEach(() => vi.unstubAllGlobals());
+
+  it('sends the template with the name and number', async () => {
+    await msg91Messenger(CONFIG).sendConsentTemplate('9900011111', 'Ravi');
+    expect(calls[0].url.href).toBe('https://api.msg91.com/api/v5/whatsapp/whatsapp-outbound-message/bulk/');
+    expect(calls[0].init.method).toBe('POST');
+    expect(calls[0].init.headers).toMatchObject({ authkey: 'key', 'content-type': 'application/json' });
+    expect(calls[0].init.signal).toBeInstanceOf(AbortSignal);
+    expect(sent()).toEqual({
+      integrated_number: '919000000000',
+      content_type: 'template',
+      payload: {
+        messaging_product: 'whatsapp',
+        type: 'template',
+        template: {
+          name: 'program_consent_v1',
+          language: { code: 'en', policy: 'deterministic' },
+          namespace: 'ns',
+          to_and_components: [{ to: ['919900011111'], components: { body_1: { type: 'text', value: 'Ravi' }, body_2: { type: 'text', value: '9900011111' } } }],
+        },
+      },
+    });
+  });
+
+  it('sends text in the address, encoded', async () => {
+    await msg91Messenger(CONFIG).sendText('9900011111', 'धन्यवाद & more');
+    expect(calls[0].url.origin + calls[0].url.pathname).toBe('https://control.msg91.com/api/v5/whatsapp/whatsapp-outbound-message');
+    expect(Object.fromEntries(calls[0].url.searchParams)).toEqual({
+      integrated_number: '919000000000', recipient_number: '919900011111', content_type: 'text', text: 'धन्यवाद & more',
+    });
+    expect(calls[0].init.body).toBeUndefined();
+  });
+
+  it('sends reply buttons with their ids', async () => {
+    await msg91Messenger(CONFIG).sendButtons('9900011111', 'Pick', [{ id: 'LANG_EN', label: 'English' }]);
+    expect(sent()).toEqual({
+      recipient_number: '919900011111',
+      integrated_number: '919000000000',
+      content_type: 'interactive',
+      interactive: { type: 'button', body: { text: 'Pick' }, action: { buttons: [{ type: 'reply', reply: { id: 'LANG_EN', title: 'English' } }] } },
+    });
+  });
+
+  it.each([
+    ['an error status', '{}', 401],
+    ['hasError', '{"hasError":true}', 200],
+    ['status fail', '{"status":"fail"}', 200],
+  ])('throws on %s', async (_, body, status) => {
+    reply(body, status);
+    await expect(msg91Messenger(CONFIG).sendText('9900011111', 'x')).rejects.toThrow('MSG91');
+  });
+});
+
+describe('an MSG91 webhook call', () => {
+  const OURS = '919000000000';
+  const inbound = (over: Record<string, unknown>) => parseInbound({ customerNumber: '919900011111', integratedNumber: OURS, ...over }, OURS);
+
+  it('reads a template button tap', () => {
+    expect(inbound({ text: '', button: '{"payload":"CONSENT_SAME","text":"Confirm this number"}' }))
+      .toEqual({ from: '9900011111', text: '', button: 'CONSENT_SAME' });
+  });
+
+  it('falls back to the label when the payload is not one of ours', () => {
+    expect(inbound({ button: '{"payload":"abc123","text":"Other number"}' })?.button).toBe('Other number');
+  });
+
+  it('reads a language button tap', () => {
+    expect(inbound({ interactive: '{"type":"button_reply","button_reply":{"id":"LANG_HI","title":"हिन्दी"}}' })?.button).toBe('LANG_HI');
+  });
+
+  it('reads typed text', () => {
+    expect(inbound({ text: '9900022222' })).toEqual({ from: '9900011111', text: '9900022222', button: '' });
+  });
+
+  it('ignores other numbers, delivery reports and junk', () => {
+    expect(inbound({ integratedNumber: '910000000000', text: 'hi' })).toBeNull();
+    expect(inbound({ direction: '1', text: 'hi' })).toBeNull();
+    expect(inbound({ button: '{bad' })).toBeNull();
+    expect(parseInbound(null, OURS)).toBeNull();
+    expect(parseInbound({ text: 'hi' }, OURS)).toBeNull();
   });
 });
