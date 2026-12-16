@@ -6,6 +6,7 @@ import { listReaders } from '@/lib/whatsapp/readers';
 import { saveConsent, setOptOut, type ConsentRow } from '@/lib/whatsapp/store';
 import { SITE_URL } from '@/lib/site';
 import { GET as broadcastOptions, POST as broadcastPost } from '@/app/api/admin/whatsapp/broadcast/route';
+import { GET as sendsGet } from '@/app/api/admin/whatsapp/sends/route';
 import { GET as sendDueGet, POST as sendDuePost } from '@/app/api/whatsapp/send-due/route';
 import { broadcast } from '@/lib/whatsapp/broadcast';
 import { POST as webhook } from '@/app/api/whatsapp/webhook/route';
@@ -22,16 +23,18 @@ import { seedGuide, seedRegistrations } from './helpers/fixtures';
 import { fakeSupabase } from './helpers/fakeSupabase';
 
 const admin = vi.hoisted(() => ({ signedIn: true }));
+const supabase = vi.hoisted(() => ({ configured: true }));
 vi.mock('@/lib/adminAuth', () => ({ isAdminRequest: async () => admin.signedIn }));
 
 vi.mock('@/lib/supabase', async () => {
   const { fakeSupabase } = await import('./helpers/fakeSupabase');
-  return { getSupabase: () => fakeSupabase.client };
+  return { getSupabase: () => (supabase.configured ? fakeSupabase.client : null) };
 });
 
 beforeEach(() => {
   fakeSupabase.reset();
   admin.signedIn = true;
+  supabase.configured = true;
 });
 
 describe('the send schedule', () => {
@@ -625,5 +628,59 @@ describe('send now', () => {
       expect((await press({ userType: 'ASHA', pointId: 'p2' })).status).toBe(503);
       expect((await (await broadcastOptions()).json()).on).toBe(false);
     });
+  });
+});
+
+describe('the sends list in Admin', () => {
+  beforeEach(async () => {
+    vi.useFakeTimers();
+    vi.setSystemTime(day('01'));
+    seedGuide();
+    await saveConsent(consent({ name: 'Ravi Old' }));
+    vi.setSystemTime(day('02'));
+    await saveConsent(consent({ userId: 'u-new', name: 'Ravi' }));
+    await recordSent([record({ kind: 'selected', pointId: 'p1' })]);
+    vi.setSystemTime(day('03'));
+    await recordSent([record({ kind: 'default', pointId: 'gone', userType: 'CHO' })]);
+    vi.setSystemTime(day('04'));
+    await claimSend(record({ kind: 'broadcast', pointId: 'p3' }));
+  });
+  afterEach(() => vi.useRealTimers());
+
+  const list = async (query = '') => (await sendsGet(request(`/api/admin/whatsapp/sends${query}`))).json();
+
+  it('shows name, masked mobile and heading, newest first', async () => {
+    const body = await list();
+    expect(body.more).toBe(false);
+    expect(body.rows).toEqual([
+      // p3 is hidden from readers but still has its heading
+      { at: day('04').toISOString(), name: 'Ravi', maskedMobile: '••••••1111', userType: 'ASHA', point: 'Hidden point', kind: 'broadcast', status: 'unknown' },
+      { at: day('03').toISOString(), name: 'Ravi', maskedMobile: '••••••1111', userType: 'CHO', point: 'gone', kind: 'default', status: 'sent' },
+      { at: day('02').toISOString(), name: 'Ravi', maskedMobile: '••••••1111', userType: 'ASHA', point: 'Heading 1', kind: 'selected', status: 'sent' },
+    ]);
+    expect(JSON.stringify(body)).not.toContain(READER);
+  });
+
+  it('filters by user type and status, and pages', async () => {
+    expect((await list('?userType=CHO')).rows).toHaveLength(1);
+    expect((await list('?status=unknown')).rows.map((r: { kind: string }) => r.kind)).toEqual(['broadcast']);
+    expect((await list('?page=1')).rows).toEqual([]);
+  });
+
+  it('refuses visitors who are not signed in', async () => {
+    admin.signedIn = false;
+    expect((await sendsGet(request('/api/admin/whatsapp/sends'))).status).toBe(401);
+  });
+
+  it('says so when Supabase is not set up', async () => {
+    supabase.configured = false;
+    expect(await list()).toEqual({ rows: [], more: false, off: true });
+  });
+
+  it('gives an error, never an empty list, when the database cannot be read', async () => {
+    fakeSupabase.down = true;
+    const res = await sendsGet(request('/api/admin/whatsapp/sends'));
+    expect(res.status).toBe(500);
+    expect((await res.json()).rows).toBeUndefined();
   });
 });
