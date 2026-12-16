@@ -89,6 +89,8 @@ const COVERAGE: Record<string, string> = {
   'lib/whatsapp/messenger.ts': 'whatsapp.test.ts',
   'lib/whatsapp/consent.ts': 'whatsapp.test.ts',
   'lib/whatsapp/msg91.ts': 'whatsapp.test.ts',
+  'lib/whatsapp/plan.ts': 'whatsapp-admin.test.ts',
+  'lib/whatsapp/planKeys.ts': 'whatsapp-admin.test.ts',
 };
 
 const filesIn = (dir: string, match: (f: string) => boolean) =>
