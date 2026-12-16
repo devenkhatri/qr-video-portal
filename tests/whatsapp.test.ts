@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { BUTTONS, consentText, LANGUAGE_BUTTONS, parseTypedMobile } from '@/lib/whatsapp/text';
-import { isVerified, listConsents, saveConsent, setVerified, type ConsentRow } from '@/lib/whatsapp/store';
+import { isVerified, listConsents, readRegistrations, saveConsent, setVerified, type ConsentRow } from '@/lib/whatsapp/store';
 import { POST as checkUser } from '@/app/api/check-user/route';
 import { POST as register } from '@/app/api/register/route';
 import { POST as webhook } from '@/app/api/whatsapp/webhook/route';
@@ -80,13 +80,13 @@ describe('the verified column', () => {
   it('is written to column R only', async () => {
     seedRegistrations(ASHA);
     const before = fakeSheet.rows('registrations')[1];
-    expect(await isVerified('u-asha', '9812345678')).toBe(false);
+    expect(isVerified(await readRegistrations(), 'u-asha', '9812345678')).toBe(false);
     await setVerified('u-asha', '9812345678', 'Yes');
     const rows = fakeSheet.rows('registrations');
     expect(rows[0][17]).toBe('verified');
     expect(rows[1][17]).toBe('Yes');
     expect(rows[1].slice(0, before.length)).toEqual(before);
-    expect(await isVerified('u-asha', '9812345678')).toBe(true);
+    expect(isVerified(await readRegistrations(), 'u-asha', '9812345678')).toBe(true);
   });
 });
 
@@ -367,6 +367,34 @@ describe('the consent conversation', () => {
     expect(verified()).toBe('Yes');
   });
 
+  it('does not take a reply for a user whose message to that number never arrived', async () => {
+    await ask();
+    await ask({ userId: 'u-mina', name: 'Mina', mobile: '9900033333' });
+    await tap('9900033333', 'CONSENT_OTHER');
+    tick();
+    await handleInbound(fakeMessenger(true).m, { from: '9900033333', text: MINE, button: '' });
+    await tap(MINE, 'CONSENT_SAME');
+    expect((await consent('u-ravi')).status).toBe('accepted');
+    expect((await consent('u-mina')).status).not.toBe('accepted');
+  });
+
+  // Login waits for these calls, and the Sheets API has a per-minute limit
+  it('keeps the Sheet reads at login and registration low', async () => {
+    const get = vi.spyOn(fakeSheet.client.spreadsheets.values, 'get');
+    const reads = async () => {
+      get.mockClear();
+      await ask();
+      return get.mock.calls.length;
+    };
+    await saveConsent(row({ userId: 'someone-else', registeredMobile: '9900099999', consentMobile: '9900099999' }));
+    await say('9111111111', 'STOP');
+    expect(await reads()).toBeLessThanOrEqual(5); // first send
+    for (let i = 0; i < 3; i++) await ask();
+    expect(await reads()).toBeLessThanOrEqual(2); // repeats used up
+    await setVerified('u-ravi', MINE, 'Yes');
+    expect(await reads()).toBe(1); // verified
+  });
+
   it('ignores an unknown number and ordinary chat', async () => {
     await ask();
     await say('9111111111', 'hello');
@@ -477,6 +505,12 @@ describe('an MSG91 webhook call', () => {
 
   it('reads typed text', () => {
     expect(inbound({ text: '9900022222' })).toEqual({ from: '9900011111', text: '9900022222', button: '' });
+  });
+
+  it('recognises our number however it is written', () => {
+    for (const integratedNumber of ['+91 90000 00000', '9000000000']) {
+      expect(inbound({ integratedNumber, text: 'hi' })?.from).toBe('9900011111');
+    }
   });
 
   it('ignores other numbers, delivery reports and junk', () => {

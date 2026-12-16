@@ -98,9 +98,18 @@ export async function findConsent(userId: string, mobile: string): Promise<Conse
 
 /** Adds or replaces the user's row, creating the tab on the first save. */
 export async function saveConsent(consent: ConsentRow): Promise<void> {
-  const sheets = getSheetsClient();
-  const rows = await ensureTab(TAB, RANGE, `${TAB}!A1:N1`, HEADERS);
+  await writeConsent(await ensureTab(TAB, RANGE, `${TAB}!A1:N1`, HEADERS), consent);
+}
 
+/** Changes the user's row as it is now in the Sheet, or `fallback` if it has gone. One read. */
+export async function updateConsent(fallback: ConsentRow, change: (current: ConsentRow) => ConsentRow): Promise<void> {
+  const rows = await ensureTab(TAB, RANGE, `${TAB}!A1:N1`, HEADERS);
+  const current = rows.slice(1).map(toRow).find(c => sameUser(c, fallback.userId, fallback.registeredMobile));
+  await writeConsent(rows, change(current ?? fallback));
+}
+
+async function writeConsent(rows: string[][], consent: ConsentRow): Promise<void> {
+  const sheets = getSheetsClient();
   const values = [toCells({ ...consent, updatedAt: new Date().toISOString() })];
   const index = rows.findIndex((r, i) => i > 0 && sameUser(toRow(r), consent.userId, consent.registeredMobile));
   if (index > 0) {
@@ -144,7 +153,8 @@ export async function setOptOut(mobile: string, stopped: boolean): Promise<void>
   else await values.append({ ...target, range: OPTOUT_RANGE });
 }
 
-async function readRegistrations(): Promise<string[][]> {
+/** Read once per request and passed to the two functions below. */
+export async function readRegistrations(): Promise<string[][]> {
   const res = await getSheetsClient().spreadsheets.values.get({ spreadsheetId: SHEET_ID, range: REGISTRATIONS });
   return (res.data.values || []) as string[][];
 }
@@ -152,13 +162,15 @@ async function readRegistrations(): Promise<string[][]> {
 const isUser = (r: string[], userId: string, mobile: string) => r[0] === userId && normalizeMobile(r[4]) === mobile;
 
 /** True once the user has accepted or rejected, or someone has typed Yes into the Sheet. */
-export async function isVerified(userId: string, mobile: string): Promise<boolean> {
-  return (await readRegistrations()).some(r => isUser(r, userId, mobile) && String(r[VERIFIED] ?? '').trim().toLowerCase() === 'yes');
+export function isVerified(rows: string[][], userId: string, mobile: string): boolean {
+  return rows.some(r => isUser(r, userId, mobile) && String(r[VERIFIED] ?? '').trim().toLowerCase() === 'yes');
 }
 
-export async function setVerified(userId: string, mobile: string, value: 'Yes' | 'No'): Promise<void> {
-  const rows = await readRegistrations();
-  const data: { range: string; values: string[][] }[] = rows.flatMap((r, i) => (i > 0 && isUser(r, userId, mobile) ? [{ range: `registrations!R${i + 1}:R${i + 1}`, values: [[value]] }] : []));
+export async function setVerified(userId: string, mobile: string, value: 'Yes' | 'No', read?: string[][]): Promise<void> {
+  const rows = read ?? (await readRegistrations());
+  const data: { range: string; values: string[][] }[] = rows.flatMap((r, i) =>
+    i > 0 && isUser(r, userId, mobile) && r[VERIFIED] !== value ? [{ range: `registrations!R${i + 1}:R${i + 1}`, values: [[value]] }] : []
+  );
   if (!data.length) return;
   if (!rows[0]?.[VERIFIED]) data.push({ range: 'registrations!R1:R1', values: [['verified']] });
   await getSheetsClient().spreadsheets.values.batchUpdate({

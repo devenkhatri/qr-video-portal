@@ -1,7 +1,7 @@
 /** The rules of the WhatsApp consent conversation (DRNT-35). Server only. */
 import { msg91Config, type Inbound, type Messenger } from './messenger';
 import { msg91Messenger } from './msg91';
-import { findConsent, isOptedOut, isVerified, listConsents, saveConsent, setOptOut, setVerified, type ConsentRow } from './store';
+import { findConsent, isOptedOut, isVerified, listConsents, readRegistrations, saveConsent, setOptOut, setVerified, updateConsent, type ConsentRow } from './store';
 import { BUTTONS, consentText, LANGUAGE_BUTTONS, parseTypedMobile, REPLIES } from './text';
 
 const MAX_REPEATS = 3;
@@ -38,13 +38,12 @@ async function sendTemplate(m: Messenger, row: ConsentRow): Promise<'sent' | 'sk
     return 'failed';
   }
   // A reply (STOP above all) may have arrived while the message was going out: keep what it set
-  const latest = (await findConsent(row.userId, row.registeredMobile)) ?? pending;
-  await saveConsent({
+  await updateConsent(pending, latest => ({
     ...latest,
     status: latest.status === 'send_failed' ? 'sent' : latest.status,
     sentAt: new Date().toISOString(),
     repeats: row.repeats + (repeat ? 1 : 0),
-  });
+  }));
   return 'sent';
 }
 
@@ -71,27 +70,26 @@ async function offer(
   user: { userId: string; name: string },
   mobile: string
 ): Promise<'sent' | 'skipped' | 'failed'> {
-  if (await isVerified(user.userId, mobile)) return 'skipped';
-  if (await isOptedOut(mobile)) {
-    await setVerified(user.userId, mobile, 'Yes');
-    return 'skipped';
-  }
+  const registrations = await readRegistrations();
+  if (isVerified(registrations, user.userId, mobile)) return 'skipped';
 
   const row = await findConsent(user.userId, mobile);
-  if (!row) {
-    await setVerified(user.userId, mobile, 'No');
-    return sendTemplate(m, {
-      userId: user.userId, name: safeName(user.name), registeredMobile: mobile, consentMobile: mobile, status: 'send_failed',
-      consentText: '', sentAt: '', acceptedAt: '', language: '', languageAt: '',
-      invalidTries: 0, numbersTried: 0, repeats: 0, updatedAt: '',
-    });
-  }
-  if (row.status === 'accepted' || row.status === 'stopped') {
-    await setVerified(user.userId, mobile, 'Yes');
+  if (row?.status === 'accepted' || row?.status === 'stopped') {
+    await setVerified(user.userId, mobile, 'Yes', registrations);
     return 'skipped';
   }
-  if (row.sentAt && row.repeats >= MAX_REPEATS) return 'skipped';
-  return sendTemplate(m, { ...row, invalidTries: 0 });
+  if (row?.sentAt && row.repeats >= MAX_REPEATS) return 'skipped';
+
+  if (!row) await setVerified(user.userId, mobile, 'No', registrations);
+  const next: ConsentRow = row ? { ...row, invalidTries: 0 } : {
+    userId: user.userId, name: safeName(user.name), registeredMobile: mobile, consentMobile: mobile, status: 'send_failed',
+    consentText: '', sentAt: '', acceptedAt: '', language: '', languageAt: '',
+    invalidTries: 0, numbersTried: 0, repeats: 0, updatedAt: '',
+  };
+  const result = await sendTemplate(m, next);
+  // Skipped means the number sent STOP. For the user's own number, that is their answer
+  if (result === 'skipped' && next.consentMobile === mobile) await setVerified(user.userId, mobile, 'Yes');
+  return result;
 }
 
 /** For the login and registration routes: does nothing when WhatsApp is off, and never fails the request. */
@@ -115,7 +113,8 @@ export async function handleInbound(m: Messenger, msg: Inbound): Promise<void> {
   }
 
   const all = (await listConsents()).sort(newestFirst);
-  const talking = all.filter(c => c.consentMobile === msg.from);
+  // Newest delivered message first: a row whose message never went out must not take the reply
+  const talking = all.filter(c => c.consentMobile === msg.from).sort((a, b) => b.sentAt.localeCompare(a.sentAt));
   // The registered phone can still answer after another number was given
   const mine = talking.length ? talking : all.filter(c => c.registeredMobile === msg.from);
   const row = mine[0];

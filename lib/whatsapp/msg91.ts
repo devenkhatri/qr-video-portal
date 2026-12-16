@@ -1,4 +1,5 @@
 /** MSG91's WhatsApp API: the three messages we send and the replies it posts to our webhook. Server only. */
+import { normalizeMobile } from '../mobile';
 import type { Inbound, Messenger, Msg91Config } from './messenger';
 import { BUTTONS, LANGUAGE_BUTTONS, parseTypedMobile } from './text';
 
@@ -87,7 +88,7 @@ function tappedButton(body: Fields): string {
 export function parseInbound(payload: unknown, ourNumber: string): Inbound | null {
   const body = fields(payload);
   const from = parseTypedMobile(str(body.customerNumber));
-  if (!from || str(body.integratedNumber) !== ourNumber || String(body.direction) === '1') return null;
+  if (!from || normalizeMobile(str(body.integratedNumber)) !== normalizeMobile(ourNumber) || String(body.direction) === '1') return null;
   const text = str(body.text);
   const button = tappedButton(body);
   return text || button ? { from, text, button } : null;
