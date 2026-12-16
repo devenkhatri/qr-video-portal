@@ -1,7 +1,7 @@
 /** "Send now" in Admin: one chosen point to every reader of a user type (DRNT-37). Server only. */
 import { isDemoMode } from '../guideAdmin';
 import { USER_TYPES } from '../registrationStrings';
-import { deliver, optOutCheck } from './deliver';
+import { deliver } from './deliver';
 import { loadLibrary } from './library';
 import type { Messenger } from './messenger';
 import type { UserType } from './plan';
@@ -48,16 +48,15 @@ export async function broadcast(
   }
 
   const readers = allReaders.filter(r => r.userType === userType);
-  const isStopped = optOutCheck();
   const counts = { sent: 0, failed: 0, skipped: 0, remaining: 0 };
   for (const [i, reader] of readers.entries()) {
     if (opts.deadline !== undefined && Date.now() >= opts.deadline) {
       counts.remaining = readers.length - i;
       break;
     }
-    if (await isStopped(reader.mobile)) continue;
     const item = library.itemsFor(reader.userType, reader.lang).find(x => x.pointId === pointId)!;
-    counts[await deliver(m, reader, item, 'broadcast', now)] += 1;
+    const result = await deliver(m, reader, item, 'broadcast', now);
+    if (result !== 'stopped') counts[result] += 1;
   }
   return counts;
 }

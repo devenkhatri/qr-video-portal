@@ -15,7 +15,9 @@ const row = (id: string, text: string): ListRow => ({ id, title: cut(text, TITLE
 
 async function sendPage(m: Messenger, reader: Reader, body: string, all: ListRow[], page: number, moreId: (next: number) => string) {
   const copy = CONTENT[reader.lang];
-  const { rows, more } = listPage(all, page);
+  let { rows, more } = listPage(all, page);
+  // An old "More" tap after the list shrank: WhatsApp refuses an empty list, so start over
+  if (!rows.length) ({ rows, more } = listPage(all, (page = 0)));
   const shown = more ? [...rows, { id: moreId(page + 1), title: copy.more, description: '' }] : rows;
   await m.sendList(reader.mobile, body, copy.listButton, shown);
 }

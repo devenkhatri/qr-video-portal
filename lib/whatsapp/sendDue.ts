@@ -1,10 +1,12 @@
 /** The daily run: each due reader gets the next point of their type's plan (DRNT-37). Server only. */
-import { deliver, optOutCheck } from './deliver';
+import { deliver } from './deliver';
 import { loadLibrary } from './library';
 import type { Messenger } from './messenger';
 import { listReaders } from './readers';
 import { isDue, istDate, nextPoint } from './schedule';
-import { historyFor } from './sends';
+import { historyFor, lastScheduledSince } from './sends';
+
+const LONGEST_INTERVAL_MS = 32 * 24 * 60 * 60 * 1000;
 
 /** `deadline` is epoch ms. Readers not reached by then stay due and are counted in `remaining`. */
 export async function sendDue(
@@ -12,25 +14,33 @@ export async function sendDue(
   opts: { now?: Date; deadline?: number } = {}
 ): Promise<{ sent: number; failed: number; remaining: number }> {
   const now = opts.now ?? new Date();
-  const [readers, library] = await Promise.all([listReaders(), loadLibrary()]);
-  const isStopped = optOutCheck();
+  const today = istDate(now);
+  const [readers, library, recent] = await Promise.all([
+    listReaders(),
+    loadLibrary(),
+    // Anything older than the longest interval is due whatever its date
+    lastScheduledSince(istDate(new Date(now.getTime() - LONGEST_INTERVAL_MS))),
+  ]);
+  // The longest waiting go first, so a run that hits its deadline does not leave the same readers out again
+  const due = readers
+    .map(reader => ({ reader, items: library.itemsFor(reader.userType, reader.lang), last: recent.get(reader.mobile) ?? '' }))
+    .filter(d => d.items.length && isDue(d.last || null, library.frequencyFor(d.reader.userType), today))
+    .sort((a, b) => a.last.localeCompare(b.last));
   const counts = { sent: 0, failed: 0, remaining: 0 };
 
-  for (const [i, reader] of readers.entries()) {
+  for (const [i, { reader, items }] of due.entries()) {
     if (opts.deadline !== undefined && Date.now() >= opts.deadline) {
-      counts.remaining = readers.length - i;
+      counts.remaining = due.length - i;
       break;
     }
-    const items = library.itemsFor(reader.userType, reader.lang);
-    if (!items.length || (await isStopped(reader.mobile))) continue;
-
     const { sent, lastScheduled } = await historyFor(reader.mobile);
-    if (!isDue(lastScheduled, library.frequencyFor(reader.userType), istDate(now))) continue;
+    // Read again: another run may have sent since the list above was made
+    if (!isDue(lastScheduled, library.frequencyFor(reader.userType), today)) continue;
     const item = items.find(x => x.pointId === nextPoint(items.map(y => y.pointId), sent));
     if (!item) continue;
 
     const result = await deliver(m, reader, item, 'scheduled', now);
-    if (result !== 'skipped') counts[result] += 1;
+    if (result === 'sent' || result === 'failed') counts[result] += 1;
   }
   return counts;
 }

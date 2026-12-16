@@ -113,6 +113,9 @@ it says so instead of showing an empty list.
   point on their next date. The failed point comes round again when the plan repeats.
 - Send now claims rows the same way, with a second unique index on mobile, point and send date for
   `broadcast` rows.
+- A STOP is also written to a `whatsapp_stops` table, checked just before every scheduled or Send now
+  message. The Sheet stays the record.
+- A run sends to the longest-waiting due readers first.
 - Endpoint `/api/whatsapp/send-due`, protected by `Authorization: Bearer <CRON_SECRET>`, called by a Vercel
   schedule. Any other scheduler can call it.
 - A run reads the Sheet once, not once per reader, stops before the function time limit and leaves the rest

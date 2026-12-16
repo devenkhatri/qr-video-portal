@@ -93,7 +93,7 @@ One row per user type, saved from Admin → WhatsApp → Content plan: `user_typ
 
 ### `whatsapp_sends` (Supabase, written by the app)
 
-One row per point sent to a reader: mobile, user id and type, point, kind (`scheduled`, `selected`, `default`, `broadcast`), India date and status. Create it with [`supabase/migrations/0004_whatsapp_sends.sql`](./supabase/migrations/0004_whatsapp_sends.sql).
+One row per point sent to a reader: mobile, user id and type, point, kind (`scheduled`, `selected`, `default`, `broadcast`), India date and status. `whatsapp_stops` holds the numbers that sent STOP, checked just before each send. Create both with [`supabase/migrations/0004_whatsapp_sends.sql`](./supabase/migrations/0004_whatsapp_sends.sql).
 
 ### `analytics` (written by the app)
 

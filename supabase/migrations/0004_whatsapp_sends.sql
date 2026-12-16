@@ -20,3 +20,11 @@ create index if not exists whatsapp_sends_created_idx on whatsapp_sends (created
 create unique index if not exists whatsapp_sends_scheduled_once on whatsapp_sends (mobile, send_date) where kind = 'scheduled';
 create unique index if not exists whatsapp_sends_broadcast_once on whatsapp_sends (mobile, point_id, send_date) where kind = 'broadcast';
 alter table whatsapp_sends enable row level security;
+
+-- Numbers that sent STOP, checked just before each send so a STOP during a run is honoured. The Sheet's
+-- `whatsapp_optout` tab stays the record; this copy can be read once per reader without a quota.
+create table if not exists whatsapp_stops (
+  mobile     text primary key,
+  stopped_at timestamptz not null default now()
+);
+alter table whatsapp_stops enable row level security;

@@ -298,6 +298,8 @@ describe('choosing a point in the chat', () => {
     const first = await reply({ text: 'hi' });
     expect(ids(first)).toEqual([...n.slice(0, 9).map(i => `CH:c${i}`), 'MORE:CH:1']);
     expect(ids(await reply({ button: 'MORE:CH:1' }))).toEqual(n.slice(9).map(i => `CH:c${i}`));
+    // An old "More" tap after the list has shrunk past that page
+    expect(ids(await reply({ button: 'MORE:CH:5' }))).toEqual(ids(first));
     const [row] = (await reply({ button: 'CH:c1' }))[0].rows;
     expect([row.title.length, row.description.length]).toEqual([24, 72]);
   });
@@ -441,17 +443,60 @@ describe('the daily run', () => {
     expect((await run('08')).sent).toEqual([`${READER} en|Heading 2|first/p2?lang=en`]);
   });
 
+  /** Runs `during` while the first message is going out; the clock does not move. */
+  const afterFirstSend = (during: () => Promise<unknown>) => {
+    const m = chatMessenger();
+    const send = m.m.sendUpdate;
+    m.m.sendUpdate = async (...args) => {
+      await send(...args);
+      if (m.sent.length === 1) await during();
+    };
+    return m;
+  };
+
   it('honours a STOP that arrives during the run', async () => {
     await second();
-    const m = chatMessenger();
-    const first = m.m.sendUpdate;
-    m.m.sendUpdate = async (to, ...rest) => {
-      await first(to, ...rest);
-      await setOptOut(to === READER ? SECOND : READER, true);
-      vi.setSystemTime(Date.now() + 31_000);
-    };
+    const m = afterFirstSend(() => handleInbound(chatMessenger().m, msg({ from: SECOND, text: 'STOP' })));
+    expect(await sendDue(m.m)).toMatchObject({ sent: 1 });
+    expect(m.sent.map(x => x.to)).toEqual([READER]);
+  });
+
+  it('honours a STOP even when the Sheet’s stop list cannot be written', async () => {
+    await second();
+    fakeSheet.seed('whatsapp_optout', [['mobile', 'stopped_at']]);
+    const append = fakeSheet.client.spreadsheets.values.append;
+    vi.spyOn(fakeSheet.client.spreadsheets.values, 'append').mockImplementation(async args => {
+      if (args.range.startsWith('whatsapp_optout')) throw new Error('quota');
+      return append(args);
+    });
+    const m = afterFirstSend(() => handleInbound(chatMessenger().m, msg({ from: SECOND, text: 'STOP' })));
     expect(await sendDue(m.m)).toMatchObject({ sent: 1 });
     expect(m.sent).toHaveLength(1);
+  });
+
+  it('honours a STOP from the registered phone when content goes to another number', async () => {
+    await saveConsent(consent({ userId: 'u-b', registeredMobile: SECOND, consentMobile: '9900044444' }));
+    const m = afterFirstSend(() => handleInbound(chatMessenger().m, msg({ from: SECOND, text: 'STOP' })));
+    expect(await sendDue(m.m)).toMatchObject({ sent: 1 });
+    expect(m.sent.map(x => x.to)).toEqual([READER]);
+  });
+
+  it('sends again after a STOP is withdrawn by confirming', async () => {
+    await handleInbound(chatMessenger().m, msg({ text: 'STOP' }));
+    expect((await run('01')).sent).toEqual([]);
+    await handleInbound(chatMessenger().m, msg({ button: 'CONSENT_SAME' }));
+    expect((await run('01')).sent).toHaveLength(1);
+  });
+
+  it('reads histories only for due readers, the longest waiting first, and counts only them', async () => {
+    await run('01');
+    await second();
+    vi.setSystemTime(day('02'));
+    const m = chatMessenger();
+    expect(await sendDue(m.m, { deadline: Date.now() - 1 })).toEqual({ sent: 0, failed: 0, remaining: 1 });
+    vi.setSystemTime(day('09'));
+    await sendDue(m.m);
+    expect(m.sent.map(x => x.to)).toEqual([SECOND, READER]);
   });
 
   it('sends nothing when the history cannot be read', async () => {
@@ -564,10 +609,9 @@ describe('send now', () => {
   it('honours a STOP that arrives during the run', async () => {
     const m = chatMessenger();
     const first = m.m.sendUpdate;
-    m.m.sendUpdate = async (to, ...rest) => {
-      await first(to, ...rest);
-      await setOptOut(SECOND, true);
-      vi.setSystemTime(Date.now() + 31_000);
+    m.m.sendUpdate = async (...args) => {
+      await first(...args);
+      if (m.sent.length === 1) await handleInbound(chatMessenger().m, msg({ from: SECOND, text: 'STOP' }));
     };
     expect(await broadcast(m.m, 'ASHA', 'p2')).toMatchObject({ sent: 1 });
     expect(m.sent).toHaveLength(1);

@@ -87,6 +87,43 @@ export async function recordSent(records: SendRecord[]): Promise<void> {
   check(error);
 }
 
+const STOPS = 'whatsapp_stops';
+
+export async function markStopped(mobiles: string[]): Promise<void> {
+  const { error } = await db().from(STOPS).upsert(mobiles.map(mobile => ({ mobile })));
+  check(error);
+}
+
+export async function clearStopped(mobile: string): Promise<void> {
+  const { error } = await db().from(STOPS).delete().eq('mobile', mobile);
+  check(error);
+}
+
+export async function hasStopped(mobile: string): Promise<boolean> {
+  const { data, error } = await db().from(STOPS).select('mobile').eq('mobile', mobile).range(0, 0);
+  check(error);
+  return Boolean(data?.length);
+}
+
+/** The latest scheduled send date of every number that has one on or after `since`. */
+export async function lastScheduledSince(since: string): Promise<Map<string, string>> {
+  const latest = new Map<string, string>();
+  for (let from = 0; ; from += BATCH) {
+    const { data, error } = await db()
+      .from(TABLE)
+      .select('mobile, send_date')
+      .eq('kind', 'scheduled')
+      .gte('send_date', since)
+      .order('id')
+      .range(from, from + BATCH - 1);
+    check(error);
+    for (const r of data ?? []) {
+      if (r.send_date > (latest.get(r.mobile) ?? '')) latest.set(r.mobile, r.send_date);
+    }
+    if ((data?.length ?? 0) < BATCH) return latest;
+  }
+}
+
 /** Newest first, for Admin. `page` starts at 0. */
 export async function listSends(f: { userType?: string; status?: SendStatus; page: number }): Promise<{ rows: SendRow[]; more: boolean }> {
   let query = db().from(TABLE).select('mobile, user_id, user_type, point_id, kind, send_date, status, created_at');

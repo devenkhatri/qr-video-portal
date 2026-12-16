@@ -12,12 +12,16 @@ const clashes = (a: Row, b: Row) =>
   (a.kind === 'scheduled' || (a.kind === 'broadcast' && a.point_id === b.point_id));
 
 class FakeSupabase {
+  /** `whatsapp_sends` */
   rows: Row[] = [];
+  /** `whatsapp_stops` */
+  stops: Row[] = [];
   down = false;
   private nextId = 1;
 
   reset() {
     this.rows = [];
+    this.stops = [];
     this.down = false;
     this.nextId = 1;
   }
@@ -35,7 +39,19 @@ class FakeSupabase {
   }
 
   client = {
-    from: () => ({
+    from: (table: string) => ({
+      upsert: async (input: Row[]) => {
+        if (this.down) return { error: DOWN };
+        for (const r of input) if (!this.stops.some(x => x.mobile === r.mobile)) this.stops.push({ ...r });
+        return { error: null };
+      },
+      delete: () => ({
+        eq: async (column: string, value: unknown) => {
+          if (this.down) return { error: DOWN };
+          this.stops = this.stops.filter(r => r[column] !== value);
+          return { error: null };
+        },
+      }),
       insert: (input: Row | Row[]) => {
         let result: ReturnType<FakeSupabase['insert']> | undefined;
         const run = () => (result ??= this.insert(input));
@@ -59,12 +75,17 @@ class FakeSupabase {
       select: () => {
         const filters: [string, unknown][] = [];
         const orders: [string, boolean][] = [];
+        const minimums: [string, string][] = [];
         const query = {
+          gte: (column: string, value: string) => (minimums.push([column, value]), query),
           eq: (column: string, value: unknown) => (filters.push([column, value]), query),
           order: (column: string, opts?: { ascending?: boolean }) => (orders.push([column, opts?.ascending !== false]), query),
           range: async (from: number, to: number) => {
             if (this.down) return { data: null, error: DOWN };
-            const found = this.rows.filter(r => filters.every(([c, v]) => r[c] === v));
+            const source = table === 'whatsapp_stops' ? this.stops : this.rows;
+            const found = source.filter(
+              r => filters.every(([c, v]) => r[c] === v) && minimums.every(([c, v]) => String(r[c]) >= v)
+            );
             found.sort((a, b) => {
               for (const [column, ascending] of orders) {
                 const x = a[column] as string | number;

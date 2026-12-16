@@ -3,27 +3,11 @@ import type { Item } from './library';
 import type { Messenger } from './messenger';
 import type { Reader } from './readers';
 import { istDate } from './schedule';
-import { claimSend, finishSend, type SendKind } from './sends';
-import { listOptOuts } from './store';
-
-const OPT_OUT_AGE_MS = 30_000;
-
-/** A STOP can arrive during a long run, so the stop list is read again once it is 30 seconds old. */
-export function optOutCheck(): (mobile: string) => Promise<boolean> {
-  let stopped = new Set<string>();
-  let readAt = 0;
-  return async mobile => {
-    if (Date.now() - readAt > OPT_OUT_AGE_MS) {
-      stopped = await listOptOuts();
-      readAt = Date.now();
-    }
-    return stopped.has(mobile);
-  };
-}
+import { claimSend, finishSend, hasStopped, type SendKind } from './sends';
 
 /**
- * Claims the send before it goes out, so a second run cannot repeat it. A failed send is recorded and never
- * retried. 'skipped' means it was already claimed. A database failure throws.
+ * Checks for a STOP, then claims the send before it goes out, so a second run cannot repeat it. A failed send
+ * is recorded and never retried. A database failure throws.
  */
 export async function deliver(
   m: Messenger,
@@ -31,7 +15,8 @@ export async function deliver(
   item: Item,
   kind: Extract<SendKind, 'scheduled' | 'broadcast'>,
   now: Date
-): Promise<'sent' | 'failed' | 'skipped'> {
+): Promise<'sent' | 'failed' | 'skipped' | 'stopped'> {
+  if (await hasStopped(reader.mobile)) return 'stopped';
   const id = await claimSend({
     mobile: reader.mobile, userId: reader.userId, userType: reader.userType, pointId: item.pointId, kind, sendDate: istDate(now),
   });

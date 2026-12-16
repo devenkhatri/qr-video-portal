@@ -1,6 +1,8 @@
 /** The rules of the WhatsApp consent conversation (DRNT-35). Server only. */
+import { getSupabase } from '../supabase';
 import { msg91Config, type Inbound, type Messenger } from './messenger';
 import { msg91Messenger } from './msg91';
+import { clearStopped, markStopped } from './sends';
 import { findConsent, isOptedOut, isVerified, listConsents, readRegistrations, saveConsent, setOptOut, setVerified, updateConsent, type ConsentRow } from './store';
 import { BUTTONS, consentText, LANGUAGE_BUTTONS, parseTypedMobile, REPLIES } from './text';
 
@@ -103,12 +105,19 @@ export async function offerConsent(user: { userId: string; name: string; mobile:
   }
 }
 
+/** Keeps the send-time STOP list in step. The Sheet is the record, so a failure here never stops the reply. */
+async function mirrorStop(change: () => Promise<void>): Promise<void> {
+  if (!getSupabase()) return;
+  await change().catch(error => console.error('[whatsapp] Could not update the send-time STOP list:', error));
+}
+
 /** True when the consent conversation (or STOP) dealt with the message; false leaves it to the content chat. */
 export async function handleInbound(m: Messenger, msg: Inbound): Promise<boolean> {
   const text = msg.text.trim();
   const stop = (msg.button || text).toLowerCase() === 'stop';
   // Recorded first: a number we no longer have a row for must still be able to opt out
   if (stop) {
+    await mirrorStop(() => markStopped([msg.from]));
     // The user's own row is still marked stopped below if this write fails
     await setOptOut(msg.from, true).catch(error => console.error('[whatsapp] Could not record a STOP:', error));
   }
@@ -123,6 +132,8 @@ export async function handleInbound(m: Messenger, msg: Inbound): Promise<boolean
   const fromRegistered = !talking.length;
 
   if (stop) {
+    // Content may go to another number than the phone that sent STOP
+    await mirrorStop(() => markStopped(mine.map(c => c.consentMobile)));
     for (const c of mine) {
       await saveConsent({ ...c, status: 'stopped' });
       await setVerified(c.userId, c.registeredMobile, 'Yes');
@@ -132,6 +143,7 @@ export async function handleInbound(m: Messenger, msg: Inbound): Promise<boolean
 
   if (tapped(msg, BUTTONS.same)) {
     await setOptOut(msg.from, false); // a confirm from this phone is a fresh opt-in
+    await mirrorStop(() => clearStopped(msg.from));
     if (row.status === 'accepted') return true;
     await saveConsent({
       ...row,
