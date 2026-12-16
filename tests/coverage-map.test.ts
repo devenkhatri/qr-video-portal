@@ -85,6 +85,8 @@ const COVERAGE: Record<string, string> = {
   'lib/useScreeningStatus.ts': 'skip: browser behaviour',
   'lib/whatsapp/text.ts': 'whatsapp.test.ts',
   'lib/whatsapp/store.ts': 'whatsapp.test.ts',
+  'lib/whatsapp/messenger.ts': 'whatsapp.test.ts',
+  'lib/whatsapp/consent.ts': 'whatsapp.test.ts',
 };
 
 const filesIn = (dir: string, match: (f: string) => boolean) =>

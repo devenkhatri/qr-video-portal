@@ -1,6 +1,8 @@
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { BUTTONS, consentText, LANGUAGE_BUTTONS, parseTypedMobile } from '@/lib/whatsapp/text';
 import { isVerified, listConsents, saveConsent, setVerified, type ConsentRow } from '@/lib/whatsapp/store';
+import { handleInbound, requestConsent } from '@/lib/whatsapp/consent';
+import { msg91Config, type Messenger } from '@/lib/whatsapp/messenger';
 import { fakeSheet } from './helpers/fakeSheets';
 import { ASHA, seedRegistrations } from './helpers/fixtures';
 
@@ -72,12 +74,229 @@ describe('the verified column', () => {
   it('is written to column R only', async () => {
     seedRegistrations(ASHA);
     const before = fakeSheet.rows('registrations')[1];
-    expect(await isVerified('u-asha')).toBe(false);
-    await setVerified('u-asha', 'Yes');
+    expect(await isVerified('u-asha', '9812345678')).toBe(false);
+    await setVerified('u-asha', '9812345678', 'Yes');
     const rows = fakeSheet.rows('registrations');
     expect(rows[0][17]).toBe('verified');
     expect(rows[1][17]).toBe('Yes');
     expect(rows[1].slice(0, before.length)).toEqual(before);
-    expect(await isVerified('u-asha')).toBe(true);
+    expect(await isVerified('u-asha', '9812345678')).toBe(true);
+  });
+});
+
+function fakeMessenger(fail = false) {
+  const sent: string[][] = [];
+  const record = async (...call: string[]) => {
+    if (fail) throw new Error('MSG91 is down');
+    sent.push(call);
+  };
+  const m: Messenger = {
+    sendConsentTemplate: (to, name) => record('template', to, name),
+    sendText: (to, text) => record('text', to, text),
+    sendButtons: (to, text, buttons) => record('buttons', to, text, buttons.map(b => b.id).join()),
+  };
+  return { m, sent };
+}
+
+const RAVI = { userId: 'u-ravi', name: 'Ravi', mobile: '9900011111' };
+const MINE = '9900011111';
+const OTHER = '9900022222';
+const reader = (id: string, mobile: string) => ['u-' + id, id, '40', 'Male', mobile];
+
+describe('the consent conversation', () => {
+  let chat: ReturnType<typeof fakeMessenger>;
+  let clock = Date.parse('2026-12-16T10:00:00.000Z');
+
+  beforeEach(() => {
+    vi.useFakeTimers();
+    vi.setSystemTime(clock);
+    seedRegistrations(reader('ravi', MINE), reader('mina', '9900033333'));
+    chat = fakeMessenger();
+  });
+  afterEach(() => vi.useRealTimers());
+
+  const tick = () => vi.setSystemTime((clock += 1000));
+  const ask = (user = RAVI, m = chat.m) => (tick(), requestConsent(m, user));
+  const say = (from: string, text: string) => (tick(), handleInbound(chat.m, { from, text, button: '' }));
+  const tap = (from: string, button: string) => (tick(), handleInbound(chat.m, { from, text: '', button }));
+  const consent = async (userId = 'u-ravi') => (await listConsents()).find(c => c.userId === userId)!;
+  const verified = (i = 1) => fakeSheet.rows('registrations')[i][17];
+  const templatesTo = () => chat.sent.filter(c => c[0] === 'template').map(c => c[1]);
+
+  it('sends the template and marks the user not verified', async () => {
+    expect(await ask()).toBe('sent');
+    expect(chat.sent).toEqual([['template', MINE, 'Ravi']]);
+    expect(await consent()).toMatchObject({ status: 'sent', consentMobile: MINE, repeats: 0 });
+    expect(verified()).toBe('No');
+  });
+
+  it('skips a number that is not an Indian mobile', async () => {
+    expect(await ask({ ...RAVI, mobile: '12345' })).toBe('skipped');
+    expect(chat.sent).toEqual([]);
+  });
+
+  it('records text, number and time on confirm, and asks for the language', async () => {
+    await ask();
+    await tap(MINE, 'Confirm this number');
+    expect(await consent()).toMatchObject({
+      status: 'accepted', consentMobile: MINE, consentText: consentText('Ravi', MINE),
+      acceptedAt: new Date(clock).toISOString(), language: 'en',
+    });
+    expect(verified()).toBe('Yes');
+    expect(chat.sent[1]).toEqual(['buttons', MINE, 'Please select your preferred language.', 'LANG_EN,LANG_HI,LANG_GU']);
+  });
+
+  it('saves the chosen language once and replies in it', async () => {
+    await ask();
+    await tap(MINE, 'CONSENT_SAME');
+    await tap(MINE, 'LANG_HI');
+    await tap(MINE, 'हिन्दी');
+    expect((await consent()).language).toBe('hi');
+    expect(chat.sent.slice(2)).toEqual([['text', MINE, 'धन्यवाद। आपके संदेश हिन्दी में भेजे जाएँगे।']]);
+  });
+
+  it('ignores a repeated confirm', async () => {
+    await ask();
+    await tap(MINE, 'CONSENT_SAME');
+    const first = (await consent()).acceptedAt;
+    await tap(MINE, 'CONSENT_SAME');
+    expect((await consent()).acceptedAt).toBe(first);
+    expect(chat.sent).toHaveLength(2);
+  });
+
+  it('repeats at most three times after the first send', async () => {
+    for (let i = 0; i < 4; i++) expect(await ask()).toBe('sent');
+    expect(await ask()).toBe('skipped');
+    expect(templatesTo()).toHaveLength(4);
+    expect((await consent()).repeats).toBe(3);
+  });
+
+  it('does not count a failed send as a repeat, and can retry it', async () => {
+    expect(await ask(RAVI, fakeMessenger(true).m)).toBe('failed');
+    expect((await consent()).status).toBe('send_failed');
+    expect(await ask()).toBe('sent');
+    expect((await consent()).repeats).toBe(0);
+  });
+
+  it('sends nothing to an accepted user, even if the verified cell was cleared', async () => {
+    await ask();
+    await tap(MINE, 'CONSENT_SAME');
+    await setVerified('u-ravi', MINE, 'No');
+    expect(await ask()).toBe('skipped');
+    expect(templatesTo()).toHaveLength(1);
+    expect(verified()).toBe('Yes');
+  });
+
+  it('sends nothing to a user marked Yes in the sheet', async () => {
+    await setVerified('u-ravi', MINE, 'Yes');
+    expect(await ask()).toBe('skipped');
+    expect(chat.sent).toEqual([]);
+  });
+
+  it('treats STOP as a rejection', async () => {
+    await ask();
+    await say(MINE, ' Stop ');
+    expect((await consent()).status).toBe('stopped');
+    expect(verified()).toBe('Yes');
+    expect(await ask()).toBe('skipped');
+  });
+
+  it('lets a stopped user opt in again by confirming', async () => {
+    await ask();
+    await say(MINE, 'STOP');
+    await tap(MINE, 'CONSENT_SAME');
+    expect((await consent()).status).toBe('accepted');
+  });
+
+  it('moves the consent to another number without changing the registration', async () => {
+    await ask();
+    await tap(MINE, 'Other number');
+    expect(chat.sent[1][0]).toBe('text');
+    await say(MINE, '+91 99000 22222');
+    expect(templatesTo()).toEqual([MINE, OTHER]);
+    expect(await consent()).toMatchObject({ consentMobile: OTHER, registeredMobile: MINE, numbersTried: 1, consentText: consentText('Ravi', OTHER) });
+    expect(fakeSheet.rows('registrations')[1][4]).toBe(MINE);
+    await tap(OTHER, 'CONSENT_SAME');
+    expect(await consent()).toMatchObject({ status: 'accepted', consentMobile: OTHER });
+  });
+
+  it('asks once more for a bad number, then stops asking', async () => {
+    await ask();
+    await tap(MINE, 'CONSENT_OTHER');
+    await say(MINE, '123');
+    await say(MINE, 'abc');
+    await say(MINE, OTHER);
+    expect(chat.sent.map(c => c[0])).toEqual(['template', 'text', 'text']);
+    expect((await consent()).status).toBe('invalid');
+  });
+
+  it('lets the registered phone correct a mistyped number, three numbers at most', async () => {
+    await ask();
+    for (const n of ['9900022221', '9900022222', '9900022223']) {
+      await tap(MINE, 'CONSENT_OTHER');
+      await say(MINE, n);
+    }
+    await tap(MINE, 'CONSENT_OTHER');
+    await say(MINE, '9900022224');
+    expect(templatesTo()).toEqual([MINE, '9900022221', '9900022222', '9900022223']);
+    expect((await consent()).numbersTried).toBe(3);
+  });
+
+  it('accepts a confirm from the registered phone after another number was given', async () => {
+    await ask();
+    await tap(MINE, 'CONSENT_OTHER');
+    await say(MINE, OTHER);
+    await tap(MINE, 'CONSENT_SAME');
+    expect(await consent()).toMatchObject({ status: 'accepted', consentMobile: MINE, consentText: consentText('Ravi', MINE) });
+  });
+
+  it('updates only the most recently messaged user when a number is shared', async () => {
+    await ask();
+    await ask({ userId: 'u-mina', name: 'Mina', mobile: '9900033333' });
+    await tap('9900033333', 'CONSENT_OTHER');
+    await say('9900033333', MINE);
+    await tap(MINE, 'CONSENT_SAME');
+    expect((await consent('u-mina')).status).toBe('accepted');
+    expect((await consent('u-ravi')).status).toBe('sent');
+  });
+
+  // The registration request supplies the user id, so a second registration can carry someone else's
+  it('keeps two registrations that share a user id apart', async () => {
+    seedRegistrations(reader('ravi', MINE), reader('ravi', '9900044444'));
+    await ask({ ...RAVI, mobile: '9900044444' });
+    await tap('9900044444', 'CONSENT_SAME');
+    expect(verified(2)).toBe('Yes');
+    expect(verified(1)).toBeUndefined();
+    expect(await ask()).toBe('sent');
+    expect(await listConsents()).toHaveLength(2);
+  });
+
+  it('keeps a STOP that arrives while the message is being sent', async () => {
+    const slow: Messenger = { ...chat.m, sendConsentTemplate: () => say(MINE, 'STOP') };
+    await ask(RAVI, slow);
+    expect((await consent()).status).toBe('stopped');
+    expect(verified()).toBe('Yes');
+  });
+
+  it('ignores an unknown number and ordinary chat', async () => {
+    await ask();
+    await say('9111111111', 'hello');
+    await say(MINE, 'hello');
+    expect(chat.sent).toHaveLength(1);
+  });
+});
+
+describe('MSG91 settings', () => {
+  afterEach(() => vi.unstubAllEnvs());
+
+  it('are off until every variable is set', () => {
+    const vars = ['MSG91_AUTH_KEY', 'MSG91_WHATSAPP_NUMBER', 'MSG91_CONSENT_TEMPLATE', 'MSG91_TEMPLATE_NAMESPACE', 'MSG91_WEBHOOK_SECRET'];
+    for (const v of vars) vi.stubEnv(v, 'x');
+    expect(msg91Config()).toEqual({ authKey: 'x', number: 'x', template: 'x', namespace: 'x', webhookSecret: 'x' });
+    for (const v of vars) {
+      vi.stubEnv(v, '');
+      expect(msg91Config()).toBeNull();
+      vi.stubEnv(v, 'x');
+    }
   });
 });
