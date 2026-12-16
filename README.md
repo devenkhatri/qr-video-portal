@@ -81,6 +81,12 @@ Share the sheet with your service account email (**Editor**). The app reads thes
 
 A repeat registration with the same mobile number updates the existing row.
 
+The app adds a `verified` column (R): `Yes` once the reader has accepted or rejected (STOP) WhatsApp messages, otherwise `No` or blank.
+
+### `whatsapp_consent` and `whatsapp_optout` (written by the app)
+
+`whatsapp_consent` holds one row per user: the number being messaged, status, the exact consent text sent, when it was accepted and the chosen language. `whatsapp_optout` lists the numbers that sent STOP; they are not messaged again unless that phone confirms.
+
 ### `analytics` (written by the app)
 
 `event_id, video_id, user_id, watched_at, language`
@@ -120,6 +126,10 @@ Environment variables:
 - `GOOGLE_SERVICE_ACCOUNT_EMAIL`, `GOOGLE_PRIVATE_KEY`, `GOOGLE_SHEET_ID`: Google Sheets access.
 - `NEXT_PUBLIC_SITE_NAME`: product name shown across the site (default `Community Oncology`). Rebuild after changing.
 - `NEXT_PUBLIC_APP_URL`: optional, only for social-preview metadata. QR codes and the `/developers` docs use the URL the visitor is on.
+
+- `MSG91_AUTH_KEY`, `MSG91_WHATSAPP_NUMBER`, `MSG91_CONSENT_TEMPLATE`, `MSG91_TEMPLATE_NAMESPACE`, `MSG91_WEBHOOK_SECRET`: WhatsApp consent messages. All five are needed; otherwise nothing is sent.
+
+**WhatsApp consent.** A reader who is not yet verified is sent the approved template when they register or enter their mobile number. For replies to arrive, create an inbound webhook in MSG91 (WhatsApp → Webhook (New)) pointing to `https://<your-domain>/api/whatsapp/webhook`, with the header `x-webhook-secret` set to `MSG91_WEBHOOK_SECRET`.
 
 **Demo mode.** Without the Google variables the app runs on the sample content in [`data/guide.json`](./data/guide.json) and simulates registration and tracking, so it can be previewed without a sheet. Content is cached for 60 seconds, so Sheet edits show up within a minute.
 

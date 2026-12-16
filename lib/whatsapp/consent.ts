@@ -109,7 +109,10 @@ export async function handleInbound(m: Messenger, msg: Inbound): Promise<void> {
   const text = msg.text.trim();
   const stop = (msg.button || text).toLowerCase() === 'stop';
   // Recorded first: a number we no longer have a row for must still be able to opt out
-  if (stop) await setOptOut(msg.from, true);
+  if (stop) {
+    // The user's own row is still marked stopped below if this write fails
+    await setOptOut(msg.from, true).catch(error => console.error('[whatsapp] Could not record a STOP:', error));
+  }
 
   const all = (await listConsents()).sort(newestFirst);
   const talking = all.filter(c => c.consentMobile === msg.from);

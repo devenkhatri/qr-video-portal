@@ -45,15 +45,21 @@ async function readRows(range: string = RANGE): Promise<string[][] | null> {
   }
 }
 
-async function addTab(title: string, lastColumn: string, headers: string[]) {
-  const sheets = getSheetsClient();
-  await sheets.spreadsheets.batchUpdate({ spreadsheetId: SHEET_ID, requestBody: { requests: [{ addSheet: { properties: { title } } }] } });
-  await sheets.spreadsheets.values.update({
-    spreadsheetId: SHEET_ID,
-    range: `${title}!A1:${lastColumn}1`,
-    valueInputOption: 'RAW',
-    requestBody: { values: [headers] },
-  });
+/** The tab's rows with its header in place, creating or repairing the tab as needed. */
+async function ensureTab(title: string, range: string, headerRange: string, headers: string[]): Promise<string[][]> {
+  let rows = await readRows(range);
+  if (rows === null) {
+    try {
+      await getSheetsClient().spreadsheets.batchUpdate({ spreadsheetId: SHEET_ID, requestBody: { requests: [{ addSheet: { properties: { title } } }] } });
+    } catch (error) {
+      // Another request may have created it a moment ago
+      if (!(error instanceof Error && error.message.includes('already exists'))) throw error;
+    }
+    rows = (await readRows(range)) ?? [];
+  }
+  if (rows.length) return rows;
+  await getSheetsClient().spreadsheets.values.update({ spreadsheetId: SHEET_ID, range: headerRange, valueInputOption: 'RAW', requestBody: { values: [headers] } });
+  return [headers];
 }
 
 const toRow = (r: string[]): ConsentRow => ({
@@ -93,11 +99,7 @@ export async function findConsent(userId: string, mobile: string): Promise<Conse
 /** Adds or replaces the user's row, creating the tab on the first save. */
 export async function saveConsent(consent: ConsentRow): Promise<void> {
   const sheets = getSheetsClient();
-  let rows = await readRows();
-  if (rows === null) {
-    await addTab(TAB, 'N', HEADERS);
-    rows = [HEADERS];
-  }
+  const rows = await ensureTab(TAB, RANGE, `${TAB}!A1:N1`, HEADERS);
 
   const values = [toCells({ ...consent, updatedAt: new Date().toISOString() })];
   const index = rows.findIndex((r, i) => i > 0 && sameUser(toRow(r), consent.userId, consent.registeredMobile));
@@ -123,17 +125,14 @@ const OPTOUT_RANGE = `${OPTOUT}!A:B`;
 
 /** True when this number sent STOP and has not confirmed since, whichever user it belongs to. */
 export async function isOptedOut(mobile: string): Promise<boolean> {
-  return ((await readRows(OPTOUT_RANGE)) ?? []).some((r, i) => i > 0 && r[0] === mobile && Boolean(r[1]));
+  return ((await readRows(OPTOUT_RANGE)) ?? []).some(r => r[0] === mobile && Boolean(r[1]));
 }
 
 export async function setOptOut(mobile: string, stopped: boolean): Promise<void> {
-  let rows = await readRows(OPTOUT_RANGE);
-  if (rows === null) {
-    if (!stopped) return;
-    await addTab(OPTOUT, 'B', ['mobile', 'stopped_at']);
-    rows = [['mobile', 'stopped_at']];
-  }
-  const index = rows.findIndex((r, i) => i > 0 && r[0] === mobile);
+  // Nothing to clear if no number has ever been stopped
+  if (!stopped && (await readRows(OPTOUT_RANGE)) === null) return;
+  const rows = await ensureTab(OPTOUT, OPTOUT_RANGE, `${OPTOUT}!A1:B1`, ['mobile', 'stopped_at']);
+  const index = rows.findIndex(r => r[0] === mobile);
   if (index < 0 && !stopped) return;
   const target = {
     spreadsheetId: SHEET_ID,
@@ -141,7 +140,7 @@ export async function setOptOut(mobile: string, stopped: boolean): Promise<void>
     requestBody: { values: [[mobile, stopped ? new Date().toISOString() : '']] },
   };
   const values = getSheetsClient().spreadsheets.values;
-  if (index > 0) await values.update({ ...target, range: `${OPTOUT}!A${index + 1}:B${index + 1}` });
+  if (index >= 0) await values.update({ ...target, range: `${OPTOUT}!A${index + 1}:B${index + 1}` });
   else await values.append({ ...target, range: OPTOUT_RANGE });
 }
 
@@ -159,7 +158,7 @@ export async function isVerified(userId: string, mobile: string): Promise<boolea
 
 export async function setVerified(userId: string, mobile: string, value: 'Yes' | 'No'): Promise<void> {
   const rows = await readRegistrations();
-  const data = rows.flatMap((r, i) => (i > 0 && isUser(r, userId, mobile) ? [{ range: `registrations!R${i + 1}:R${i + 1}`, values: [[value]] }] : []));
+  const data: { range: string; values: string[][] }[] = rows.flatMap((r, i) => (i > 0 && isUser(r, userId, mobile) ? [{ range: `registrations!R${i + 1}:R${i + 1}`, values: [[value]] }] : []));
   if (!data.length) return;
   if (!rows[0]?.[VERIFIED]) data.push({ range: 'registrations!R1:R1', values: [['verified']] });
   await getSheetsClient().spreadsheets.values.batchUpdate({

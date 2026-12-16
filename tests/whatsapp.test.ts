@@ -4,6 +4,7 @@ import { isVerified, listConsents, saveConsent, setVerified, type ConsentRow } f
 import { POST as checkUser } from '@/app/api/check-user/route';
 import { POST as register } from '@/app/api/register/route';
 import { POST as webhook } from '@/app/api/whatsapp/webhook/route';
+import { REG } from '@/lib/registrationStrings';
 import { handleInbound, requestConsent } from '@/lib/whatsapp/consent';
 import { msg91Config, type Messenger } from '@/lib/whatsapp/messenger';
 import { msg91Messenger, parseInbound } from '@/lib/whatsapp/msg91';
@@ -109,6 +110,9 @@ const OTHER = '9900022222';
 const reader = (id: string, mobile: string) => ['u-' + id, id, '40', 'Male', mobile];
 
 describe('the consent conversation', () => {
+  // Some tests make the fake Sheet fail: put it back afterwards
+  afterEach(() => vi.restoreAllMocks());
+
   let chat: ReturnType<typeof fakeMessenger>;
   let clock = Date.parse('2026-12-16T10:00:00.000Z');
 
@@ -330,6 +334,39 @@ describe('the consent conversation', () => {
     expect(templatesTo()).toEqual([MINE]);
   });
 
+  it('still honours STOP and keeps records when a tab was left without its header', async () => {
+    fakeSheet.seed('whatsapp_optout', []);
+    fakeSheet.seed('whatsapp_consent', []);
+    await say(MINE, 'STOP');
+    expect(await ask()).toBe('skipped');
+    await ask({ userId: 'u-mina', name: 'Mina', mobile: '9900033333' });
+    expect(await listConsents()).toHaveLength(1);
+  });
+
+  it('carries on when another request has just created the tab', async () => {
+    fakeSheet.seed('whatsapp_optout', []);
+    const get = fakeSheet.client.spreadsheets.values.get;
+    let first = true;
+    vi.spyOn(fakeSheet.client.spreadsheets.values, 'get').mockImplementation(args => {
+      if (!first || !args.range.startsWith('whatsapp_optout')) return get(args);
+      first = false;
+      return Promise.reject(new Error(`Unable to parse range: ${args.range}`));
+    });
+    vi.spyOn(fakeSheet.client.spreadsheets, 'batchUpdate').mockRejectedValueOnce(new Error('A sheet with that name already exists'));
+    await say(MINE, 'STOP');
+    expect(await ask()).toBe('skipped');
+  });
+
+  it('marks the user stopped even if the stop list cannot be written', async () => {
+    await ask();
+    const get = fakeSheet.client.spreadsheets.values.get;
+    vi.spyOn(fakeSheet.client.spreadsheets.values, 'get').mockImplementation(args =>
+      args.range.startsWith('whatsapp_optout') ? Promise.reject(new Error('quota')) : get(args));
+    await say(MINE, 'STOP');
+    expect((await consent()).status).toBe('stopped');
+    expect(verified()).toBe('Yes');
+  });
+
   it('ignores an unknown number and ordinary chat', async () => {
     await ask();
     await say('9111111111', 'hello');
@@ -529,5 +566,11 @@ describe('the app and WhatsApp', () => {
     expect((await doRegister()).status).toBe(200);
     expect((await (await login()).json()).exists).toBe(true);
     expect(posts).toEqual([]);
+  });
+});
+
+describe('the registration screen', () => {
+  it.each(['gu', 'hi', 'en'] as const)('says the number is used for WhatsApp messages (%s)', lang => {
+    expect(REG[lang].privacy).toContain('WhatsApp');
   });
 });
