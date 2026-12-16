@@ -34,6 +34,9 @@ export const IconQr = (p: IconProps) => (
     <path d="M14 14h3v3h-3zM20 14v3M14 20h3M20 20h1" />
   </Svg>
 );
+export const IconChat = (p: IconProps) => (
+  <Svg {...p}><path d="M4 5h16v11H9l-5 4V5zM8 9h8M8 12h5" /></Svg>
+);
 export const IconEdit = (p: IconProps) => (
   <Svg {...p}><path d="M4 20h4L19 9a2.1 2.1 0 0 0-3-3L5 17v3zM14 7l3 3" /></Svg>
 );

@@ -153,6 +153,12 @@ export async function setOptOut(mobile: string, stopped: boolean): Promise<void>
   else await values.append({ ...target, range: OPTOUT_RANGE });
 }
 
+/** Numbers that have sent STOP and not opted in again. */
+export async function listOptOuts(): Promise<Set<string>> {
+  const rows = (await readRows(OPTOUT_RANGE)) ?? [];
+  return new Set(rows.slice(1).filter(r => r[0] && r[1]).map(r => r[0]));
+}
+
 /** Read once per request and passed to the two functions below. */
 export async function readRegistrations(): Promise<string[][]> {
   const res = await getSheetsClient().spreadsheets.values.get({ spreadsheetId: SHEET_ID, range: REGISTRATIONS });

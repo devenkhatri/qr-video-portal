@@ -87,6 +87,10 @@ The app adds a `verified` column (R): `Yes` once the reader has accepted or reje
 
 `whatsapp_consent` holds one row per user: the number being messaged, status, the exact consent text sent, when it was accepted and the chosen language. `whatsapp_optout` lists the numbers that sent STOP; they are not messaged again unless that phone confirms.
 
+### `whatsapp_plan` (written by the app)
+
+One row per user type, saved from Admin → WhatsApp → Content plan: `user_type, frequency, point_ids, updated_at`. `frequency` is `weekly`, `fortnightly` or `monthly`; `point_ids` is a JSON list of point ids in send order. The tab is created on the first save. Nothing is sent from it yet.
+
 ### `analytics` (written by the app)
 
 `event_id, video_id, user_id, watched_at, language`
