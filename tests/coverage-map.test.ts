@@ -15,6 +15,7 @@ const COVERAGE: Record<string, string> = {
   'app/api/register/route.ts': 'registration.test.ts',
   'app/api/track-view/route.ts': 'registration.test.ts',
   'app/api/screening/route.ts': 'screening.test.ts',
+  'app/api/whatsapp/webhook/route.ts': 'whatsapp.test.ts',
   'app/api/quiz-attempt/route.ts': 'quiz.test.ts',
   'app/api/v1/changes/route.ts': 'partner-api.test.ts',
   'app/api/v1/chapters/[id]/route.ts': 'partner-api.test.ts',

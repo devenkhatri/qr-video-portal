@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { getSheetsClient, SHEET_ID, RANGES } from '@/lib/sheets';
 import { screeningFromRow, setScreeningCookies } from '@/lib/screeningSheet';
 import { normalizeMobile, isValidMobile } from '@/lib/mobile';
+import { offerConsent } from '@/lib/whatsapp/consent';
 
 export const dynamic = 'force-dynamic';
 
@@ -82,6 +83,7 @@ export async function POST(req: NextRequest) {
 
       // Restore the self-screening result on this device (the Sheet is the source of truth)
       const screening = screeningFromRow(match);
+      await offerConsent({ userId, name, mobile: cleanMobile });
       const res = NextResponse.json({
         exists: true,
         user: {

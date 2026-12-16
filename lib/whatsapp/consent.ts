@@ -1,5 +1,6 @@
 /** The rules of the WhatsApp consent conversation (DRNT-35). Server only. */
-import type { Inbound, Messenger } from './messenger';
+import { msg91Config, type Inbound, type Messenger } from './messenger';
+import { msg91Messenger } from './msg91';
 import { findConsent, isVerified, listConsents, saveConsent, setVerified, type ConsentRow } from './store';
 import { BUTTONS, consentText, LANGUAGE_BUTTONS, parseTypedMobile, REPLIES } from './text';
 
@@ -54,6 +55,17 @@ export async function requestConsent(
   }
   if (row.sentAt && row.repeats >= MAX_REPEATS) return 'skipped';
   return sendTemplate(m, { ...row, invalidTries: 0 });
+}
+
+/** For the login and registration routes: does nothing when WhatsApp is off, and never fails the request. */
+export async function offerConsent(user: { userId: string; name: string; mobile: string }): Promise<void> {
+  const config = msg91Config();
+  if (!config) return;
+  try {
+    await requestConsent(msg91Messenger(config), user);
+  } catch (error) {
+    console.error('[whatsapp] Could not offer consent:', error);
+  }
 }
 
 export async function handleInbound(m: Messenger, msg: Inbound): Promise<void> {

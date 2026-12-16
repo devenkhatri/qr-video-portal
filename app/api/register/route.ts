@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { getSheetsClient, SHEET_ID, RANGES } from '@/lib/sheets';
 import { normalizeMobile } from '@/lib/mobile';
 import { screeningFromRow, setScreeningCookies, type ScreeningStatus } from '@/lib/screeningSheet';
+import { offerConsent } from '@/lib/whatsapp/consent';
 
 export async function POST(req: NextRequest) {
   try {
@@ -144,6 +145,8 @@ export async function POST(req: NextRequest) {
         },
       });
     }
+
+    await offerConsent({ userId: effectiveUserId, name, mobile: cleanMobile });
 
     const res = NextResponse.json({ success: true, userId: effectiveUserId, name });
     setScreeningCookies(res, existingScreening);

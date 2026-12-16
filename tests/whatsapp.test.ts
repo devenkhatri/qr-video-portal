@@ -1,11 +1,15 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { BUTTONS, consentText, LANGUAGE_BUTTONS, parseTypedMobile } from '@/lib/whatsapp/text';
 import { isVerified, listConsents, saveConsent, setVerified, type ConsentRow } from '@/lib/whatsapp/store';
+import { POST as checkUser } from '@/app/api/check-user/route';
+import { POST as register } from '@/app/api/register/route';
+import { POST as webhook } from '@/app/api/whatsapp/webhook/route';
 import { handleInbound, requestConsent } from '@/lib/whatsapp/consent';
 import { msg91Config, type Messenger } from '@/lib/whatsapp/messenger';
 import { msg91Messenger, parseInbound } from '@/lib/whatsapp/msg91';
 import { fakeSheet } from './helpers/fakeSheets';
 import { ASHA, seedRegistrations } from './helpers/fixtures';
+import { request } from './helpers/http';
 
 describe('a mobile number typed in the chat', () => {
   it.each(['9812345678', '+91 98123 45678', '098123-45678', '919812345678'])('accepts %s', v => {
@@ -397,5 +401,86 @@ describe('an MSG91 webhook call', () => {
     expect(inbound({ button: '{bad' })).toBeNull();
     expect(parseInbound(null, OURS)).toBeNull();
     expect(parseInbound({ text: 'hi' }, OURS)).toBeNull();
+  });
+});
+
+describe('the app and WhatsApp', () => {
+  const OURS = '919000000000';
+  let posts: string[];
+  let status: number;
+
+  beforeEach(() => {
+    const env = { MSG91_AUTH_KEY: 'key', MSG91_WHATSAPP_NUMBER: OURS, MSG91_CONSENT_TEMPLATE: 't', MSG91_TEMPLATE_NAMESPACE: 'ns', MSG91_WEBHOOK_SECRET: 'hook-secret' };
+    for (const [k, v] of Object.entries(env)) vi.stubEnv(k, v);
+    posts = [];
+    status = 200;
+    vi.stubGlobal('fetch', async (url: string) => {
+      posts.push(String(url));
+      return new Response('{}', { status });
+    });
+    seedRegistrations(ASHA);
+  });
+  afterEach(() => {
+    vi.unstubAllEnvs();
+    vi.unstubAllGlobals();
+  });
+
+  const form = { userId: 'u-new', name: 'Ravi', mobile: '9900011111', userType: 'Normal Person' };
+  const doRegister = () => register(request('/api/register', { body: form }));
+  const login = () => checkUser(request('/api/check-user', { body: { mobile: '9812345678' } }));
+  const hook = (body: unknown, secret = 'hook-secret') =>
+    webhook(request('/api/whatsapp/webhook', { body, headers: { 'x-webhook-secret': secret } }));
+  const confirm = { customerNumber: '919812345678', integratedNumber: OURS, button: '{"payload":"x","text":"Confirm this number"}' };
+
+  it('sends the consent message on registration', async () => {
+    expect((await doRegister()).status).toBe(200);
+    expect(posts).toHaveLength(1);
+    expect(await listConsents()).toMatchObject([{ userId: 'u-new', status: 'sent' }]);
+  });
+
+  it('sends it at login while the user is not verified, and not after', async () => {
+    expect((await login()).status).toBe(200);
+    expect(posts).toHaveLength(1);
+    expect((await hook(confirm)).status).toBe(200);
+    expect((await listConsents())[0].status).toBe('accepted');
+    expect(fakeSheet.rows('registrations')[1][17]).toBe('Yes');
+    posts.length = 0;
+    await login();
+    expect(posts).toEqual([]);
+  });
+
+  it('refuses a webhook call with the wrong secret', async () => {
+    await login();
+    for (const secret of ['nope', '']) expect((await hook(confirm, secret)).status).toBe(401);
+    expect((await listConsents())[0].status).toBe('sent');
+  });
+
+  it('answers 200 even when the reply cannot be handled', async () => {
+    fakeSheet.down = true;
+    expect((await hook(confirm)).status).toBe(200);
+  });
+
+  it('is off without the MSG91 settings', async () => {
+    vi.stubEnv('MSG91_AUTH_KEY', '');
+    await doRegister();
+    await login();
+    expect(posts).toEqual([]);
+    expect(fakeSheet.rows('whatsapp_consent')).toEqual([]);
+    expect((await hook(confirm)).status).toBe(503);
+  });
+
+  it('lets the user in when the send fails', async () => {
+    status = 500;
+    expect((await doRegister()).status).toBe(200);
+    expect((await (await login()).json()).exists).toBe(true);
+  });
+
+  it('lets the user in when the consent tab cannot be read', async () => {
+    const get = fakeSheet.client.spreadsheets.values.get;
+    vi.spyOn(fakeSheet.client.spreadsheets.values, 'get').mockImplementation(args =>
+      args.range.startsWith('whatsapp_consent') ? Promise.reject(new Error('quota')) : get(args));
+    expect((await doRegister()).status).toBe(200);
+    expect((await (await login()).json()).exists).toBe(true);
+    expect(posts).toEqual([]);
   });
 });
