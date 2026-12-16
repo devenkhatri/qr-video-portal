@@ -1,6 +1,6 @@
 /**
- * WhatsApp consent records, one row per user in the `whatsapp_consent` tab, and the `verified`
- * column (R) of the `registrations` tab. Server only. Every write is RAW, so a reader's name is
+ * WhatsApp consent records, one row per user in the `whatsapp_consent` tab, the numbers that sent
+ * STOP in `whatsapp_optout`, and the `verified` column (R) of the `registrations` tab. Server only. Every write is RAW, so a reader's name is
  * never run as a formula.
  */
 import { normalizeMobile } from '../mobile';
@@ -34,15 +34,26 @@ const HEADERS = ['user_id', 'name', 'registered_mobile', 'consent_mobile', 'stat
 const REGISTRATIONS = 'registrations!A:R';
 const VERIFIED = 17; // column R
 
-/** The tab's rows, header included, or null when the tab does not exist yet. */
-async function readRows(): Promise<string[][] | null> {
+/** A tab's rows, header included, or null when the tab does not exist yet. */
+async function readRows(range: string = RANGE): Promise<string[][] | null> {
   try {
-    const res = await getSheetsClient().spreadsheets.values.get({ spreadsheetId: SHEET_ID, range: RANGE });
+    const res = await getSheetsClient().spreadsheets.values.get({ spreadsheetId: SHEET_ID, range });
     return (res.data.values || []) as string[][];
   } catch (error) {
     if (error instanceof Error && error.message.includes('Unable to parse range')) return null;
     throw error;
   }
+}
+
+async function addTab(title: string, lastColumn: string, headers: string[]) {
+  const sheets = getSheetsClient();
+  await sheets.spreadsheets.batchUpdate({ spreadsheetId: SHEET_ID, requestBody: { requests: [{ addSheet: { properties: { title } } }] } });
+  await sheets.spreadsheets.values.update({
+    spreadsheetId: SHEET_ID,
+    range: `${title}!A1:${lastColumn}1`,
+    valueInputOption: 'RAW',
+    requestBody: { values: [headers] },
+  });
 }
 
 const toRow = (r: string[]): ConsentRow => ({
@@ -84,19 +95,8 @@ export async function saveConsent(consent: ConsentRow): Promise<void> {
   const sheets = getSheetsClient();
   let rows = await readRows();
   if (rows === null) {
-    await sheets.spreadsheets.batchUpdate({
-      spreadsheetId: SHEET_ID,
-      requestBody: { requests: [{ addSheet: { properties: { title: TAB } } }] },
-    });
-    rows = [];
-  }
-  if (!rows.length) {
-    await sheets.spreadsheets.values.update({
-      spreadsheetId: SHEET_ID,
-      range: `${TAB}!A1:N1`,
-      valueInputOption: 'RAW',
-      requestBody: { values: [HEADERS] },
-    });
+    await addTab(TAB, 'N', HEADERS);
+    rows = [HEADERS];
   }
 
   const values = [toCells({ ...consent, updatedAt: new Date().toISOString() })];
@@ -116,6 +116,33 @@ export async function saveConsent(consent: ConsentRow): Promise<void> {
       requestBody: { values },
     });
   }
+}
+
+const OPTOUT = 'whatsapp_optout';
+const OPTOUT_RANGE = `${OPTOUT}!A:B`;
+
+/** True when this number sent STOP and has not confirmed since, whichever user it belongs to. */
+export async function isOptedOut(mobile: string): Promise<boolean> {
+  return ((await readRows(OPTOUT_RANGE)) ?? []).some((r, i) => i > 0 && r[0] === mobile && Boolean(r[1]));
+}
+
+export async function setOptOut(mobile: string, stopped: boolean): Promise<void> {
+  let rows = await readRows(OPTOUT_RANGE);
+  if (rows === null) {
+    if (!stopped) return;
+    await addTab(OPTOUT, 'B', ['mobile', 'stopped_at']);
+    rows = [['mobile', 'stopped_at']];
+  }
+  const index = rows.findIndex((r, i) => i > 0 && r[0] === mobile);
+  if (index < 0 && !stopped) return;
+  const target = {
+    spreadsheetId: SHEET_ID,
+    valueInputOption: 'RAW',
+    requestBody: { values: [[mobile, stopped ? new Date().toISOString() : '']] },
+  };
+  const values = getSheetsClient().spreadsheets.values;
+  if (index > 0) await values.update({ ...target, range: `${OPTOUT}!A${index + 1}:B${index + 1}` });
+  else await values.append({ ...target, range: OPTOUT_RANGE });
 }
 
 async function readRegistrations(): Promise<string[][]> {

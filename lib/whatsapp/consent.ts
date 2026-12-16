@@ -1,7 +1,7 @@
 /** The rules of the WhatsApp consent conversation (DRNT-35). Server only. */
 import { msg91Config, type Inbound, type Messenger } from './messenger';
 import { msg91Messenger } from './msg91';
-import { findConsent, isVerified, listConsents, saveConsent, setVerified, type ConsentRow } from './store';
+import { findConsent, isOptedOut, isVerified, listConsents, saveConsent, setOptOut, setVerified, type ConsentRow } from './store';
 import { BUTTONS, consentText, LANGUAGE_BUTTONS, parseTypedMobile, REPLIES } from './text';
 
 const MAX_REPEATS = 3;
@@ -10,8 +10,24 @@ const MAX_OTHER_NUMBERS = 3;
 const tapped = (msg: Inbound, button: { id: string; label: string }) => msg.button === button.id || msg.button === button.label;
 const newestFirst = (a: ConsentRow, b: ConsentRow) => b.updatedAt.localeCompare(a.updatedAt);
 
+/**
+ * The name comes from an open form and is sent from our business number, so only letters and basic
+ * punctuation are kept. The space after each dot stops it being turned into a link.
+ */
+function safeName(name: string): string {
+  const clean = String(name)
+    .replace(/[^\p{L}\p{M} .'-]/gu, ' ')
+    .replace(/\./g, '. ')
+    .replace(/\s+/g, ' ')
+    .trim()
+    .slice(0, 40)
+    .trim();
+  return /\p{L}/u.test(clean) ? clean : 'there';
+}
+
 /** Saves what is about to be sent, then sends it. `sentAt` is only set by a send that succeeded. */
-async function sendTemplate(m: Messenger, row: ConsentRow): Promise<'sent' | 'failed'> {
+async function sendTemplate(m: Messenger, row: ConsentRow): Promise<'sent' | 'skipped' | 'failed'> {
+  if (await isOptedOut(row.consentMobile)) return 'skipped';
   const repeat = Boolean(row.sentAt);
   const pending: ConsentRow = { ...row, status: 'send_failed', consentText: consentText(row.name, row.consentMobile) };
   await saveConsent(pending);
@@ -39,12 +55,16 @@ export async function requestConsent(
 ): Promise<'sent' | 'skipped' | 'failed'> {
   const mobile = parseTypedMobile(user.mobile);
   if (!mobile || (await isVerified(user.userId, mobile))) return 'skipped';
+  if (await isOptedOut(mobile)) {
+    await setVerified(user.userId, mobile, 'Yes');
+    return 'skipped';
+  }
 
   const row = await findConsent(user.userId, mobile);
   if (!row) {
     await setVerified(user.userId, mobile, 'No');
     return sendTemplate(m, {
-      userId: user.userId, name: user.name, registeredMobile: mobile, consentMobile: mobile, status: 'send_failed',
+      userId: user.userId, name: safeName(user.name), registeredMobile: mobile, consentMobile: mobile, status: 'send_failed',
       consentText: '', sentAt: '', acceptedAt: '', language: '', languageAt: '',
       invalidTries: 0, numbersTried: 0, repeats: 0, updatedAt: '',
     });
@@ -69,6 +89,11 @@ export async function offerConsent(user: { userId: string; name: string; mobile:
 }
 
 export async function handleInbound(m: Messenger, msg: Inbound): Promise<void> {
+  const text = msg.text.trim();
+  const stop = (msg.button || text).toLowerCase() === 'stop';
+  // Recorded first: a number we no longer have a row for must still be able to opt out
+  if (stop) await setOptOut(msg.from, true);
+
   const all = (await listConsents()).sort(newestFirst);
   const talking = all.filter(c => c.consentMobile === msg.from);
   // The registered phone can still answer after another number was given
@@ -76,9 +101,8 @@ export async function handleInbound(m: Messenger, msg: Inbound): Promise<void> {
   const row = mine[0];
   if (!row) return;
   const fromRegistered = !talking.length;
-  const text = msg.text.trim();
 
-  if ((msg.button || text).toLowerCase() === 'stop') {
+  if (stop) {
     for (const c of mine) {
       await saveConsent({ ...c, status: 'stopped' });
       await setVerified(c.userId, c.registeredMobile, 'Yes');
@@ -87,6 +111,7 @@ export async function handleInbound(m: Messenger, msg: Inbound): Promise<void> {
   }
 
   if (tapped(msg, BUTTONS.same)) {
+    await setOptOut(msg.from, false); // a confirm from this phone is a fresh opt-in
     if (row.status === 'accepted') return;
     await saveConsent({
       ...row,

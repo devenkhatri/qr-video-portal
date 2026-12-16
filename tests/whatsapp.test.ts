@@ -283,6 +283,48 @@ describe('the consent conversation', () => {
     expect(verified()).toBe('Yes');
   });
 
+  it('never messages a number that sent STOP, even for another user', async () => {
+    await ask();
+    await say(MINE, 'STOP');
+    await ask({ userId: 'u-mina', name: 'Mina', mobile: '9900033333' });
+    await tap('9900033333', 'CONSENT_OTHER');
+    await say('9900033333', MINE);
+    expect(templatesTo()).toEqual([MINE, '9900033333']);
+  });
+
+  it('honours STOP from a number that is no longer the one being talked to', async () => {
+    await ask();
+    await tap(MINE, 'CONSENT_OTHER');
+    await say(MINE, OTHER);
+    await tap(MINE, 'CONSENT_OTHER');
+    await say(MINE, '9900022223');
+    await say(OTHER, 'STOP');
+    await tap(MINE, 'CONSENT_OTHER');
+    await say(MINE, OTHER);
+    expect(templatesTo()).toEqual([MINE, OTHER, '9900022223']);
+  });
+
+  it('records a STOP from an unknown number, and does not message it later', async () => {
+    await say(MINE, 'stop');
+    expect(await ask()).toBe('skipped');
+    expect(chat.sent).toEqual([]);
+    expect(verified()).toBe('Yes');
+  });
+
+  it.each([
+    ['Win a prize: http://evil.example/x now', 'Win a prize http evil. example x now'],
+    ['Call\n\n9999999999', 'Call'],
+    ['K.Patel', 'K. Patel'],
+    ["Mary-Ann D'Souza", "Mary-Ann D'Souza"],
+    ['રવિ પટેલ', 'રવિ પટેલ'],
+    ['12345', 'there'],
+    ['A'.repeat(60), 'A'.repeat(40)],
+  ])('cleans the name %j before it goes into the message', async (name, expected) => {
+    await ask({ ...RAVI, name });
+    expect(chat.sent[0][2]).toBe(expected);
+    expect((await consent()).consentText).toBe(consentText(expected, MINE));
+  });
+
   it('ignores an unknown number and ordinary chat', async () => {
     await ask();
     await say('9111111111', 'hello');
