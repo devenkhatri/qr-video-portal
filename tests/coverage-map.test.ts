@@ -17,6 +17,7 @@ const COVERAGE: Record<string, string> = {
   'app/api/screening/route.ts': 'screening.test.ts',
   'app/api/whatsapp/webhook/route.ts': 'whatsapp.test.ts',
   'app/api/whatsapp/send-due/route.ts': 'whatsapp-content.test.ts',
+  'app/api/admin/whatsapp/broadcast/route.ts': 'whatsapp-content.test.ts',
   'app/api/quiz-attempt/route.ts': 'quiz.test.ts',
   'app/api/v1/changes/route.ts': 'partner-api.test.ts',
   'app/api/v1/chapters/[id]/route.ts': 'partner-api.test.ts',
@@ -103,6 +104,7 @@ const COVERAGE: Record<string, string> = {
   'lib/whatsapp/chat.ts': 'whatsapp-content.test.ts',
   'lib/whatsapp/deliver.ts': 'whatsapp-content.test.ts',
   'lib/whatsapp/sendDue.ts': 'whatsapp-content.test.ts',
+  'lib/whatsapp/broadcast.ts': 'whatsapp-content.test.ts',
 };
 
 const filesIn = (dir: string, match: (f: string) => boolean) =>

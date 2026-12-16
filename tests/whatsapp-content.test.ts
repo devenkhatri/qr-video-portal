@@ -5,7 +5,9 @@ import { loadLibrary } from '@/lib/whatsapp/library';
 import { listReaders } from '@/lib/whatsapp/readers';
 import { saveConsent, setOptOut, type ConsentRow } from '@/lib/whatsapp/store';
 import { SITE_URL } from '@/lib/site';
+import { GET as broadcastOptions, POST as broadcastPost } from '@/app/api/admin/whatsapp/broadcast/route';
 import { GET as sendDueGet, POST as sendDuePost } from '@/app/api/whatsapp/send-due/route';
+import { broadcast } from '@/lib/whatsapp/broadcast';
 import { POST as webhook } from '@/app/api/whatsapp/webhook/route';
 import { sendDue } from '@/lib/whatsapp/sendDue';
 import { handleContent } from '@/lib/whatsapp/chat';
@@ -19,12 +21,18 @@ import { request } from './helpers/http';
 import { seedGuide, seedRegistrations } from './helpers/fixtures';
 import { fakeSupabase } from './helpers/fakeSupabase';
 
+const admin = vi.hoisted(() => ({ signedIn: true }));
+vi.mock('@/lib/adminAuth', () => ({ isAdminRequest: async () => admin.signedIn }));
+
 vi.mock('@/lib/supabase', async () => {
   const { fakeSupabase } = await import('./helpers/fakeSupabase');
   return { getSupabase: () => fakeSupabase.client };
 });
 
-beforeEach(() => fakeSupabase.reset());
+beforeEach(() => {
+  fakeSupabase.reset();
+  admin.signedIn = true;
+});
 
 describe('the send schedule', () => {
   it('dates a run by India time', () => {
@@ -502,6 +510,120 @@ describe('the scheduled endpoint', () => {
         to: [`91${READER}`],
         components: { body_1: { type: 'text', value: 'મથાળું' }, button_1: { subtype: 'url', type: 'text', value: 'first/p1?lang=gu' } },
       }],
+    });
+  });
+});
+
+describe('send now', () => {
+  beforeEach(async () => {
+    vi.useFakeTimers();
+    vi.setSystemTime(day('01'));
+    seedGuide();
+    seedRegistrations(registration('u-ravi', READER, 'ASHA'), registration('u-b', SECOND, 'ASHA'), registration('u-c', '9900033333', 'CHO'));
+    fakeSheet.seed('whatsapp_plan', [PLAN_HEADER, ['ASHA', 'weekly', '["p1","p2","s1"]', '']]);
+    await saveConsent(consent());
+    await saveConsent(consent({ userId: 'u-b', registeredMobile: SECOND, consentMobile: SECOND, language: 'gu' }));
+    await saveConsent(consent({ userId: 'u-c', registeredMobile: '9900033333', consentMobile: '9900033333' }));
+  });
+  afterEach(() => vi.useRealTimers());
+
+  it('sends the chosen point to that type only, in each reader’s language', async () => {
+    const m = chatMessenger();
+    expect(await broadcast(m.m, 'ASHA', 'p2')).toEqual({ sent: 2, failed: 0, skipped: 0, remaining: 0 });
+    expect(m.sent.map(s => `${s.to} ${s.body}`)).toEqual([
+      `${READER} en|Heading 2|first/p2?lang=en`,
+      `${SECOND} gu|Heading 2|first/p2?lang=gu`,
+    ]);
+    expect(fakeSupabase.rows.map(r => r.kind)).toEqual(['broadcast', 'broadcast']);
+  });
+
+  it('sends a point once a day however often it is pressed', async () => {
+    const m = chatMessenger();
+    await Promise.all([broadcast(m.m, 'ASHA', 'p2'), broadcast(m.m, 'ASHA', 'p2')]);
+    expect(m.sent).toHaveLength(2);
+    expect(await broadcast(m.m, 'ASHA', 'p2')).toEqual({ sent: 0, failed: 0, skipped: 2, remaining: 0 });
+  });
+
+  it('does not retry a failed send', async () => {
+    expect(await broadcast(chatMessenger(true).m, 'ASHA', 'p2')).toMatchObject({ failed: 2, sent: 0 });
+    const m = chatMessenger();
+    expect(await broadcast(m.m, 'ASHA', 'p2')).toMatchObject({ skipped: 2 });
+    expect(m.sent).toEqual([]);
+  });
+
+  it('leaves the schedule alone, and counts as sent for the next point', async () => {
+    await broadcast(chatMessenger().m, 'ASHA', 'p1');
+    const m = chatMessenger();
+    await sendDue(m.m);
+    expect(m.sent[0].body).toBe('en|Heading 2|first/p2?lang=en');
+  });
+
+  it('honours a STOP that arrives during the run', async () => {
+    const m = chatMessenger();
+    const first = m.m.sendUpdate;
+    m.m.sendUpdate = async (to, ...rest) => {
+      await first(to, ...rest);
+      await setOptOut(SECOND, true);
+      vi.setSystemTime(Date.now() + 31_000);
+    };
+    expect(await broadcast(m.m, 'ASHA', 'p2')).toMatchObject({ sent: 1 });
+    expect(m.sent).toHaveLength(1);
+  });
+
+  it('says how many are left at the deadline', async () => {
+    expect(await broadcast(chatMessenger().m, 'ASHA', 'p2', { deadline: Date.now() - 1 })).toMatchObject({ sent: 0, remaining: 2 });
+  });
+
+  it('refuses a point outside the type’s plan, and an unknown type', async () => {
+    const m = chatMessenger();
+    await expect(broadcast(m.m, 'CHO', 'p1')).rejects.toMatchObject({ status: 400 });
+    await expect(broadcast(m.m, 'Alien', 'p1')).rejects.toMatchObject({ status: 400 });
+    expect(m.sent).toEqual([]);
+  });
+
+  it('sends nothing when the database is down', async () => {
+    fakeSupabase.down = true;
+    const m = chatMessenger();
+    await expect(broadcast(m.m, 'ASHA', 'p2')).rejects.toThrow('Supabase');
+    expect(m.sent).toEqual([]);
+  });
+
+  describe('from Admin', () => {
+    beforeEach(() => {
+      for (const [k, v] of Object.entries(ENV)) vi.stubEnv(k, v);
+      vi.stubGlobal('fetch', async () => new Response('{"status":"success"}'));
+    });
+    afterEach(() => vi.unstubAllEnvs());
+
+    const press = (body: unknown) => broadcastPost(request('/api/admin/whatsapp/broadcast', { body }));
+
+    it('offers each type its readers and plan', async () => {
+      const body = await (await broadcastOptions()).json();
+      expect(body.on).toBe(true);
+      expect(body.types).toHaveLength(9);
+      expect(body.types.find((t: { userType: string }) => t.userType === 'ASHA')).toEqual({
+        userType: 'ASHA', readers: 2,
+        points: [{ id: 'p1', heading: 'Heading 1' }, { id: 'p2', heading: 'Heading 2' }, { id: 's1', heading: 'S1' }],
+      });
+    });
+
+    it('sends and returns the counts', async () => {
+      const res = await press({ userType: 'ASHA', pointId: 'p2' });
+      expect([res.status, await res.json()]).toEqual([200, { sent: 2, failed: 0, skipped: 0, remaining: 0 }]);
+    });
+
+    it('refuses visitors who are not signed in', async () => {
+      admin.signedIn = false;
+      expect((await broadcastOptions()).status).toBe(401);
+      expect((await press({ userType: 'ASHA', pointId: 'p2' })).status).toBe(401);
+      expect(fakeSupabase.rows).toEqual([]);
+    });
+
+    it('rejects a point outside the plan, and says when sending is off', async () => {
+      expect((await press({ userType: 'CHO', pointId: 'p1' })).status).toBe(400);
+      vi.stubEnv('CRON_SECRET', '');
+      expect((await press({ userType: 'ASHA', pointId: 'p2' })).status).toBe(503);
+      expect((await (await broadcastOptions()).json()).on).toBe(false);
     });
   });
 });
