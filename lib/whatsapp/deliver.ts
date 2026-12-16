@@ -4,6 +4,25 @@ import type { Messenger } from './messenger';
 import type { Reader } from './readers';
 import { istDate } from './schedule';
 import { claimSend, finishSend, hasStopped, type SendKind } from './sends';
+import { listOptOuts } from './store';
+
+const OPT_OUT_AGE_MS = 30_000;
+
+/**
+ * The Sheet's stop list, read again once it is 30 seconds old. It backs up the per-send check in case a STOP
+ * could not be copied to Supabase, and picks up numbers added to the tab by hand.
+ */
+export function optOutCheck(): (mobile: string) => Promise<boolean> {
+  let stopped = new Set<string>();
+  let readAt = 0;
+  return async mobile => {
+    if (Date.now() - readAt > OPT_OUT_AGE_MS) {
+      stopped = await listOptOuts();
+      readAt = Date.now();
+    }
+    return stopped.has(mobile);
+  };
+}
 
 /**
  * Checks for a STOP, then claims the send before it goes out, so a second run cannot repeat it. A failed send
@@ -14,9 +33,10 @@ export async function deliver(
   reader: Reader,
   item: Item,
   kind: Extract<SendKind, 'scheduled' | 'broadcast'>,
-  now: Date
+  now: Date,
+  onStopList: (mobile: string) => Promise<boolean>
 ): Promise<'sent' | 'failed' | 'skipped' | 'stopped'> {
-  if (await hasStopped(reader.mobile)) return 'stopped';
+  if ((await hasStopped(reader.mobile)) || (await onStopList(reader.mobile))) return 'stopped';
   const id = await claimSend({
     mobile: reader.mobile, userId: reader.userId, userType: reader.userType, pointId: item.pointId, kind, sendDate: istDate(now),
   });

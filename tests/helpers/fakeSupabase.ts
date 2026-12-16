@@ -17,12 +17,15 @@ class FakeSupabase {
   /** `whatsapp_stops` */
   stops: Row[] = [];
   down = false;
+  /** Set to make only writes to `whatsapp_stops` fail. */
+  stopsFail = false;
   private nextId = 1;
 
   reset() {
     this.rows = [];
     this.stops = [];
     this.down = false;
+    this.stopsFail = false;
     this.nextId = 1;
   }
 
@@ -41,7 +44,7 @@ class FakeSupabase {
   client = {
     from: (table: string) => ({
       upsert: async (input: Row[]) => {
-        if (this.down) return { error: DOWN };
+        if (this.down || this.stopsFail) return { error: DOWN };
         for (const r of input) if (!this.stops.some(x => x.mobile === r.mobile)) this.stops.push({ ...r });
         return { error: null };
       },

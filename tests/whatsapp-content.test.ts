@@ -481,6 +481,25 @@ describe('the daily run', () => {
     expect(m.sent.map(x => x.to)).toEqual([READER]);
   });
 
+  it('does not let one person’s STOP block another reader’s number', async () => {
+    await second();
+    // The first reader names that number as their "other number", then sends STOP from their own phone
+    await saveConsent(consent({ consentMobile: SECOND, status: 'sent' }));
+    await handleInbound(chatMessenger().m, msg({ text: 'STOP' }));
+    expect((await run('01')).sent.map(x => x.split(' ')[0])).toEqual([SECOND]);
+  });
+
+  it('still sees a STOP on the Sheet’s list when the send-time copy cannot be written', async () => {
+    await second();
+    fakeSupabase.stopsFail = true;
+    const m = afterFirstSend(async () => {
+      await handleInbound(chatMessenger().m, msg({ from: SECOND, text: 'STOP' }));
+      vi.setSystemTime(Date.now() + 31_000);
+    });
+    expect(await sendDue(m.m)).toMatchObject({ sent: 1 });
+    expect(m.sent).toHaveLength(1);
+  });
+
   it('sends again after a STOP is withdrawn by confirming', async () => {
     await handleInbound(chatMessenger().m, msg({ text: 'STOP' }));
     expect((await run('01')).sent).toEqual([]);

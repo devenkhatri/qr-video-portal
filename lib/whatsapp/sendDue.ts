@@ -1,5 +1,5 @@
 /** The daily run: each due reader gets the next point of their type's plan (DRNT-37). Server only. */
-import { deliver } from './deliver';
+import { deliver, optOutCheck } from './deliver';
 import { loadLibrary } from './library';
 import type { Messenger } from './messenger';
 import { listReaders } from './readers';
@@ -26,6 +26,7 @@ export async function sendDue(
     .map(reader => ({ reader, items: library.itemsFor(reader.userType, reader.lang), last: recent.get(reader.mobile) ?? '' }))
     .filter(d => d.items.length && isDue(d.last || null, library.frequencyFor(d.reader.userType), today))
     .sort((a, b) => a.last.localeCompare(b.last));
+  const isStopped = optOutCheck();
   const counts = { sent: 0, failed: 0, remaining: 0 };
 
   for (const [i, { reader, items }] of due.entries()) {
@@ -39,7 +40,7 @@ export async function sendDue(
     const item = items.find(x => x.pointId === nextPoint(items.map(y => y.pointId), sent));
     if (!item) continue;
 
-    const result = await deliver(m, reader, item, 'scheduled', now);
+    const result = await deliver(m, reader, item, 'scheduled', now, isStopped);
     if (result === 'sent' || result === 'failed') counts[result] += 1;
   }
   return counts;

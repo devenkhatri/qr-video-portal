@@ -132,8 +132,11 @@ export async function handleInbound(m: Messenger, msg: Inbound): Promise<boolean
   const fromRegistered = !talking.length;
 
   if (stop) {
-    // Content may go to another number than the phone that sent STOP
-    await mirrorStop(() => markStopped(mine.map(c => c.consentMobile)));
+    // Content may go to another number than the phone that sent STOP. A number someone else has accepted on
+    // is left alone: anyone can type it as their "other number", and must not be able to block it
+    const theirs = (number: string) => all.some(c => c.status === 'accepted' && c.consentMobile === number && !mine.includes(c));
+    const numbers = mine.map(c => c.consentMobile).filter(n => !theirs(n));
+    if (numbers.length) await mirrorStop(() => markStopped(numbers));
     for (const c of mine) {
       await saveConsent({ ...c, status: 'stopped' });
       await setVerified(c.userId, c.registeredMobile, 'Yes');
