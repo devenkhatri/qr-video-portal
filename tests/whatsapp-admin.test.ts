@@ -1,9 +1,11 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { GET, PUT } from '@/app/api/admin/whatsapp/plan/route';
+import { GET as consents } from '@/app/api/admin/whatsapp/consents/route';
+import { maskMobile } from '@/lib/userAnalytics';
 import { loadPlanScreen, savePlan } from '@/lib/whatsapp/plan';
 import { movePoint, togglePoint } from '@/lib/whatsapp/planKeys';
 import { fakeSheet } from './helpers/fakeSheets';
-import { seedGuide } from './helpers/fixtures';
+import { ASHA, seedGuide, seedRegistrations } from './helpers/fixtures';
 import { request } from './helpers/http';
 
 // Signed in here; admin.test.ts checks that every admin route refuses visitors who are not
@@ -84,5 +86,78 @@ describe('plan route', () => {
     expect((await GET()).status).toBe(500);
     expect((await put({ userType: 'ASHA', frequency: 'weekly', pointIds: [] })).status).toBe(500);
     expect(fakeSheet.writes).toEqual([]);
+  });
+});
+
+const HEADERS = ['user_id', 'name', 'registered_mobile', 'consent_mobile', 'status', 'consent_text', 'sent_at', 'accepted_at',
+  'language', 'language_at', 'invalid_tries', 'numbers_tried', 'repeats', 'updated_at'];
+const consent = (over: Record<string, string>) => {
+  const row: Record<string, string> = {
+    user_id: 'u-asha', name: 'Asha', registered_mobile: '9812345678', consent_mobile: '9812345678', status: 'sent',
+    consent_text: 'text', sent_at: '2026-12-16T00:00:00.000Z', invalid_tries: '0', numbers_tried: '0', repeats: '0',
+    updated_at: '2026-12-16T00:00:00.000Z', ...over,
+  };
+  return HEADERS.map(h => row[h] ?? '');
+};
+const seedConsents = (...rows: string[][]) => fakeSheet.seed('whatsapp_consent', [HEADERS, ...rows]);
+const get = (query = '') => consents(request(`/api/admin/whatsapp/consents${query}`));
+const list = async () => (await (await get()).json()).users;
+/** Column R, `verified`, set by hand. */
+const verified = (row: string[]) => Array.from({ length: 18 }, (_, i) => (i === 17 ? 'Yes' : row[i] ?? ''));
+
+describe('consent list', () => {
+  beforeEach(() => seedRegistrations(ASHA));
+
+  it('shows a user who was never asked', async () => {
+    expect(await list()).toEqual([
+      { userId: 'u-asha', name: 'Asha', userType: 'Normal Person', maskedMobile: maskMobile('9812345678'), status: 'not_asked', acceptedAt: '' },
+    ]);
+  });
+
+  it.each(['send_failed', 'sent', 'awaiting_number', 'accepted', 'stopped', 'invalid'])('shows %s', async status => {
+    seedConsents(consent({ status }));
+    expect((await list())[0].status).toBe(status);
+  });
+
+  it('shows Stopped for an opted-out number, whatever the record says', async () => {
+    seedConsents(consent({ status: 'accepted', consent_mobile: '9900000000' }));
+    fakeSheet.seed('whatsapp_optout', [['mobile', 'stopped_at'], ['9900000000', '2026-12-16T01:00:00.000Z']]);
+    expect((await list())[0].status).toBe('stopped');
+  });
+
+  it('ignores a cleared opt-out', async () => {
+    seedConsents(consent({ status: 'accepted' }));
+    fakeSheet.seed('whatsapp_optout', [['mobile', 'stopped_at'], ['9812345678', '']]);
+    expect((await list())[0].status).toBe('accepted');
+  });
+
+  it('shows a hand-marked user as verified in the Sheet', async () => {
+    seedRegistrations(verified(ASHA));
+    expect((await list())[0].status).toBe('verified_sheet');
+  });
+
+  it('shows an unrecognised status as unknown', async () => {
+    seedConsents(consent({ status: 'maybe' }));
+    expect((await list())[0].status).toBe('unknown');
+  });
+
+  it('merges two registrations of one mobile, keeping the answer', async () => {
+    seedRegistrations(ASHA, ['u-new', ...ASHA.slice(1, 10), '2026-02-01T00:00:00.000Z']);
+    seedConsents(consent({ status: 'accepted' }));
+    expect(await list()).toMatchObject([{ userId: 'u-new', status: 'accepted' }]);
+  });
+
+  it('gives full numbers only for one opened user', async () => {
+    seedConsents(consent({ status: 'accepted', consent_mobile: '9900000000', language: 'gu' }));
+    expect(JSON.stringify(await list())).not.toContain('9900000000');
+    expect((await (await get('?userId=u-asha')).json()).user).toMatchObject({
+      registeredMobile: '9812345678', consentMobile: '9900000000', consentText: 'text', language: 'gu',
+    });
+    expect((await get('?userId=nobody')).status).toBe(404);
+  });
+
+  it('errors instead of listing everyone as not asked when the Sheet is down', async () => {
+    fakeSheet.down = true;
+    expect((await get()).status).toBe(500);
   });
 });
