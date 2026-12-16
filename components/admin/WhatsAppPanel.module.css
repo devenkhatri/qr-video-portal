@@ -1,0 +1,31 @@
+.views { display: flex; gap: var(--space-2); margin-bottom: var(--space-4); }
+.stack { display: grid; gap: var(--space-4); }
+.controls { display: grid; gap: var(--space-3); grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); }
+.field { display: grid; gap: 6px; color: var(--color-text-muted); font-size: 0.8rem; font-weight: 600; }
+
+.order { list-style: none; display: grid; margin-top: var(--space-3); }
+.order li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  border-top: 1px solid var(--color-border);
+  padding: var(--space-2) 0;
+}
+.order li:first-child { border-top: 0; }
+.order li > span:first-child { min-width: 0; overflow-wrap: anywhere; }
+.moves { display: flex; flex-shrink: 0; }
+
+.chapter summary {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--space-3);
+  min-height: 32px;
+  cursor: pointer;
+  font-weight: 600;
+}
+.chapter summary small { color: var(--color-text-dim); font-weight: 500; white-space: nowrap; }
+.point { display: flex; align-items: center; gap: var(--space-3); min-height: 44px; cursor: pointer; overflow-wrap: anywhere; }
+.point input { width: 18px; height: 18px; flex-shrink: 0; }
+
+.saveBar { display: grid; gap: var(--space-3); justify-items: start; }

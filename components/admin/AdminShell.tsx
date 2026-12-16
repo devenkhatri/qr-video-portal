@@ -3,10 +3,10 @@
 import { useEffect, useRef, type ReactNode } from 'react';
 import Link from 'next/link';
 import { useSiteName } from '@/components/SiteNameProvider';
-import { IconActivity, IconChart, IconEdit, IconExternal, IconHeart, IconKey, IconLogout, IconQr, IconRefresh, IconSettings, IconUsers } from './icons';
+import { IconActivity, IconChart, IconChat, IconEdit, IconExternal, IconHeart, IconKey, IconLogout, IconQr, IconRefresh, IconSettings, IconUsers } from './icons';
 import styles from './AdminShell.module.css';
 
-export type AdminTab = 'analytics' | 'users' | 'screening' | 'chapters' | 'content' | 'partners' | 'api' | 'settings';
+export type AdminTab = 'analytics' | 'users' | 'screening' | 'chapters' | 'content' | 'whatsapp' | 'partners' | 'api' | 'settings';
 
 export const ADMIN_TABS: { id: AdminTab; label: string; Icon: typeof IconChart }[] = [
   { id: 'analytics', label: 'Analytics', Icon: IconChart },
@@ -14,6 +14,7 @@ export const ADMIN_TABS: { id: AdminTab; label: string; Icon: typeof IconChart }
   { id: 'screening', label: 'Screening', Icon: IconHeart },
   { id: 'chapters', label: 'Chapters', Icon: IconQr },
   { id: 'content', label: 'Content', Icon: IconEdit },
+  { id: 'whatsapp', label: 'WhatsApp', Icon: IconChat },
   { id: 'partners', label: 'Partners', Icon: IconKey },
   { id: 'api', label: 'API usage', Icon: IconActivity },
   { id: 'settings', label: 'Settings', Icon: IconSettings },
