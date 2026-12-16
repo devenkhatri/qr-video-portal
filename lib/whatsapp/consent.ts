@@ -48,13 +48,30 @@ async function sendTemplate(m: Messenger, row: ConsentRow): Promise<'sent' | 'sk
   return 'sent';
 }
 
+// Numbers being worked on. It only covers one server instance: the Sheet has no atomic update
+const inFlight = new Set<string>();
+
 /** Called at login and registration: sends the consent message to a user who has not answered it. */
 export async function requestConsent(
   m: Messenger,
   user: { userId: string; name: string; mobile: string }
 ): Promise<'sent' | 'skipped' | 'failed'> {
   const mobile = parseTypedMobile(user.mobile);
-  if (!mobile || (await isVerified(user.userId, mobile))) return 'skipped';
+  if (!mobile || inFlight.has(mobile)) return 'skipped';
+  inFlight.add(mobile);
+  try {
+    return await offer(m, user, mobile);
+  } finally {
+    inFlight.delete(mobile);
+  }
+}
+
+async function offer(
+  m: Messenger,
+  user: { userId: string; name: string },
+  mobile: string
+): Promise<'sent' | 'skipped' | 'failed'> {
+  if (await isVerified(user.userId, mobile)) return 'skipped';
   if (await isOptedOut(mobile)) {
     await setVerified(user.userId, mobile, 'Yes');
     return 'skipped';

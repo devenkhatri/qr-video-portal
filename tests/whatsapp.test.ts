@@ -325,6 +325,11 @@ describe('the consent conversation', () => {
     expect((await consent()).consentText).toBe(consentText(expected, MINE));
   });
 
+  it('sends once when the same user logs in several times at the same moment', async () => {
+    await Promise.all([ask(), ask(), ask(), ask(), ask()]);
+    expect(templatesTo()).toEqual([MINE]);
+  });
+
   it('ignores an unknown number and ordinary chat', async () => {
     await ask();
     await say('9111111111', 'hello');
