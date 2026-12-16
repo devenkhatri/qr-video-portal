@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import type { ConsentDetail, ConsentSummary, ListStatus } from '@/lib/whatsapp/consentList';
+import { matchesSearch } from '@/lib/whatsapp/consentSearch';
 import { IconClose } from './icons';
 import ui from '../ui.module.css';
 import base from './AnalyticsPanel.module.css';
@@ -66,13 +67,7 @@ export default function ConsentsView({ refreshKey, onFetchingChange }: ConsentsV
 
   const types = useMemo(() => Array.from(new Set((rows ?? []).map(r => r.userType))).sort(), [rows]);
   const filtered = useMemo(() => {
-    const needle = q.trim().toLowerCase();
-    return (rows ?? []).filter(
-      r =>
-        (!status || r.status === status) &&
-        (!type || r.userType === type) &&
-        (!needle || `${r.name} ${r.maskedMobile.replace(/•/g, '')}`.toLowerCase().includes(needle))
-    );
+    return (rows ?? []).filter(r => (!status || r.status === status) && (!type || r.userType === type) && matchesSearch(r, q));
   }, [rows, q, status, type]);
 
   // Any filter change returns to the first page
@@ -102,7 +97,7 @@ export default function ConsentsView({ refreshKey, onFetchingChange }: ConsentsV
       )}
 
       <section className={`${ui.card} ${styles.filters}`} aria-label="Filter consents">
-        <input type="search" className={styles.input} placeholder="Search name or last 4 digits…" aria-label="Search consents" value={q} onChange={e => setQ(e.target.value)} />
+        <input type="search" className={styles.input} placeholder="Search name or mobile…" aria-label="Search consents" value={q} onChange={e => setQ(e.target.value)} />
         <div className={styles.selects}>
           <select className={styles.input} aria-label="Status" value={status} onChange={e => setStatus(e.target.value)}>
             <option value="">All statuses</option>

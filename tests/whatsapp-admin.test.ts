@@ -3,6 +3,7 @@ import { GET, PUT } from '@/app/api/admin/whatsapp/plan/route';
 import { GET as consents } from '@/app/api/admin/whatsapp/consents/route';
 import { maskMobile } from '@/lib/userAnalytics';
 import { loadPlanScreen, savePlan } from '@/lib/whatsapp/plan';
+import { matchesSearch } from '@/lib/whatsapp/consentSearch';
 import { movePoint, togglePoint } from '@/lib/whatsapp/planKeys';
 import { fakeSheet } from './helpers/fakeSheets';
 import { ASHA, seedGuide, seedRegistrations } from './helpers/fixtures';
@@ -171,5 +172,17 @@ describe('consent list', () => {
   it('errors instead of listing everyone as not asked when the Sheet is down', async () => {
     fakeSheet.down = true;
     expect((await get()).status).toBe(500);
+  });
+});
+
+describe('consent search', () => {
+  const person = { name: 'Asha Patel', maskedMobile: maskMobile('9812345678') };
+
+  it.each(['', 'asha', ' PATEL ', '5678', '9812345678', '+91 98123 45678'])('finds by %j', q => {
+    expect(matchesSearch(person, q)).toBe(true);
+  });
+
+  it.each(['meena', '1234', '9812345679'])('does not find by %j', q => {
+    expect(matchesSearch(person, q)).toBe(false);
   });
 });
