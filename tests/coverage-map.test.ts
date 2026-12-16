@@ -83,6 +83,7 @@ const COVERAGE: Record<string, string> = {
   'lib/useReadingSize.ts': 'skip: browser behaviour',
   'lib/useRegistrationGate.ts': 'home-link.test.ts', // only readRegistered; the hooks are browser behaviour
   'lib/useScreeningStatus.ts': 'skip: browser behaviour',
+  'lib/whatsapp/text.ts': 'whatsapp.test.ts',
 };
 
 const filesIn = (dir: string, match: (f: string) => boolean) =>
