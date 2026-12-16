@@ -1,8 +1,13 @@
-import { beforeEach, describe, expect, it } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { GET, PUT } from '@/app/api/admin/whatsapp/plan/route';
 import { loadPlanScreen, savePlan } from '@/lib/whatsapp/plan';
 import { movePoint, togglePoint } from '@/lib/whatsapp/planKeys';
 import { fakeSheet } from './helpers/fakeSheets';
 import { seedGuide } from './helpers/fixtures';
+import { request } from './helpers/http';
+
+// Signed in here; admin.test.ts checks that every admin route refuses visitors who are not
+vi.mock('@/lib/adminAuth', () => ({ isAdminRequest: async () => true }));
 
 const HEADER = ['user_type', 'frequency', 'point_ids', 'updated_at'];
 
@@ -57,5 +62,27 @@ describe('content plan', () => {
     expect(togglePoint(['a', 'b'], 'a')).toEqual(['b']);
     expect(movePoint(['a', 'b', 'c'], 'c', -1)).toEqual(['a', 'c', 'b']);
     expect(movePoint(['a', 'b'], 'a', -1)).toEqual(['a', 'b']);
+  });
+});
+
+describe('plan route', () => {
+  beforeEach(() => seedGuide());
+  const put = (body: unknown) => PUT(request('/api/admin/whatsapp/plan', { method: 'PUT', body }));
+
+  it('saves and returns the plan', async () => {
+    const res = await put({ userType: 'ASHA', frequency: 'weekly', pointIds: ['p1'] });
+    expect(await res.json()).toEqual({ success: true, plan: { frequency: 'weekly', pointIds: ['p1'] } });
+    expect((await (await GET()).json()).plans.ASHA.pointIds).toEqual(['p1']);
+  });
+
+  it('answers 400 for bad input', async () => {
+    expect((await put({ userType: 'Alien' })).status).toBe(400);
+  });
+
+  it('answers 500 and writes nothing when the Sheet is down', async () => {
+    fakeSheet.down = true;
+    expect((await GET()).status).toBe(500);
+    expect((await put({ userType: 'ASHA', frequency: 'weekly', pointIds: [] })).status).toBe(500);
+    expect(fakeSheet.writes).toEqual([]);
   });
 });

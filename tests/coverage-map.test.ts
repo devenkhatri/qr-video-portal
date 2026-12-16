@@ -39,6 +39,7 @@ const COVERAGE: Record<string, string> = {
   'app/api/admin/tokens/[tokenId]/route.ts': ADMIN,
   'app/api/admin/users/[id]/route.ts': ADMIN,
   'app/api/admin/users/route.ts': ADMIN,
+  'app/api/admin/whatsapp/plan/route.ts': 'whatsapp-admin.test.ts',
 
   'lib/adminAuth.ts': ADMIN,
   'lib/session.ts': ADMIN,
