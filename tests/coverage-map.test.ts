@@ -99,6 +99,7 @@ const COVERAGE: Record<string, string> = {
   'lib/whatsapp/sends.ts': 'whatsapp-content.test.ts',
   'lib/whatsapp/readers.ts': 'whatsapp-content.test.ts',
   'lib/whatsapp/library.ts': 'whatsapp-content.test.ts',
+  'lib/whatsapp/chat.ts': 'whatsapp-content.test.ts',
 };
 
 const filesIn = (dir: string, match: (f: string) => boolean) =>

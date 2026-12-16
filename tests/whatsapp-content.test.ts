@@ -1,11 +1,19 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { isDue, istDate, listPage, nextPoint } from '@/lib/whatsapp/schedule';
 import { claimSend, finishSend, historyFor, listSends, recordSent, type SendRecord } from '@/lib/whatsapp/sends';
 import { loadLibrary } from '@/lib/whatsapp/library';
 import { listReaders } from '@/lib/whatsapp/readers';
 import { saveConsent, setOptOut, type ConsentRow } from '@/lib/whatsapp/store';
 import { SITE_URL } from '@/lib/site';
+import { POST as webhook } from '@/app/api/whatsapp/webhook/route';
+import { handleContent } from '@/lib/whatsapp/chat';
+import { handleInbound } from '@/lib/whatsapp/consent';
+import { contentConfig, type Inbound, type ListRow, type Messenger } from '@/lib/whatsapp/messenger';
+import { msg91Messenger, parseInbound } from '@/lib/whatsapp/msg91';
+import { MENU_LABELS } from '@/lib/whatsapp/text';
+import { invalidateGuideCache } from '@/lib/guide';
 import { fakeSheet } from './helpers/fakeSheets';
+import { request } from './helpers/http';
 import { seedGuide, seedRegistrations } from './helpers/fixtures';
 import { fakeSupabase } from './helpers/fakeSupabase';
 
@@ -190,5 +198,192 @@ describe('what a type receives', () => {
   it('fails when the Sheet cannot be read', async () => {
     fakeSheet.down = true;
     await expect(loadLibrary()).rejects.toThrow('Sheets is down');
+  });
+});
+
+interface Sent { kind: 'list' | 'text' | 'other'; to: string; body: string; rows: ListRow[] }
+
+function chatMessenger(fail = false) {
+  const sent: Sent[] = [];
+  const record = async (kind: Sent['kind'], to: string, body = '', rows: ListRow[] = []) => {
+    if (fail) throw new Error('MSG91 is down');
+    sent.push({ kind, to, body, rows });
+  };
+  const m: Messenger = {
+    sendConsentTemplate: to => record('other', to),
+    sendText: (to, text) => record('text', to, text),
+    sendButtons: to => record('other', to),
+    sendList: (to, body, _button, rows) => record('list', to, body, rows),
+  };
+  return { m, sent };
+}
+
+const READER = '9900011111';
+const msg = (over: Partial<Inbound>): Inbound => ({ from: READER, text: '', button: '', ...over });
+
+async function reply(over: Partial<Inbound>) {
+  const { m, sent } = chatMessenger();
+  await handleContent(m, msg(over));
+  return sent;
+}
+
+const ids = (sent: Sent[]) => sent[0].rows.map(r => r.id);
+
+describe('choosing a point in the chat', () => {
+  beforeEach(async () => {
+    seedGuide();
+    seedRegistrations(registration('u-ravi', READER, 'ASHA'));
+    fakeSheet.seed('whatsapp_plan', [PLAN_HEADER, ['ASHA', 'weekly', '["p1","p2","s1"]', '']]);
+    await saveConsent(consent());
+  });
+
+  it.each([{ text: 'hello' }, ...MENU_LABELS.map(button => ({ button }))])('lists the plan’s chapters for %j', async over => {
+    const sent = await reply(over);
+    expect(sent).toHaveLength(1);
+    expect(ids(sent)).toEqual(['CH:first', 'CH:second']);
+  });
+
+  it('lists a chapter’s planned points', async () => {
+    const sent = await reply({ button: 'CH:first' });
+    expect(ids(sent)).toEqual(['PT:p1', 'PT:p2']);
+    expect(sent[0].rows[0]).toEqual({ id: 'PT:p1', title: 'Heading 1', description: 'Heading 1' });
+  });
+
+  it('sends the chosen point with the next one, and records both', async () => {
+    const sent = await reply({ button: 'PT:p1' });
+    expect(sent).toHaveLength(1);
+    expect(sent[0].body).toBe(
+      `Heading 1\n${SITE_URL}/guide/first/p1?lang=en\n\nAlso for you:\nHeading 2\n${SITE_URL}/guide/first/p2?lang=en`
+    );
+    expect(fakeSupabase.rows.map(r => [r.kind, r.point_id, r.status, r.user_type])).toEqual([
+      ['selected', 'p1', 'sent', 'ASHA'], ['default', 'p2', 'sent', 'ASHA'],
+    ]);
+  });
+
+  it('leaves out the extra point when the plan has no other', async () => {
+    fakeSheet.seed('whatsapp_plan', [PLAN_HEADER, ['ASHA', 'weekly', '["p1"]', '']]);
+    expect((await reply({ button: 'PT:p1' }))[0].body).not.toContain('Also for you');
+    expect(fakeSupabase.rows).toHaveLength(1);
+  });
+
+  it.each(['PT:p3', 'PT:gone', 'CH:hidden'])('answers an old list row %s with the chapters', async button => {
+    expect(ids(await reply({ button }))).toEqual(['CH:first', 'CH:second']);
+  });
+
+  it('says so when the plan is empty', async () => {
+    fakeSheet.seed('whatsapp_plan', [PLAN_HEADER]);
+    expect((await reply({ text: 'hi' }))[0]).toMatchObject({ kind: 'text', body: 'There is nothing to share yet.' });
+  });
+
+  it('pages a long list', async () => {
+    const n = Array.from({ length: 14 }, (_, i) => i + 1);
+    fakeSheet.seed('chapters', [['chapter_id', 'order', 'title_en'], ...n.map(i => [`c${i}`, i, `Chapter ${i}`])]);
+    fakeSheet.seed('points', [['point_id', 'chapter_id', 'order', 'heading_en'], ...n.map(i => [`q${i}`, `c${i}`, 1, 'x'.repeat(200)])]);
+    invalidateGuideCache();
+    fakeSheet.seed('whatsapp_plan', [PLAN_HEADER, ['ASHA', 'weekly', JSON.stringify(n.map(i => `q${i}`)), '']]);
+    const first = await reply({ text: 'hi' });
+    expect(ids(first)).toEqual([...n.slice(0, 9).map(i => `CH:c${i}`), 'MORE:CH:1']);
+    expect(ids(await reply({ button: 'MORE:CH:1' }))).toEqual(n.slice(9).map(i => `CH:c${i}`));
+    const [row] = (await reply({ button: 'CH:c1' }))[0].rows;
+    expect([row.title.length, row.description.length]).toEqual([24, 72]);
+  });
+
+  it('answers in the reader’s language', async () => {
+    await saveConsent(consent({ language: 'hi' }));
+    const sent = await reply({ button: 'PT:s1' });
+    expect(sent[0].body).toContain('आपके लिए एक और:');
+    expect(sent[0].body).toContain('/guide/second/s1?lang=hi');
+  });
+
+  it('ignores anyone who is not an accepted, opted-in reader', async () => {
+    expect(await reply({ from: '9900099999', text: 'hi' })).toEqual([]);
+    await setOptOut(READER, true);
+    expect(await reply({ text: 'hi' })).toEqual([]);
+    await setOptOut(READER, false);
+    await saveConsent(consent({ status: 'sent' }));
+    expect(await reply({ text: 'hi' })).toEqual([]);
+  });
+
+  it('records nothing when the message cannot be sent, or the history cannot be read', async () => {
+    await expect(handleContent(chatMessenger(true).m, msg({ button: 'PT:p1' }))).rejects.toThrow('MSG91');
+    expect(fakeSupabase.rows).toEqual([]);
+    fakeSupabase.down = true;
+    const { m, sent } = chatMessenger();
+    await expect(handleContent(m, msg({ button: 'PT:p1' }))).rejects.toThrow('Supabase');
+    expect(sent).toEqual([]);
+  });
+
+  it('leaves STOP and consent taps to the consent conversation', async () => {
+    const { m } = chatMessenger();
+    expect(await handleInbound(m, msg({ text: 'STOP' }))).toBe(true);
+    expect(await handleInbound(m, msg({ from: '9900099999', text: 'stop' }))).toBe(true);
+    expect(await handleInbound(m, msg({ button: 'CONSENT_SAME' }))).toBe(true);
+    expect(await handleInbound(m, msg({ text: 'hello' }))).toBe(false);
+    expect(await handleInbound(m, msg({ button: 'PT:p1' }))).toBe(false);
+    expect(await handleInbound(m, msg({ from: '9900088888', text: 'hello' }))).toBe(false);
+  });
+});
+
+const ENV = {
+  MSG91_AUTH_KEY: 'key', MSG91_WHATSAPP_NUMBER: '919000000000', MSG91_CONSENT_TEMPLATE: 'program_consent_v1',
+  MSG91_TEMPLATE_NAMESPACE: 'ns', MSG91_WEBHOOK_SECRET: 'hook', MSG91_CONTENT_TEMPLATE: 'program_update_v1', CRON_SECRET: 'cron',
+};
+
+describe('content over MSG91', () => {
+  const calls: { url: URL; body: string }[] = [];
+
+  beforeEach(async () => {
+    calls.length = 0;
+    for (const [k, v] of Object.entries(ENV)) vi.stubEnv(k, v);
+    vi.stubGlobal('fetch', async (url: string | URL, init: RequestInit) => {
+      calls.push({ url: new URL(url), body: String(init.body) });
+      return new Response('{"status":"success"}');
+    });
+    seedGuide();
+    seedRegistrations(registration('u-ravi', READER, 'ASHA'));
+    fakeSheet.seed('whatsapp_plan', [PLAN_HEADER, ['ASHA', 'weekly', '["p1"]', '']]);
+    await saveConsent(consent());
+  });
+  afterEach(() => vi.unstubAllEnvs());
+
+  const post = () =>
+    webhook(request('/api/whatsapp/webhook', {
+      headers: { 'x-webhook-secret': 'hook' },
+      body: { customerNumber: `91${READER}`, integratedNumber: '919000000000', text: 'hi' },
+    }));
+
+  it('sends a list message', async () => {
+    await msg91Messenger(contentConfig()!).sendList(READER, 'Choose', 'View list', [
+      { id: 'CH:first', title: 'First', description: '' },
+      { id: 'MORE:CH:1', title: 'More', description: 'd' },
+    ]);
+    expect(calls[0].url.href).toBe('https://control.msg91.com/api/v5/whatsapp/whatsapp-outbound-message');
+    expect(JSON.parse(calls[0].body)).toEqual({
+      recipient_number: `91${READER}`,
+      integrated_number: '919000000000',
+      content_type: 'interactive',
+      interactive: {
+        type: 'list',
+        body: { text: 'Choose' },
+        action: { button: 'View list', sections: [{ title: 'View list', rows: [{ id: 'CH:first', title: 'First' }, { id: 'MORE:CH:1', title: 'More', description: 'd' }] }] },
+      },
+    });
+  });
+
+  it.each(['CH:first', 'PT:p1', 'MORE:PT:1:first'])('reads a tap on list row %s', id => {
+    const interactive = JSON.stringify({ type: 'list_reply', list_reply: { id, title: 'Shown title' } });
+    expect(parseInbound({ customerNumber: `91${READER}`, integratedNumber: '919000000000', interactive }, '919000000000')?.button).toBe(id);
+  });
+
+  it('answers a reader through the webhook', async () => {
+    expect((await post()).status).toBe(200);
+    expect(JSON.parse(calls[0].body).interactive.type).toBe('list');
+  });
+
+  it('stays silent when content delivery is not set up', async () => {
+    vi.stubEnv('MSG91_CONTENT_TEMPLATE', '');
+    expect(contentConfig()).toBeNull();
+    expect((await post()).status).toBe(200);
+    expect(calls).toEqual([]);
   });
 });

@@ -5,6 +5,14 @@ export interface Messenger {
   sendConsentTemplate(to: string, name: string): Promise<void>;
   sendText(to: string, text: string): Promise<void>;
   sendButtons(to: string, text: string, buttons: readonly { id: string; label: string }[]): Promise<void>;
+  /** At most 10 rows. */
+  sendList(to: string, body: string, button: string, rows: ListRow[]): Promise<void>;
+}
+
+export interface ListRow {
+  id: string;
+  title: string;
+  description: string;
 }
 
 /** A reply from a reader: `from` is 10 digits, `button` is the tapped button's id or label. */
@@ -32,4 +40,17 @@ export function msg91Config(): Msg91Config | null {
     webhookSecret: process.env.MSG91_WEBHOOK_SECRET?.trim() ?? '',
   };
   return Object.values(config).every(Boolean) ? config : null;
+}
+
+export interface ContentConfig extends Msg91Config {
+  contentTemplate: string;
+  cronSecret: string;
+}
+
+/** Content delivery (DRNT-37) also needs its template and the schedule's secret. Null turns it off. */
+export function contentConfig(): ContentConfig | null {
+  const base = msg91Config();
+  const contentTemplate = process.env.MSG91_CONTENT_TEMPLATE?.trim() ?? '';
+  const cronSecret = process.env.CRON_SECRET?.trim() ?? '';
+  return base && contentTemplate && cronSecret ? { ...base, contentTemplate, cronSecret } : null;
 }

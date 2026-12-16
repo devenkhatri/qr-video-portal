@@ -1,4 +1,4 @@
-/** MSG91's WhatsApp API: the three messages we send and the replies it posts to our webhook. Server only. */
+/** MSG91's WhatsApp API: the messages we send and the replies it posts to our webhook. Server only. */
 import { normalizeMobile } from '../mobile';
 import type { Inbound, Messenger, Msg91Config } from './messenger';
 import { BUTTONS, LANGUAGE_BUTTONS, parseTypedMobile } from './text';
@@ -58,6 +58,20 @@ export function msg91Messenger(config: Msg91Config): Messenger {
           action: { buttons: buttons.map(b => ({ type: 'reply', reply: { id: b.id, title: b.label } })) },
         },
       }),
+    sendList: (to, text, button, rows) =>
+      post(SESSION_URL, {
+        recipient_number: international(to),
+        integrated_number: config.number,
+        content_type: 'interactive',
+        interactive: {
+          type: 'list',
+          body: { text },
+          action: {
+            button,
+            sections: [{ title: button, rows: rows.map(r => ({ id: r.id, title: r.title, ...(r.description && { description: r.description }) })) }],
+          },
+        },
+      }),
   };
 }
 
@@ -75,13 +89,15 @@ function fields(value: unknown): Fields {
 
 const str = (value: unknown) => (typeof value === 'string' ? value : '');
 const OUR_IDS: string[] = [BUTTONS.same.id, BUTTONS.other.id, ...LANGUAGE_BUTTONS.map(b => b.id)];
+// The content chat's list rows
+const CONTENT_ID = /^(CH|PT|MORE):/;
 
 function tappedButton(body: Fields): string {
   const template = fields(body.button);
   const session = fields(body.interactive);
   const reply = fields(session.button_reply ?? session.list_reply ?? session);
   const id = str(template.payload) || str(reply.id);
-  return OUR_IDS.includes(id) ? id : str(template.text) || str(reply.title);
+  return OUR_IDS.includes(id) || CONTENT_ID.test(id) ? id : str(template.text) || str(reply.title);
 }
 
 /** A reader's message to our number, or null for anything else. */

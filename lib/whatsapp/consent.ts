@@ -103,7 +103,8 @@ export async function offerConsent(user: { userId: string; name: string; mobile:
   }
 }
 
-export async function handleInbound(m: Messenger, msg: Inbound): Promise<void> {
+/** True when the consent conversation (or STOP) dealt with the message; false leaves it to the content chat. */
+export async function handleInbound(m: Messenger, msg: Inbound): Promise<boolean> {
   const text = msg.text.trim();
   const stop = (msg.button || text).toLowerCase() === 'stop';
   // Recorded first: a number we no longer have a row for must still be able to opt out
@@ -118,7 +119,7 @@ export async function handleInbound(m: Messenger, msg: Inbound): Promise<void> {
   // The registered phone can still answer after another number was given
   const mine = talking.length ? talking : all.filter(c => c.registeredMobile === msg.from);
   const row = mine[0];
-  if (!row) return;
+  if (!row) return stop;
   const fromRegistered = !talking.length;
 
   if (stop) {
@@ -126,12 +127,12 @@ export async function handleInbound(m: Messenger, msg: Inbound): Promise<void> {
       await saveConsent({ ...c, status: 'stopped' });
       await setVerified(c.userId, c.registeredMobile, 'Yes');
     }
-    return;
+    return true;
   }
 
   if (tapped(msg, BUTTONS.same)) {
     await setOptOut(msg.from, false); // a confirm from this phone is a fresh opt-in
-    if (row.status === 'accepted') return;
+    if (row.status === 'accepted') return true;
     await saveConsent({
       ...row,
       consentMobile: msg.from,
@@ -143,26 +144,26 @@ export async function handleInbound(m: Messenger, msg: Inbound): Promise<void> {
     });
     await setVerified(row.userId, row.registeredMobile, 'Yes');
     await m.sendButtons(msg.from, REPLIES.askLanguage, LANGUAGE_BUTTONS);
-    return;
+    return true;
   }
 
   if (tapped(msg, BUTTONS.other)) {
     const open = fromRegistered ? row.status !== 'accepted' && row.status !== 'stopped' && row.status !== 'awaiting_number' : row.status === 'sent' || row.status === 'invalid';
-    if (!open || row.numbersTried >= MAX_OTHER_NUMBERS) return;
+    if (!open || row.numbersTried >= MAX_OTHER_NUMBERS) return true;
     await saveConsent({ ...row, status: 'awaiting_number', invalidTries: 0 });
     await m.sendText(msg.from, REPLIES.askNumber);
-    return;
+    return true;
   }
 
   const language = LANGUAGE_BUTTONS.find(b => tapped(msg, b))?.lang;
   if (language) {
-    if (row.status !== 'accepted' || fromRegistered || (row.languageAt && row.language === language)) return;
+    if (row.status !== 'accepted' || fromRegistered || (row.languageAt && row.language === language)) return true;
     await saveConsent({ ...row, language, languageAt: new Date().toISOString() });
     await m.sendText(msg.from, REPLIES.languageSaved[language]);
-    return;
+    return true;
   }
 
-  if (row.status !== 'awaiting_number' || !text) return;
+  if (row.status !== 'awaiting_number' || !text) return false;
   const number = parseTypedMobile(text);
   if (number) {
     // A first send to a new number, so not counted as a repeat
@@ -173,4 +174,5 @@ export async function handleInbound(m: Messenger, msg: Inbound): Promise<void> {
   } else {
     await saveConsent({ ...row, status: 'invalid' });
   }
+  return true;
 }
