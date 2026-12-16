@@ -465,13 +465,14 @@ describe('the daily run', () => {
     await second();
     fakeSheet.seed('whatsapp_optout', [['mobile', 'stopped_at']]);
     const append = fakeSheet.client.spreadsheets.values.append;
-    vi.spyOn(fakeSheet.client.spreadsheets.values, 'append').mockImplementation(async args => {
+    const broken = vi.spyOn(fakeSheet.client.spreadsheets.values, 'append').mockImplementation(async args => {
       if (args.range.startsWith('whatsapp_optout')) throw new Error('quota');
       return append(args);
     });
     const m = afterFirstSend(() => handleInbound(chatMessenger().m, msg({ from: SECOND, text: 'STOP' })));
     expect(await sendDue(m.m)).toMatchObject({ sent: 1 });
     expect(m.sent).toHaveLength(1);
+    broken.mockRestore();
   });
 
   it('honours a STOP from the registered phone when content goes to another number', async () => {
