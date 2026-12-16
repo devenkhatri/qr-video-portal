@@ -1,6 +1,7 @@
 'use client';
 
 import { useRef, useState } from 'react';
+import ConsentsView from './ConsentsView';
 import ContentPlanView from './ContentPlanView';
 import ui from '../ui.module.css';
 import base from './AnalyticsPanel.module.css';
@@ -11,7 +12,7 @@ interface WhatsAppPanelProps {
   onFetchingChange: (busy: boolean) => void;
 }
 
-const VIEWS = [{ id: 'plan', label: 'Content plan' }] as const;
+const VIEWS = [{ id: 'plan', label: 'Content plan' }, { id: 'consents', label: 'Consents' }] as const;
 type View = (typeof VIEWS)[number]['id'];
 
 export default function WhatsAppPanel({ refreshKey, onFetchingChange }: WhatsAppPanelProps) {
@@ -52,6 +53,7 @@ export default function WhatsAppPanel({ refreshKey, onFetchingChange }: WhatsApp
       {view === 'plan' && (
         <ContentPlanView refreshKey={refreshKey} onFetchingChange={onFetchingChange} onDirtyChange={d => (dirty.current = d)} />
       )}
+      {view === 'consents' && <ConsentsView refreshKey={refreshKey} onFetchingChange={onFetchingChange} />}
     </div>
   );
 }

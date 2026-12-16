@@ -29,3 +29,5 @@
 .point input { width: 18px; height: 18px; flex-shrink: 0; }
 
 .saveBar { display: grid; gap: var(--space-3); justify-items: start; }
+
+.consentText { white-space: pre-wrap; overflow-wrap: anywhere; font-size: 0.9rem; }
