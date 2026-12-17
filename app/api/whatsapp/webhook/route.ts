@@ -17,12 +17,21 @@ export async function POST(req: NextRequest) {
 
   // Always 200 from here: MSG91 pauses a webhook that returns errors, and the reader can tap again
   try {
-    const message = parseInbound(await req.json(), config.number);
+    const payload = await req.json();
+    const message = parseInbound(payload, config.number);
+    // One line per reply, for tracing a conversation. No phone numbers and no typed text, only its length
+    const trace: Record<string, unknown> = {
+      fields: payload && typeof payload === 'object' ? Object.keys(payload).sort() : typeof payload,
+      parsed: Boolean(message),
+    };
     if (message) {
+      Object.assign(trace, { button: message.button, textLength: message.text.length });
       const messenger = msg91Messenger(config);
       const handled = await handleInbound(messenger, message);
+      trace.consentHandled = handled;
       if (!handled && contentConfig() && getSupabase()) await handleContent(messenger, message);
     }
+    console.log('[whatsapp] inbound', JSON.stringify(trace));
   } catch (error) {
     console.error('[whatsapp] Could not handle a reply:', error);
   }

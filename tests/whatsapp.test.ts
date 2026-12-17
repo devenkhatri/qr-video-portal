@@ -575,6 +575,17 @@ describe('the app and WhatsApp', () => {
     expect((await listConsents())[0].status).toBe('sent');
   });
 
+  it('logs how a reply was read, without the phone number or the typed text', async () => {
+    const log = vi.spyOn(console, 'log').mockImplementation(() => {});
+    await login();
+    await hook(confirm);
+    const line = log.mock.calls.map(c => c.join(' ')).find(l => l.startsWith('[whatsapp] inbound'));
+    expect(line).toContain('"button":"Confirm this number"');
+    expect(line).toContain('"consentHandled":true');
+    expect(line).not.toContain('9812345678');
+    log.mockRestore();
+  });
+
   it('answers 200 even when the reply cannot be handled', async () => {
     fakeSheet.down = true;
     expect((await hook(confirm)).status).toBe(200);
