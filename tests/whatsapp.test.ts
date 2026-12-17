@@ -166,6 +166,19 @@ describe('the consent conversation', () => {
     expect(chat.sent.slice(2)).toEqual([['text', MINE, 'धन्यवाद। आपके संदेश हिन्दी में भेजे जाएँगे।']]);
   });
 
+  it('takes a language tap that MSG91 delivers as plain text', async () => {
+    await ask();
+    await tap(MINE, 'CONSENT_SAME');
+    // Seen in production: the reply to our button message arrives as text "English", with no button
+    expect(await say(MINE, 'English')).toBe(true);
+    expect(await say(MINE, 'ગુજરાતી')).toBe(true);
+    expect((await consent()).language).toBe('gu');
+    expect(chat.sent.slice(2)).toEqual([
+      ['text', MINE, 'Thank you. We will send your messages in English.'],
+      ['text', MINE, 'આભાર. તમારા સંદેશા ગુજરાતીમાં મોકલવામાં આવશે.'],
+    ]);
+  });
+
   it('ignores a repeated confirm', async () => {
     await ask();
     await tap(MINE, 'CONSENT_SAME');

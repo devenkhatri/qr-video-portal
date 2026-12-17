@@ -170,7 +170,8 @@ export async function handleInbound(m: Messenger, msg: Inbound): Promise<boolean
     return true;
   }
 
-  const language = LANGUAGE_BUTTONS.find(b => tapped(msg, b))?.lang;
+  // MSG91 delivers a tap on our reply buttons as plain text (the label), not in the button field
+  const language = LANGUAGE_BUTTONS.find(b => tapped(msg, b) || text === b.label)?.lang;
   if (language) {
     if (row.status !== 'accepted' || fromRegistered || (row.languageAt && row.language === language)) return true;
     await saveConsent({ ...row, language, languageAt: new Date().toISOString() });
