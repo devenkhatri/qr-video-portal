@@ -96,6 +96,7 @@ const COVERAGE: Record<string, string> = {
   'lib/whatsapp/msg91.ts': 'whatsapp.test.ts',
   'lib/whatsapp/consentList.ts': 'whatsapp-admin.test.ts',
   'lib/whatsapp/consentSearch.ts': 'whatsapp-admin.test.ts',
+  'lib/whatsapp/consentStats.ts': 'whatsapp-admin.test.ts',
   'lib/whatsapp/plan.ts': 'whatsapp-admin.test.ts',
   'lib/whatsapp/planKeys.ts': 'whatsapp-admin.test.ts',
   'lib/whatsapp/schedule.ts': 'whatsapp-content.test.ts',

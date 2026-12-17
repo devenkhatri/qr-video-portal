@@ -16,6 +16,8 @@ export interface ConsentSummary {
   maskedMobile: string;
   status: ListStatus;
   acceptedAt: string;
+  /** The language the person chose in the chat; empty until they have accepted. */
+  language: string;
 }
 
 /** Full numbers and the consent text, only sent for the one user an admin opens. */
@@ -24,7 +26,6 @@ export interface ConsentDetail extends ConsentSummary {
   consentMobile: string;
   consentText: string;
   sentAt: string;
-  language: string;
 }
 
 const KNOWN: readonly string[] = ['send_failed', 'sent', 'awaiting_number', 'accepted', 'stopped', 'invalid'] satisfies ConsentStatus[];

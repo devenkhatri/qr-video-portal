@@ -31,3 +31,5 @@
 .saveBar { display: grid; gap: var(--space-3); justify-items: start; }
 
 .consentText { white-space: pre-wrap; overflow-wrap: anywhere; font-size: 0.9rem; }
+
+.kpiNote { color: var(--color-text-dim); font-size: 0.75rem; overflow-wrap: anywhere; }

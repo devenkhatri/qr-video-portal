@@ -3,6 +3,8 @@ import { GET, PUT } from '@/app/api/admin/whatsapp/plan/route';
 import { GET as consents } from '@/app/api/admin/whatsapp/consents/route';
 import { maskMobile } from '@/lib/userAnalytics';
 import { loadPlanScreen, savePlan } from '@/lib/whatsapp/plan';
+import { consentStats } from '@/lib/whatsapp/consentStats';
+import type { ListStatus } from '@/lib/whatsapp/consentList';
 import { matchesSearch } from '@/lib/whatsapp/consentSearch';
 import { movePoint, togglePoint } from '@/lib/whatsapp/planKeys';
 import { fakeSheet } from './helpers/fakeSheets';
@@ -111,7 +113,7 @@ describe('consent list', () => {
 
   it('shows a user who was never asked', async () => {
     expect(await list()).toEqual([
-      { key: expect.any(String), userId: 'u-asha', name: 'Asha', userType: 'Normal Person', maskedMobile: maskMobile('9812345678'), status: 'not_asked', acceptedAt: '' },
+      { key: expect.any(String), userId: 'u-asha', name: 'Asha', userType: 'Normal Person', maskedMobile: maskMobile('9812345678'), status: 'not_asked', acceptedAt: '', language: '' },
     ]);
   });
 
@@ -169,6 +171,13 @@ describe('consent list', () => {
     expect((await get('?key=nobody')).status).toBe(404);
   });
 
+  it('lists the language each person chose, and none for someone who has not', async () => {
+    seedRegistrations(ASHA, ['u-new', 'Meena', '50', 'Female', '9900000001', '', 'India', 'Gujarat', 'Surat', 'ASHA', '2026-02-01T00:00:00.000Z']);
+    seedConsents(consent({ status: 'accepted', language: 'hi' }));
+    const [meena, asha] = await list();
+    expect([meena.language, asha.language]).toEqual(['', 'hi']);
+  });
+
   it('errors instead of listing everyone as not asked when the Sheet is down', async () => {
     fakeSheet.down = true;
     expect((await get()).status).toBe(500);
@@ -184,5 +193,29 @@ describe('consent search', () => {
 
   it.each(['meena', '1234', '9812345679'])('does not find by %j', q => {
     expect(matchesSearch(person, q)).toBe(false);
+  });
+});
+
+describe('consent figures', () => {
+  const people = (...rows: [ListStatus, string][]) => rows.map(([status, language]) => ({ status, language }));
+
+  it('counts accepted, awaiting, stopped and the languages of those who accepted', () => {
+    const stats = consentStats(people(
+      ['accepted', 'gu'], ['accepted', 'gu'], ['accepted', 'hi'], ['accepted', 'en'],
+      ['sent', ''], ['awaiting_number', ''], ['stopped', 'hi'], ['not_asked', ''], ['send_failed', ''],
+    ));
+    expect(stats).toMatchObject({ total: 9, accepted: 4, awaiting: 2, stopped: 1 });
+    expect(stats.acceptedPercent).toBe(44);
+    // English and Hindi tie: they keep the order of the language buttons
+    expect(stats.languages).toEqual([{ lang: 'gu', count: 2 }, { lang: 'en', count: 1 }, { lang: 'hi', count: 1 }]);
+  });
+
+  it('puts the most chosen language first and leaves out unknown ones and those who did not accept', () => {
+    const { languages } = consentStats(people(['accepted', 'hi'], ['accepted', 'hi'], ['accepted', 'en'], ['accepted', ''], ['accepted', 'xx'], ['stopped', 'gu']));
+    expect(languages).toEqual([{ lang: 'hi', count: 2 }, { lang: 'en', count: 1 }]);
+  });
+
+  it('has no percentage, and no language, with nobody listed', () => {
+    expect(consentStats([])).toEqual({ total: 0, accepted: 0, acceptedPercent: 0, awaiting: 0, stopped: 0, languages: [] });
   });
 });

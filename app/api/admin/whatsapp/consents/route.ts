@@ -5,8 +5,8 @@ import { loadConsentList, type ConsentDetail, type ConsentSummary } from '@/lib/
 
 export const dynamic = 'force-dynamic';
 
-const summary = ({ key, userId, name, userType, maskedMobile, status, acceptedAt }: ConsentDetail): ConsentSummary => ({
-  key, userId, name, userType, maskedMobile, status, acceptedAt,
+const summary = ({ key, userId, name, userType, maskedMobile, status, acceptedAt, language }: ConsentDetail): ConsentSummary => ({
+  key, userId, name, userType, maskedMobile, status, acceptedAt, language,
 });
 
 /** Everyone's consent status; `?key=` adds the numbers and consent text for that one user. */
