@@ -2,7 +2,9 @@
 
 import { useCallback, useEffect, useState } from 'react';
 import { USER_TYPES } from '@/lib/registrationStrings';
+import { sendFigures, type SendStats } from '@/lib/whatsapp/figures';
 import type { SendListRow } from '@/lib/whatsapp/sendList';
+import FigureCards from './FigureCards';
 import ui from '../ui.module.css';
 import base from './AnalyticsPanel.module.css';
 import styles from './UsersPanel.module.css';
@@ -30,6 +32,8 @@ export default function SendsView({ refreshKey, onFetchingChange }: SendsViewPro
   const [type, setType] = useState('');
   const [status, setStatus] = useState('');
   const [page, setPage] = useState(0);
+  // The figures are over the last 7 days whatever the filters say, so they load apart from the list
+  const [stats, setStats] = useState<SendStats | null>(null);
 
   const load = useCallback(async () => {
     onFetchingChange(true);
@@ -50,6 +54,18 @@ export default function SendsView({ refreshKey, onFetchingChange }: SendsViewPro
   useEffect(() => {
     load();
   }, [load, refreshKey]);
+
+  useEffect(() => {
+    let current = true;
+    fetch('/api/admin/whatsapp/sends/stats', { cache: 'no-store' })
+      .then(r => (r.ok ? r.json() : null))
+      // Without the figures the list is still useful, so a failure just leaves the cards out
+      .then(body => current && setStats(body && !body.off ? body : null))
+      .catch(() => current && setStats(null));
+    return () => {
+      current = false;
+    };
+  }, [refreshKey]);
 
   if (error) {
     return (
@@ -73,6 +89,8 @@ export default function SendsView({ refreshKey, onFetchingChange }: SendsViewPro
 
   return (
     <div className={own.stack}>
+      {stats && <FigureCards figures={sendFigures(stats)} label="Send figures" />}
+
       <section className={`${ui.card} ${styles.filters}`} aria-label="Filter sends">
         <div className={styles.selects}>
           <select className={styles.input} aria-label="User type" value={type} onChange={e => { setType(e.target.value); setPage(0); }}>

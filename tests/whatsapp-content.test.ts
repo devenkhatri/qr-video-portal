@@ -7,6 +7,7 @@ import { saveConsent, setOptOut, type ConsentRow } from '@/lib/whatsapp/store';
 import { SITE_URL } from '@/lib/site';
 import { GET as broadcastOptions, POST as broadcastPost } from '@/app/api/admin/whatsapp/broadcast/route';
 import { GET as sendsGet } from '@/app/api/admin/whatsapp/sends/route';
+import { GET as sendStatsGet } from '@/app/api/admin/whatsapp/sends/stats/route';
 import { GET as sendDueGet, POST as sendDuePost } from '@/app/api/whatsapp/send-due/route';
 import { broadcast } from '@/lib/whatsapp/broadcast';
 import { POST as webhook } from '@/app/api/whatsapp/webhook/route';
@@ -741,6 +742,36 @@ describe('the sends list in Admin', () => {
   it('refuses visitors who are not signed in', async () => {
     admin.signedIn = false;
     expect((await sendsGet(request('/api/admin/whatsapp/sends'))).status).toBe(401);
+    expect((await sendStatsGet(request('/api/admin/whatsapp/sends/stats'))).status).toBe(401);
+  });
+
+  describe('the figures', () => {
+    const stats = async () => (await sendStatsGet(request('/api/admin/whatsapp/sends/stats'))).json();
+
+    it('counts the last 7 days: sent, failed, with no outcome, and the readers reached', async () => {
+      const failed = await claimSend(record({ kind: 'broadcast', pointId: 'p1', mobile: '9900022222' }));
+      await finishSend(failed!, 'failed');
+      vi.setSystemTime(day('05'));
+      // 2 sent to one reader, 1 failed to another, 1 claimed with no outcome
+      expect(await stats()).toEqual({ days: 7, sent: 2, failed: 1, unknown: 1, readers: 1 });
+    });
+
+    it('leaves out sends older than 7 days', async () => {
+      vi.setSystemTime(day('20'));
+      expect(await stats()).toEqual({ days: 7, sent: 0, failed: 0, unknown: 0, readers: 0 });
+    });
+
+    it('says so when Supabase is not set up', async () => {
+      supabase.configured = false;
+      expect(await stats()).toEqual({ off: true });
+    });
+
+    it('gives an error, never zeros, when the database cannot be read', async () => {
+      fakeSupabase.down = true;
+      const res = await sendStatsGet(request('/api/admin/whatsapp/sends/stats'));
+      expect(res.status).toBe(500);
+      expect((await res.json()).sent).toBeUndefined();
+    });
   });
 
   it('says so when Supabase is not set up', async () => {

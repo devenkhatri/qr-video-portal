@@ -124,6 +124,29 @@ export async function lastScheduledSince(since: string): Promise<Map<string, str
   }
 }
 
+/** What was sent on or after `since`, for the figures on the Sends tab. A claim with no outcome is counted apart. */
+export async function sendStatsSince(since: string): Promise<{ sent: number; failed: number; unknown: number; readers: number }> {
+  const reached = new Set<string>();
+  const counts = { sent: 0, failed: 0, unknown: 0 };
+  for (let from = 0; ; from += BATCH) {
+    const { data, error } = await db()
+      .from(TABLE)
+      .select('mobile, status')
+      .gte('created_at', since)
+      .order('id')
+      .range(from, from + BATCH - 1);
+    check(error);
+    for (const r of data ?? []) {
+      if (r.status === 'sent') {
+        counts.sent += 1;
+        reached.add(r.mobile);
+      } else if (r.status === 'failed') counts.failed += 1;
+      else counts.unknown += 1;
+    }
+    if ((data?.length ?? 0) < BATCH) return { ...counts, readers: reached.size };
+  }
+}
+
 /** Newest first, for Admin. `page` starts at 0. */
 export async function listSends(f: { userType?: string; status?: SendStatus; page: number }): Promise<{ rows: SendRow[]; more: boolean }> {
   let query = db().from(TABLE).select('mobile, user_id, user_type, point_id, kind, send_date, status, created_at');

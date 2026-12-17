@@ -4,6 +4,8 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import type { ConsentDetail, ConsentSummary, ListStatus } from '@/lib/whatsapp/consentList';
 import { matchesSearch } from '@/lib/whatsapp/consentSearch';
 import { consentStats } from '@/lib/whatsapp/consentStats';
+import { consentFigures, LANGUAGE_LABEL } from '@/lib/whatsapp/figures';
+import FigureCards from './FigureCards';
 import { IconClose } from './icons';
 import ui from '../ui.module.css';
 import base from './AnalyticsPanel.module.css';
@@ -27,7 +29,6 @@ const STATUS_LABEL: Record<ListStatus, string> = {
   verified_sheet: 'Verified in Sheet',
   unknown: 'Unknown',
 };
-const LANGUAGE_LABEL: Record<string, string> = { gu: 'Gujarati', hi: 'Hindi', en: 'English' };
 
 const languageName = (code: string) => (code ? LANGUAGE_LABEL[code] ?? code : '—');
 
@@ -101,25 +102,7 @@ export default function ConsentsView({ refreshKey, onFetchingChange }: ConsentsV
         </div>
       )}
 
-      <section className={base.kpis} aria-label="WhatsApp figures">
-        {[
-          { label: 'Accepted', value: stats.accepted.toLocaleString('en-IN'), note: `${stats.acceptedPercent}% of ${stats.total.toLocaleString('en-IN')} users`, tone: '#2ECC71' },
-          { label: 'Awaiting reply', value: stats.awaiting.toLocaleString('en-IN'), note: 'Asked, not answered yet', tone: '#F39C12' },
-          { label: 'Stopped', value: stats.stopped.toLocaleString('en-IN'), note: 'Opted out with STOP', tone: '#E74C3C' },
-          {
-            label: 'Top language',
-            value: stats.languages.length ? languageName(stats.languages[0].lang) : '—',
-            note: stats.languages.length ? stats.languages.map(l => `${languageName(l.lang)} ${l.count}`).join(' · ') : 'No one has chosen yet',
-            tone: '#4F9CF9',
-          },
-        ].map(({ label, value, note, tone }, i) => (
-          <div key={label} className={`${ui.card} ${base.kpi}`} style={{ ['--tone' as string]: tone, animationDelay: `${i * 60}ms` }}>
-            <span className={base.kpiValue}>{value}</span>
-            <span className={base.kpiLabel}>{label}</span>
-            <span className={own.kpiNote}>{note}</span>
-          </div>
-        ))}
-      </section>
+      <FigureCards figures={consentFigures(stats)} label="Consent figures" />
 
       <section className={`${ui.card} ${styles.filters}`} aria-label="Filter consents">
         <input type="search" className={styles.input} placeholder="Search name or mobile…" aria-label="Search consents" value={q} onChange={e => setQ(e.target.value)} />

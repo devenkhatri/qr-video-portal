@@ -4,6 +4,7 @@ import { GET as consents } from '@/app/api/admin/whatsapp/consents/route';
 import { maskMobile } from '@/lib/userAnalytics';
 import { loadPlanScreen, savePlan } from '@/lib/whatsapp/plan';
 import { consentStats } from '@/lib/whatsapp/consentStats';
+import { broadcastFigures, consentFigures, planFigures, sendFigures } from '@/lib/whatsapp/figures';
 import type { ListStatus } from '@/lib/whatsapp/consentList';
 import { matchesSearch } from '@/lib/whatsapp/consentSearch';
 import { movePoint, togglePoint } from '@/lib/whatsapp/planKeys';
@@ -217,5 +218,81 @@ describe('consent figures', () => {
 
   it('has no percentage, and no language, with nobody listed', () => {
     expect(consentStats([])).toEqual({ total: 0, accepted: 0, acceptedPercent: 0, awaiting: 0, stopped: 0, languages: [] });
+  });
+});
+
+describe('the figures on each WhatsApp tab', () => {
+  const pair = (figures: { label: string; value: string; note: string }[]) => figures.map(f => [f.label, f.value]);
+
+  it('shows four consent figures', () => {
+    const stats = consentStats([
+      ...Array(3).fill({ status: 'accepted', language: 'gu' }), { status: 'accepted', language: 'hi' }, { status: 'sent', language: '' }, { status: 'stopped', language: '' },
+    ]);
+    const figures = consentFigures(stats);
+    expect(pair(figures)).toEqual([['Accepted', '4'], ['Awaiting reply', '1'], ['Stopped', '1'], ['Top language', 'Gujarati']]);
+    expect(figures[0].note).toBe('67% of 6 users');
+    expect(figures[3].note).toBe('Gujarati 3 · Hindi 1');
+    expect(consentFigures(consentStats([]))[3]).toMatchObject({ value: '—', note: 'No one has chosen yet' });
+  });
+
+  describe('the content plan', () => {
+    const chapters = [
+      { id: 'c1', title: 'One', points: [{ id: 'p1', heading: 'P1' }, { id: 'p2', heading: 'P2' }] },
+      { id: 'c2', title: 'Two', points: [{ id: 'p3', heading: 'P3' }] },
+      { id: 'c3', title: 'Three', points: [{ id: 'p4', heading: 'P4' }] },
+    ];
+    const plans = {
+      ASHA: { frequency: 'weekly', pointIds: ['p1', 'p2', 'p3'] },
+      CHO: { frequency: 'monthly', pointIds: ['p4', 'hidden-since'] },
+      'Normal Person': { frequency: 'weekly', pointIds: [] },
+    } as never;
+
+    it('counts the chosen type’s points, frequency and chapters, and the types that have a plan', () => {
+      expect(pair(planFigures({ chapters, plans }, 'ASHA' as never))).toEqual([
+        ['Points in this plan', '3'], ['Sent', 'Every week'], ['Chapters covered', '2 of 3'], ['Types with a plan', '2 of 3'],
+      ]);
+    });
+
+    it('leaves out a point that has been hidden since it was chosen', () => {
+      expect(planFigures({ chapters, plans }, 'CHO' as never)[0].value).toBe('1');
+      expect(planFigures({ chapters, plans }, 'CHO' as never)[1].value).toBe('Every month');
+    });
+
+    it('shows an empty plan as zero', () => {
+      expect(pair(planFigures({ chapters, plans }, 'Normal Person' as never)).slice(0, 3)).toEqual([['Points in this plan', '0'], ['Sent', 'Every week'], ['Chapters covered', '0 of 3']]);
+    });
+  });
+
+  describe('send now', () => {
+    const types = [
+      { userType: 'ASHA', readers: 12, points: [{ id: 'a', heading: 'A' }, { id: 'b', heading: 'B' }] },
+      { userType: 'CHO', readers: 30, points: [{ id: 'a', heading: 'A' }] },
+      { userType: 'Normal Person', readers: 0, points: [] },
+    ] as never;
+
+    it('adds up the readers and names the largest audience', () => {
+      const figures = broadcastFigures(types, 'ASHA');
+      expect(pair(figures)).toEqual([['Readers reachable', '42'], ['Largest audience', '30'], ['Audiences with readers', '2 of 3'], ['Points to choose from', '2']]);
+      expect(figures[1].note).toBe('CHO');
+      expect(figures[3].note).toBe('ASHA');
+    });
+
+    it('has no largest audience when nobody can be reached', () => {
+      expect(broadcastFigures([{ userType: 'ASHA', readers: 0, points: [] }] as never, 'ASHA')[1]).toMatchObject({ value: '—' });
+      expect(pair(broadcastFigures([], ''))[0]).toEqual(['Readers reachable', '0']);
+    });
+  });
+
+  describe('sends', () => {
+    it('shows sent, failed, readers reached and the delivery rate', () => {
+      const figures = sendFigures({ days: 7, sent: 90, failed: 10, unknown: 2, readers: 40 });
+      expect(pair(figures)).toEqual([['Sent', '90'], ['Failed', '10'], ['Readers reached', '40'], ['Delivery rate', '90%']]);
+      expect(figures[0].note).toBe('Last 7 days');
+      expect(figures[1].note).toBe('Last 7 days · 2 with no outcome');
+    });
+
+    it('has no delivery rate until something has been sent or has failed', () => {
+      expect(sendFigures({ days: 7, sent: 0, failed: 0, unknown: 0, readers: 0 })[3].value).toBe('—');
+    });
   });
 });

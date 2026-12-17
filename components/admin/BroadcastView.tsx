@@ -2,6 +2,8 @@
 
 import { useCallback, useEffect, useState } from 'react';
 import type { BroadcastChoices } from '@/lib/whatsapp/broadcast';
+import { broadcastFigures } from '@/lib/whatsapp/figures';
+import FigureCards from './FigureCards';
 import ui from '../ui.module.css';
 import base from './AnalyticsPanel.module.css';
 import fields from './UsersPanel.module.css';
@@ -97,6 +99,8 @@ export default function BroadcastView({ refreshKey, onFetchingChange }: Broadcas
           <span><strong>Sending is off.</strong> WhatsApp content is not fully set up on this server.</span>
         </div>
       )}
+
+      <FigureCards figures={broadcastFigures(data.types, type?.userType ?? '')} label="Send now figures" />
 
       <div className={styles.controls}>
         <label className={styles.field}>

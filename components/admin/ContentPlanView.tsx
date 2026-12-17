@@ -3,7 +3,9 @@
 import { useCallback, useEffect, useState } from 'react';
 import { USER_TYPES } from '@/lib/registrationStrings';
 import { FREQUENCIES, movePoint, togglePoint, type Frequency, type Plan } from '@/lib/whatsapp/planKeys';
+import { FREQUENCY_LABEL, planFigures } from '@/lib/whatsapp/figures';
 import type { PlanScreen, UserType } from '@/lib/whatsapp/plan';
+import FigureCards from './FigureCards';
 import ui from '../ui.module.css';
 import base from './AnalyticsPanel.module.css';
 import fields from './UsersPanel.module.css';
@@ -16,12 +18,6 @@ interface ContentPlanViewProps {
   onFetchingChange: (busy: boolean) => void;
   onDirtyChange: (dirty: boolean) => void;
 }
-
-const FREQUENCY_LABEL: Record<Frequency, string> = {
-  weekly: 'Every week',
-  fortnightly: 'Every two weeks',
-  monthly: 'Every month',
-};
 
 export default function ContentPlanView({ refreshKey, onFetchingChange, onDirtyChange }: ContentPlanViewProps) {
   const [screen, setScreen] = useState<Screen | null>(null);
@@ -119,6 +115,9 @@ export default function ContentPlanView({ refreshKey, onFetchingChange, onDirtyC
           <span><strong>Demo preview.</strong> Google Sheets isn&apos;t configured here, so the plan cannot be saved.</span>
         </div>
       )}
+
+      {/* What is saved, so the figures do not move while a plan is being edited */}
+      <FigureCards figures={planFigures(screen, userType)} label="Content plan figures" />
 
       <div className={styles.controls}>
         <label className={styles.field}>
