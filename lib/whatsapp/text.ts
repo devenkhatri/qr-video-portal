@@ -18,11 +18,15 @@ export const LANGUAGE_BUTTONS = [
 export const REPLIES: {
   askNumber: string;
   askNumberAgain: string;
+  numberSent: string;
+  tryAgain: string;
   askLanguage: string;
   languageSaved: Record<Lang, string>;
 } = {
   askNumber: 'Please type the 10-digit mobile number on which you would like to receive the content.',
   askNumberAgain: 'That does not look like a mobile number. Please type the 10 digits again.',
+  numberSent: 'Thank you. We have sent a confirmation message to that number. Please confirm it there.',
+  tryAgain: 'Sorry, something went wrong on our side. Please try again in a minute.',
   askLanguage: 'Please select your preferred language.',
   languageSaved: {
     en: 'Thank you. We will send your messages in English.',

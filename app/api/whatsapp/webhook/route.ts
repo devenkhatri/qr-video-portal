@@ -2,8 +2,9 @@ import { NextRequest, NextResponse } from 'next/server';
 import { getSupabase } from '@/lib/supabase';
 import { handleContent } from '@/lib/whatsapp/chat';
 import { handleInbound } from '@/lib/whatsapp/consent';
-import { contentConfig, msg91Config, sameSecret } from '@/lib/whatsapp/messenger';
+import { contentConfig, msg91Config, sameSecret, type Inbound } from '@/lib/whatsapp/messenger';
 import { msg91Messenger, parseInbound } from '@/lib/whatsapp/msg91';
+import { REPLIES } from '@/lib/whatsapp/text';
 
 export const dynamic = 'force-dynamic';
 
@@ -27,13 +28,35 @@ export async function POST(req: NextRequest) {
     if (message) {
       Object.assign(trace, { button: message.button, textLength: message.text.length });
       const messenger = msg91Messenger(config);
-      const handled = await handleInbound(messenger, message);
-      trace.consentHandled = handled;
-      if (!handled && contentConfig() && getSupabase()) await handleContent(messenger, message);
+      const reply = async () => {
+        const handled = await handleInbound(messenger, message);
+        trace.consentHandled = handled;
+        if (!handled && contentConfig() && getSupabase()) await handleContent(messenger, message);
+      };
+      await replyWithRetry(messenger, message, reply);
     }
     console.log('[whatsapp] inbound', JSON.stringify(trace));
   } catch (error) {
     console.error('[whatsapp] Could not handle a reply:', error);
   }
   return NextResponse.json({ ok: true });
+}
+
+// Google sometimes refuses a sign-in token for a moment. It fails before anything is changed or sent, so trying again is safe
+const isTokenError = (error: unknown) => /invalid_grant/i.test(error instanceof Error ? error.message : String(error));
+
+/** Handles a reply, once more after a token error, and apologises when it still fails (but never to a STOP). */
+async function replyWithRetry(messenger: ReturnType<typeof msg91Messenger>, message: Inbound, reply: () => Promise<void>) {
+  try {
+    try {
+      await reply();
+    } catch (error) {
+      if (!isTokenError(error)) throw error;
+      await reply();
+    }
+  } catch (error) {
+    console.error('[whatsapp] Could not handle a reply:', error);
+    const stop = (message.button || message.text).trim().toLowerCase() === 'stop';
+    if (!stop) await messenger.sendText(message.from, REPLIES.tryAgain).catch(e => console.error('[whatsapp] Could not send the apology:', e));
+  }
 }

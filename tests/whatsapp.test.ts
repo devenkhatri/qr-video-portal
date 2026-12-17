@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { BUTTONS, consentText, LANGUAGE_BUTTONS, parseTypedMobile } from '@/lib/whatsapp/text';
+import { BUTTONS, consentText, LANGUAGE_BUTTONS, parseTypedMobile, REPLIES } from '@/lib/whatsapp/text';
 import { isVerified, listConsents, readRegistrations, saveConsent, setVerified, type ConsentRow } from '@/lib/whatsapp/store';
 import { POST as checkUser } from '@/app/api/check-user/route';
 import { POST as register } from '@/app/api/register/route';
@@ -238,6 +238,9 @@ describe('the consent conversation', () => {
     expect(chat.sent[1][0]).toBe('text');
     await say(MINE, '+91 99000 22222');
     expect(templatesTo()).toEqual([MINE, OTHER]);
+    // The chat the number was typed in is told where the confirmation went, after the send succeeded
+    expect(chat.sent.slice(2).map(c => [c[0], c[1]])).toEqual([['template', OTHER], ['text', MINE]]);
+    expect(chat.sent[3][2]).toBe(REPLIES.numberSent);
     expect(await consent()).toMatchObject({ consentMobile: OTHER, registeredMobile: MINE, numbersTried: 1, consentText: consentText('Ravi', OTHER) });
     expect(fakeSheet.rows('registrations')[1][4]).toBe(MINE);
     await tap(OTHER, 'CONSENT_SAME');
@@ -558,6 +561,7 @@ describe('the app and WhatsApp', () => {
   afterEach(() => {
     vi.unstubAllEnvs();
     vi.unstubAllGlobals();
+    vi.restoreAllMocks();
   });
 
   const form = { userId: 'u-new', name: 'Ravi', mobile: '9900011111', userType: 'Normal Person' };
@@ -599,6 +603,60 @@ describe('the app and WhatsApp', () => {
     expect(line).toContain('"consentHandled":true');
     expect(line).not.toContain('9812345678');
     log.mockRestore();
+  });
+
+  const textsSent = () => posts.map(u => new URL(u).searchParams.get('text')).filter(Boolean);
+  const tokenError = () => new Error('invalid_grant: Invalid grant: account not found');
+  const failSheetReads = (error: () => Error) => {
+    const spy = vi.spyOn(fakeSheet.client.spreadsheets.values, 'get').mockImplementation(() => Promise.reject(error()));
+    return { calls: () => spy.mock.calls.length };
+  };
+
+  it('tries a reply again when Google refuses a sign-in token once', async () => {
+    await login();
+    posts.length = 0;
+    const get = fakeSheet.client.spreadsheets.values.get;
+    let failed = 0;
+    vi.spyOn(fakeSheet.client.spreadsheets.values, 'get').mockImplementation(args =>
+      failed++ === 0 ? Promise.reject(tokenError()) : get(args));
+    expect((await hook(confirm)).status).toBe(200);
+    expect((await listConsents())[0].status).toBe('accepted');
+    // One language question, not two
+    expect(posts).toHaveLength(1);
+    expect(textsSent()).toEqual([]);
+  });
+
+  it('apologises when a reply still cannot be handled, after one more try for a token error', async () => {
+    await login();
+    posts.length = 0;
+    const reads = failSheetReads(tokenError);
+    expect((await hook(confirm)).status).toBe(200);
+    expect(reads.calls()).toBe(2);
+    expect(textsSent()).toEqual([REPLIES.tryAgain]);
+  });
+
+  it('does not try another kind of failure again', async () => {
+    await login();
+    posts.length = 0;
+    const reads = failSheetReads(() => new Error('quota'));
+    expect((await hook(confirm)).status).toBe(200);
+    expect(reads.calls()).toBe(1);
+    expect(textsSent()).toEqual([REPLIES.tryAgain]);
+  });
+
+  it('sends nothing back to someone who sent STOP, even when the reply fails', async () => {
+    await login();
+    posts.length = 0;
+    fakeSheet.down = true;
+    expect((await hook({ ...confirm, button: '', text: 'STOP' })).status).toBe(200);
+    expect(posts).toEqual([]);
+  });
+
+  it('still answers 200 when the apology cannot be sent either', async () => {
+    await login();
+    fakeSheet.down = true;
+    status = 500;
+    expect((await hook(confirm)).status).toBe(200);
   });
 
   it('answers 200 even when the reply cannot be handled', async () => {

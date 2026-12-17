@@ -183,7 +183,9 @@ export async function handleInbound(m: Messenger, msg: Inbound): Promise<boolean
   const number = parseTypedMobile(text);
   if (number) {
     // A first send to a new number, so not counted as a repeat
-    await sendTemplate(m, { ...row, consentMobile: number, sentAt: '', numbersTried: row.numbersTried + 1, invalidTries: 0 });
+    const result = await sendTemplate(m, { ...row, consentMobile: number, sentAt: '', numbersTried: row.numbersTried + 1, invalidTries: 0 });
+    // Tell the reader where the confirmation went. Not for a number that opted out or a send that failed
+    if (result === 'sent') await m.sendText(msg.from, REPLIES.numberSent);
   } else if (row.invalidTries === 0) {
     await saveConsent({ ...row, invalidTries: 1 });
     await m.sendText(msg.from, REPLIES.askNumberAgain);

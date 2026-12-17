@@ -73,7 +73,7 @@ const COVERAGE: Record<string, string> = {
   'lib/supabase.ts': 'skip: needs Supabase',
   'lib/partnerApi/alerts.ts': 'skip: needs Supabase data',
   'lib/partnerApi/adminHttp.ts': 'skip: small helpers used by admin routes',
-  'lib/sheets.ts': 'skip: replaced by the fake Sheet in tests',
+  'lib/sheets.ts': 'sheets-auth.test.ts', // the sign-in only; every other test uses the fake Sheet
   'lib/accent.ts': 'skip: styling',
   'lib/settings.ts': 'settings.test.ts',
   'lib/settingKeys.ts': 'settings.test.ts',

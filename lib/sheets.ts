@@ -1,14 +1,18 @@
 import { google } from 'googleapis';
 
+// One client per server instance: it keeps its access token until shortly before it expires. A new client
+// for every call asked Google for a new token each time, and a refused token failed the whole request
+let auth: InstanceType<typeof google.auth.GoogleAuth> | undefined;
+
 function getAuth() {
-  const privateKey = process.env.GOOGLE_PRIVATE_KEY?.replace(/\\n/g, '\n');
-  return new google.auth.GoogleAuth({
+  auth ??= new google.auth.GoogleAuth({
     credentials: {
       client_email: process.env.GOOGLE_SERVICE_ACCOUNT_EMAIL,
-      private_key: privateKey,
+      private_key: process.env.GOOGLE_PRIVATE_KEY?.replace(/\\n/g, '\n'),
     },
     scopes: ['https://www.googleapis.com/auth/spreadsheets'],
   });
+  return auth;
 }
 
 export function getSheetsClient() {
