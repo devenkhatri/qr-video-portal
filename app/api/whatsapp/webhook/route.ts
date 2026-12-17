@@ -4,7 +4,7 @@ import { handleContent } from '@/lib/whatsapp/chat';
 import { handleInbound } from '@/lib/whatsapp/consent';
 import { contentConfig, msg91Config, sameSecret, type Inbound } from '@/lib/whatsapp/messenger';
 import { msg91Messenger, parseInbound } from '@/lib/whatsapp/msg91';
-import { REPLIES } from '@/lib/whatsapp/text';
+import { commandOf, REPLIES } from '@/lib/whatsapp/text';
 
 export const dynamic = 'force-dynamic';
 
@@ -45,7 +45,10 @@ export async function POST(req: NextRequest) {
 // Google sometimes refuses a sign-in token for a moment. It fails before anything is changed or sent, so trying again is safe
 const isTokenError = (error: unknown) => /invalid_grant/i.test(error instanceof Error ? error.message : String(error));
 
-/** Handles a reply, once more after a token error, and apologises when it still fails (but never to a STOP). */
+/**
+ * Handles a reply, once more after a token error, and says so when it still fails. A STOP or START that
+ * failed may not have been recorded, so the reader is asked to send it again rather than left guessing.
+ */
 async function replyWithRetry(messenger: ReturnType<typeof msg91Messenger>, message: Inbound, reply: () => Promise<void>) {
   try {
     try {
@@ -56,7 +59,8 @@ async function replyWithRetry(messenger: ReturnType<typeof msg91Messenger>, mess
     }
   } catch (error) {
     console.error('[whatsapp] Could not handle a reply:', error);
-    const stop = (message.button || message.text).trim().toLowerCase() === 'stop';
-    if (!stop) await messenger.sendText(message.from, REPLIES.tryAgain).catch(e => console.error('[whatsapp] Could not send the apology:', e));
+    const command = commandOf(message);
+    const apology = command === 'stop' ? REPLIES.stopFailed : command === 'start' ? REPLIES.startFailed : REPLIES.tryAgain;
+    await messenger.sendText(message.from, apology).catch(e => console.error('[whatsapp] Could not send the apology:', e));
   }
 }

@@ -4,7 +4,7 @@ import { msg91Config, type Inbound, type Messenger } from './messenger';
 import { msg91Messenger } from './msg91';
 import { clearStopped, markStopped } from './sends';
 import { findConsent, isOptedOut, isVerified, listConsents, readRegistrations, saveConsent, setOptOut, setVerified, updateConsent, type ConsentRow } from './store';
-import { BUTTONS, consentText, LANGUAGE_BUTTONS, parseTypedMobile, REPLIES } from './text';
+import { BUTTONS, commandOf, consentText, LANGUAGE_BUTTONS, parseTypedMobile, REPLIES } from './text';
 
 const MAX_REPEATS = 3;
 const MAX_OTHER_NUMBERS = 3;
@@ -111,10 +111,47 @@ async function mirrorStop(change: () => Promise<void>): Promise<void> {
   await change().catch(error => console.error('[whatsapp] Could not update the send-time STOP list:', error));
 }
 
+/**
+ * START or RESUME from a phone that stopped: undoes what STOP did. A reader who had confirmed is put back as
+ * they were. One who stopped before confirming is asked to confirm again, as consent is never made up for them.
+ * Returns false when nothing was stopped, which leaves the message to the content chat.
+ */
+async function resume(m: Messenger, from: string, mine: ConsentRow[], all: ConsentRow[]): Promise<boolean> {
+  const stopped = mine.filter(c => c.status === 'stopped');
+  await setOptOut(from, false);
+  await mirrorStop(() => clearStopped(from));
+  if (!stopped.length) return false;
+
+  // Numbers the STOP also blocked, unless another reader's own STOP still holds them
+  const held = (number: string) => all.some(c => c.status === 'stopped' && c.consentMobile === number && !stopped.includes(c));
+  for (const number of new Set(stopped.map(c => c.consentMobile))) {
+    if (number !== from && !held(number)) await mirrorStop(() => clearStopped(number));
+  }
+
+  let confirmed = false;
+  for (const c of stopped) {
+    if (c.acceptedAt) {
+      confirmed = true;
+      await saveConsent({ ...c, status: 'accepted' });
+      await setVerified(c.userId, c.registeredMobile, 'Yes');
+    } else {
+      await setVerified(c.userId, c.registeredMobile, 'No');
+    }
+  }
+  if (confirmed) {
+    await m.sendText(from, REPLIES.resumed);
+    return true;
+  }
+  await m.sendText(from, REPLIES.resumedPending);
+  for (const c of stopped) await sendTemplate(m, { ...c, status: 'sent' });
+  return true;
+}
+
 /** True when the consent conversation (or STOP) dealt with the message; false leaves it to the content chat. */
 export async function handleInbound(m: Messenger, msg: Inbound): Promise<boolean> {
   const text = msg.text.trim();
-  const stop = (msg.button || text).toLowerCase() === 'stop';
+  const command = commandOf(msg);
+  const stop = command === 'stop';
   // Recorded first: a number we no longer have a row for must still be able to opt out
   if (stop) {
     await mirrorStop(() => markStopped([msg.from]));
@@ -128,7 +165,14 @@ export async function handleInbound(m: Messenger, msg: Inbound): Promise<boolean
   // The registered phone can still answer after another number was given
   const mine = talking.length ? talking : all.filter(c => c.registeredMobile === msg.from);
   const row = mine[0];
-  if (!row) return stop;
+  // Said after the STOP is recorded, to the phone that sent it. A failed send must not undo the STOP
+  const confirmStop = () => m.sendText(msg.from, REPLIES.stopped).catch(error => console.error('[whatsapp] Could not confirm a STOP:', error));
+  if (!row) {
+    if (stop) await confirmStop();
+    // A START from a number with no record only undoes its own STOP
+    if (command === 'start') return resume(m, msg.from, [], all);
+    return stop;
+  }
   const fromRegistered = !talking.length;
 
   if (stop) {
@@ -141,8 +185,11 @@ export async function handleInbound(m: Messenger, msg: Inbound): Promise<boolean
       await saveConsent({ ...c, status: 'stopped' });
       await setVerified(c.userId, c.registeredMobile, 'Yes');
     }
+    await confirmStop();
     return true;
   }
+
+  if (command === 'start') return resume(m, msg.from, mine, all);
 
   if (tapped(msg, BUTTONS.same)) {
     await setOptOut(msg.from, false); // a confirm from this phone is a fresh opt-in

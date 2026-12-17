@@ -20,6 +20,11 @@ export const REPLIES: {
   askNumberAgain: string;
   numberSent: string;
   tryAgain: string;
+  stopped: string;
+  stopFailed: string;
+  resumed: string;
+  resumedPending: string;
+  startFailed: string;
   askLanguage: string;
   languageSaved: Record<Lang, string>;
 } = {
@@ -27,6 +32,11 @@ export const REPLIES: {
   askNumberAgain: 'That does not look like a mobile number. Please type the 10 digits again.',
   numberSent: 'Thank you. We have sent a confirmation message to that number. Please confirm it there.',
   tryAgain: 'Sorry, something went wrong on our side. Please try again in a minute.',
+  stopped: 'You have been unsubscribed. We will not send you any more messages from the Cancer Education & Support Program. Reply START at any time to receive them again.',
+  stopFailed: 'Sorry, we could not confirm your STOP request. Please send STOP again.',
+  resumed: 'Welcome back. You will receive messages from the Cancer Education & Support Program again. Reply STOP at any time to stop them.',
+  resumedPending: 'Welcome back. Please confirm your number on the message below to start receiving messages again.',
+  startFailed: 'Sorry, we could not restart your messages. Please send START again.',
   askLanguage: 'Please select your preferred language.',
   languageSaved: {
     en: 'Thank you. We will send your messages in English.',
@@ -34,6 +44,13 @@ export const REPLIES: {
     gu: 'આભાર. તમારા સંદેશા ગુજરાતીમાં મોકલવામાં આવશે.',
   },
 };
+
+/** The words a reader can send to stop or restart the messages, in any case. A button tap is not a command. */
+export function commandOf(msg: { button: string; text: string }): 'stop' | 'start' | null {
+  const word = (msg.button || msg.text).trim().toLowerCase();
+  if (word === 'stop') return 'stop';
+  return word === 'start' || word === 'resume' ? 'start' : null;
+}
 
 /**
  * A mobile number typed by the reader, as 10 digits, or null. Deliberately stricter than

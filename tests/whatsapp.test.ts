@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { BUTTONS, consentText, LANGUAGE_BUTTONS, parseTypedMobile, REPLIES } from '@/lib/whatsapp/text';
-import { isVerified, listConsents, readRegistrations, saveConsent, setVerified, type ConsentRow } from '@/lib/whatsapp/store';
+import { isOptedOut, isVerified, listConsents, readRegistrations, saveConsent, setVerified, type ConsentRow } from '@/lib/whatsapp/store';
 import { POST as checkUser } from '@/app/api/check-user/route';
 import { POST as register } from '@/app/api/register/route';
 import { POST as webhook } from '@/app/api/whatsapp/webhook/route';
@@ -225,6 +225,96 @@ describe('the consent conversation', () => {
     expect(await ask()).toBe('skipped');
   });
 
+  it('tells the sender their STOP was recorded, once per STOP', async () => {
+    await ask();
+    chat.sent.length = 0;
+    await say(MINE, 'STOP');
+    expect(chat.sent).toEqual([['text', MINE, REPLIES.stopped]]);
+    await say(MINE, 'stop');
+    expect(chat.sent).toHaveLength(2);
+  });
+
+  it('tells a number we have no record of that its STOP was recorded', async () => {
+    await say('9900099999', 'STOP');
+    expect(chat.sent).toEqual([['text', '9900099999', REPLIES.stopped]]);
+  });
+
+  it('confirms to the phone that sent STOP, not to the number content goes to', async () => {
+    await ask();
+    await tap(MINE, 'CONSENT_OTHER');
+    await say(MINE, OTHER);
+    chat.sent.length = 0;
+    await say(MINE, 'STOP');
+    expect(chat.sent).toEqual([['text', MINE, REPLIES.stopped]]);
+  });
+
+  it('still records the STOP when the confirmation cannot be sent', async () => {
+    await ask();
+    const broken: Messenger = { ...chat.m, sendText: () => Promise.reject(new Error('MSG91')) };
+    await expect(handleInbound(broken, { from: MINE, text: 'STOP', button: '' })).resolves.toBe(true);
+    expect((await consent()).status).toBe('stopped');
+  });
+
+  describe('START and RESUME', () => {
+    const accepted = async (language = 'LANG_HI') => {
+      await ask();
+      await tap(MINE, 'CONSENT_SAME');
+      await tap(MINE, language);
+    };
+
+    it.each(['START', 'resume', ' Start '])('puts back a stopped reader who had confirmed, keeping their language (%s)', async word => {
+      await accepted();
+      const { acceptedAt } = await consent();
+      await say(MINE, 'STOP');
+      expect(await isOptedOut(MINE)).toBe(true);
+      chat.sent.length = 0;
+      expect(await say(MINE, word)).toBe(true);
+      expect(await consent()).toMatchObject({ status: 'accepted', language: 'hi', acceptedAt });
+      expect(await isOptedOut(MINE)).toBe(false);
+      expect(verified()).toBe('Yes');
+      expect(chat.sent).toEqual([['text', MINE, REPLIES.resumed]]);
+    });
+
+    it('asks for the confirmation again from a reader who stopped before confirming', async () => {
+      await ask();
+      await say(MINE, 'STOP');
+      chat.sent.length = 0;
+      await say(MINE, 'START');
+      // Consent is never made up for someone who did not give it: they confirm on the new message
+      expect(await consent()).toMatchObject({ status: 'sent', acceptedAt: '' });
+      expect(chat.sent).toEqual([['text', MINE, REPLIES.resumedPending], ['template', MINE, 'Ravi']]);
+      expect(verified()).toBe('No');
+      expect(await isOptedOut(MINE)).toBe(false);
+    });
+
+    it('lets the registered phone resume content that goes to another number', async () => {
+      await ask();
+      await tap(MINE, 'CONSENT_OTHER');
+      await say(MINE, OTHER);
+      await tap(OTHER, 'CONSENT_SAME');
+      await say(MINE, 'STOP');
+      expect((await consent()).status).toBe('stopped');
+      await say(MINE, 'START');
+      expect(await consent()).toMatchObject({ status: 'accepted', consentMobile: OTHER, registeredMobile: MINE });
+    });
+
+    it('leaves a reader who is not stopped to the content chat', async () => {
+      await accepted();
+      chat.sent.length = 0;
+      expect(await say(MINE, 'START')).toBe(false);
+      expect(chat.sent).toEqual([]);
+      expect((await consent()).status).toBe('accepted');
+    });
+
+    it('does nothing for a number we have no record of, and clears its own STOP', async () => {
+      await say('9900099999', 'STOP');
+      chat.sent.length = 0;
+      expect(await say('9900099999', 'START')).toBe(false);
+      expect(await isOptedOut('9900099999')).toBe(false);
+      expect(chat.sent).toEqual([]);
+    });
+  });
+
   it('lets a stopped user opt in again by confirming', async () => {
     await ask();
     await say(MINE, 'STOP');
@@ -329,7 +419,8 @@ describe('the consent conversation', () => {
   it('records a STOP from an unknown number, and does not message it later', async () => {
     await say(MINE, 'stop');
     expect(await ask()).toBe('skipped');
-    expect(chat.sent).toEqual([]);
+    // Only the confirmation of the STOP itself: no consent template follows
+    expect(chat.sent).toEqual([['text', MINE, REPLIES.stopped]]);
     expect(verified()).toBe('Yes');
   });
 
@@ -644,12 +735,16 @@ describe('the app and WhatsApp', () => {
     expect(textsSent()).toEqual([REPLIES.tryAgain]);
   });
 
-  it('sends nothing back to someone who sent STOP, even when the reply fails', async () => {
+  it.each([
+    ['STOP', REPLIES.stopFailed],
+    ['start', REPLIES.startFailed],
+    ['Resume', REPLIES.startFailed],
+  ])('says so when a %s could not be recorded, so the reader sends it again', async (word, expected) => {
     await login();
     posts.length = 0;
     fakeSheet.down = true;
-    expect((await hook({ ...confirm, button: '', text: 'STOP' })).status).toBe(200);
-    expect(posts).toEqual([]);
+    expect((await hook({ ...confirm, button: '', text: word })).status).toBe(200);
+    expect(textsSent()).toEqual([expected]);
   });
 
   it('still answers 200 when the apology cannot be sent either', async () => {

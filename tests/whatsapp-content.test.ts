@@ -482,6 +482,13 @@ describe('the daily run', () => {
     expect(m.sent.map(x => x.to)).toEqual([READER]);
   });
 
+  it('sends to a reader again after STOP and then START', async () => {
+    await handleInbound(chatMessenger().m, msg({ text: 'STOP' }));
+    expect((await run('01')).sent).toEqual([]);
+    await handleInbound(chatMessenger().m, msg({ text: 'START' }));
+    expect((await run('08')).sent).toEqual([`${READER} en|Heading 1|first/p1?lang=en`]);
+  });
+
   it('does not let one person’s STOP block another reader’s number', async () => {
     await second();
     // The first reader names that number as their "other number", then sends STOP from their own phone
