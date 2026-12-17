@@ -461,7 +461,7 @@ describe('MSG91 requests', () => {
 
   it('sends text in the address, encoded', async () => {
     await msg91Messenger(CONFIG).sendText('9900011111', 'धन्यवाद & more');
-    expect(calls[0].url.origin + calls[0].url.pathname).toBe('https://control.msg91.com/api/v5/whatsapp/whatsapp-outbound-message');
+    expect(calls[0].url.origin + calls[0].url.pathname).toBe('https://control.msg91.com/api/v5/whatsapp/whatsapp-outbound-message/');
     expect(Object.fromEntries(calls[0].url.searchParams)).toEqual({
       integrated_number: '919000000000', recipient_number: '919900011111', content_type: 'text', text: 'धन्यवाद & more',
     });
@@ -470,6 +470,8 @@ describe('MSG91 requests', () => {
 
   it('sends reply buttons with their ids', async () => {
     await msg91Messenger(CONFIG).sendButtons('9900011111', 'Pick', [{ id: 'LANG_EN', label: 'English' }]);
+    // MSG91 answers HTTP 308 to the address without its trailing slash, and the message is never sent
+    expect(calls[0].url.href).toBe('https://control.msg91.com/api/v5/whatsapp/whatsapp-outbound-message/');
     expect(sent()).toEqual({
       recipient_number: '919900011111',
       integrated_number: '919000000000',

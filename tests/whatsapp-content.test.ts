@@ -373,7 +373,7 @@ describe('content over MSG91', () => {
       { id: 'CH:first', title: 'First', description: '' },
       { id: 'MORE:CH:1', title: 'More', description: 'd' },
     ]);
-    expect(calls[0].url.href).toBe('https://control.msg91.com/api/v5/whatsapp/whatsapp-outbound-message');
+    expect(calls[0].url.href).toBe('https://control.msg91.com/api/v5/whatsapp/whatsapp-outbound-message/');
     expect(JSON.parse(calls[0].body)).toEqual({
       recipient_number: `91${READER}`,
       integrated_number: '919000000000',

@@ -4,7 +4,8 @@ import type { Inbound, Messenger, Msg91Config } from './messenger';
 import { BUTTONS, LANGUAGE_BUTTONS, parseTypedMobile } from './text';
 
 const TEMPLATE_URL = 'https://api.msg91.com/api/v5/whatsapp/whatsapp-outbound-message/bulk/';
-const SESSION_URL = 'https://control.msg91.com/api/v5/whatsapp/whatsapp-outbound-message';
+// The trailing slash matters: without it MSG91 answers HTTP 308 and the message is never sent
+const SESSION_URL = 'https://control.msg91.com/api/v5/whatsapp/whatsapp-outbound-message/';
 // Login and registration wait for the send, so it must not hang
 const TIMEOUT_MS = 5000;
 
