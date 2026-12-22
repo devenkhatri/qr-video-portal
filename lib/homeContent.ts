@@ -17,6 +17,8 @@ export interface HomeCopy {
   audiences: { icon: string; title: string; program: string; text: string; accent: string }[];
   highlightsTitle: string;
   highlights: string[];
+  /** Expandable list of every chapter and point title. */
+  outline: { title: string; show: string; hide: string; expandAll: string; collapseAll: string };
   impactLabel: string;
   journeyTitle: string;
   journeyText: string;
@@ -85,6 +87,7 @@ const en: HomeCopy = {
     },
   ]),
   highlightsTitle: 'Program highlights',
+  outline: { title: 'What you will find in the guidebook', show: 'Show all chapters', hide: 'Hide chapters', expandAll: 'Expand all', collapseAll: 'Collapse all' },
   highlights: [
     'Designed by oncologists, so the content is authentic',
     'Multiple local languages, easy for everyone to understand',
@@ -152,6 +155,7 @@ const hi: HomeCopy = {
     },
   ]),
   highlightsTitle: 'प्रोग्राम की खास बातें',
+  outline: { title: 'गाइडबुक में आपको क्या मिलेगा', show: 'सभी अध्याय देखें', hide: 'अध्याय छिपाएँ', expandAll: 'सब खोलें', collapseAll: 'सब बंद करें' },
   highlights: [
     'कैंसर विशेषज्ञों का तैयार किया हुआ, इसलिए जानकारी भरोसेमंद है',
     'कई स्थानीय भाषाएँ, सबके लिए समझने में आसान',
@@ -217,6 +221,7 @@ const gu: HomeCopy = {
     },
   ]),
   highlightsTitle: 'પ્રોગ્રામની ખાસ વાતો',
+  outline: { title: 'ગાઇડબુકમાં તમને શું મળશે', show: 'બધા પ્રકરણો જુઓ', hide: 'પ્રકરણો છુપાવો', expandAll: 'બધું ખોલો', collapseAll: 'બધું બંધ કરો' },
   highlights: [
     'કેન્સર નિષ્ણાતોએ તૈયાર કરેલો, એટલે માહિતી ભરોસાપાત્ર છે',
     'ઘણી સ્થાનિક ભાષાઓ, બધા માટે સમજવામાં સરળ',

@@ -256,6 +256,29 @@ export async function getChapters(lang: Lang): Promise<Chapter[]> {
   return chapters.map(c => toChapter(c, points, lang));
 }
 
+/** Titles only: every visible chapter with its visible point headings, for the public homepage. */
+export interface OutlineChapter {
+  id: string;
+  order: number;
+  icon: string;
+  title: string;
+  points: { id: string; heading: string }[];
+}
+
+export async function getOutline(lang: Lang): Promise<OutlineChapter[]> {
+  const { chapters, points } = await getGuideData();
+  return chapters.map(c => ({
+    id: c.id,
+    order: c.order,
+    icon: c.icon,
+    title: pick(c.titles, lang) || c.id,
+    points: points
+      .filter(p => p.chapterId === c.id)
+      .map(p => ({ id: p.id, heading: pick(p.headings, lang) }))
+      .filter(p => p.heading),
+  }));
+}
+
 export async function getChapterWithPoints(
   chapterId: string,
   lang: Lang

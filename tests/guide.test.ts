@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import fallback from '@/data/guide.json';
-import { getAnswerKey, getChapters, getChapterWithPoints, getPointPage, invalidateGuideCache } from '@/lib/guide';
+import { getAnswerKey, getChapters, getOutline, getChapterWithPoints, getPointPage, invalidateGuideCache } from '@/lib/guide';
 import { normalizeImageUrl, optimizedImageSrc } from '@/lib/imageUrl';
 import { resolveLang } from '@/lib/languages';
 import { loadProgress, markPointRead, saveQuizResult, setLastVisited } from '@/lib/progress';
@@ -14,6 +14,19 @@ describe('guide content', () => {
   it('lists visible chapters in order with visible point counts', async () => {
     const chapters = await getChapters('en');
     expect(chapters.map(c => [c.id, c.pointCount])).toEqual([['first', 2], ['second', 1]]);
+  });
+
+  it('outlines visible chapters and points as titles only, in order', async () => {
+    expect(await getOutline('en')).toEqual([
+      { id: 'first', order: 1, icon: 'A', title: 'First', points: [{ id: 'p1', heading: 'Heading 1' }, { id: 'p2', heading: 'Heading 2' }] },
+      { id: 'second', order: 2, icon: 'B', title: 'Second', points: [{ id: 's1', heading: 'S1' }] },
+    ]);
+  });
+
+  it('outline follows the language and falls back per title', async () => {
+    const hi = await getOutline('hi');
+    expect(hi[0].title).toBe('પહેલું'); // no Hindi title: falls back
+    expect(hi[1]).toMatchObject({ title: 'दूसरा', points: [{ heading: 'ब' }] });
   });
 
   it('falls back to another language for text when one is missing', async () => {

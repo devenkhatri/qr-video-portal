@@ -6,6 +6,8 @@ import { sessionOptions, SessionData } from '@/lib/session';
 import { homeCopy, introVideoId } from '@/lib/settingKeys';
 import { getSettings } from '@/lib/settings';
 import IntroVideo from '@/components/IntroVideo';
+import ChapterOutline from '@/components/ChapterOutline';
+import { getOutline } from '@/lib/guide';
 import { getRequestLang } from '@/lib/langServer';
 import SiteHeader from '@/components/SiteHeader';
 import SiteFooter from '@/components/SiteFooter';
@@ -33,6 +35,7 @@ export default async function HomePage({ searchParams }: HomePageProps) {
   const lang = await getRequestLang(langParam);
   const settings = await getSettings();
   const copy = homeCopy(lang, settings);
+  const outline = await getOutline(lang);
   const videoId = introVideoId(settings, lang);
   const cookieStore = await cookies();
   const session = await getIronSession<SessionData>(cookieStore, sessionOptions);
@@ -72,6 +75,13 @@ export default async function HomePage({ searchParams }: HomePageProps) {
             ))}
           </ul>
         </section>
+
+        {/* Everything the guidebook covers: titles only, read-only (DRNT-41) */}
+        {outline.length > 0 && (
+          <section className={styles.container} aria-labelledby="outline-title">
+            <ChapterOutline chapters={outline} lang={lang} copy={copy.outline} />
+          </section>
+        )}
 
         {/* 4. Who it is for */}
         <section className={styles.container} aria-labelledby="who-title">
