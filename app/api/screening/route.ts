@@ -1,7 +1,8 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { getSheetsClient, SHEET_ID, RANGES } from '@/lib/sheets';
 import { normalizeMobile } from '@/lib/mobile';
-import { scoreAnswers, serializeAnswers, SCREENING_QUESTIONS } from '@/lib/screening';
+import { scoreAnswers, serializeAnswers } from '@/lib/screening';
+import { getScreeningConfig } from '@/lib/screeningConfig';
 import { screeningFromRow, setScreeningCookies } from '@/lib/screeningSheet';
 
 export const dynamic = 'force-dynamic';
@@ -70,15 +71,16 @@ export async function POST(req: NextRequest) {
     const { uid, mobile } = identity(req);
     if (!uid || !mobile) return NextResponse.json({ error: 'Not registered' }, { status: 401 });
 
+    const config = await getScreeningConfig();
     const body = await req.json().catch(() => ({}));
     const raw = (body?.answers ?? {}) as Record<string, unknown>;
     const answers: Record<number, boolean> = {};
-    for (const q of SCREENING_QUESTIONS) {
+    for (const q of config.questions) {
       const v = raw[String(q.id)];
       if (typeof v === 'boolean') answers[q.id] = v;
     }
 
-    const result = scoreAnswers(answers);
+    const result = scoreAnswers(answers, config);
     if (!result) return NextResponse.json({ error: 'Please answer every question' }, { status: 400 });
 
     const screening = { ...result, at: new Date().toISOString() };
@@ -92,7 +94,7 @@ export async function POST(req: NextRequest) {
         spreadsheetId: SHEET_ID,
         range: `registrations!N${rowNumber}:Q${rowNumber}`,
         valueInputOption: 'RAW',
-        requestBody: { values: [[screening.score, screening.band, screening.at, serializeAnswers(answers)]] },
+        requestBody: { values: [[screening.score, screening.band, screening.at, serializeAnswers(answers, config.questions)]] },
       });
     }
 

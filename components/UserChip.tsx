@@ -7,7 +7,8 @@ import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { getClientCookie, getClientTextCookie } from '@/lib/mobile';
 import { IDENTITY_CHANGED_EVENT } from '@/lib/useRegistrationGate';
-import { BANDS, SCREENING_COOKIES, SCREENING_UI } from '@/lib/screening';
+import { SCREENING_COOKIES, SCREENING_UI } from '@/lib/screening';
+import { useScreeningClientConfig } from '@/lib/screeningClientConfig';
 import { readScreeningState, SCREENING_UPDATED_EVENT, type ScreeningState } from '@/lib/useScreeningStatus';
 import { USER_TYPES, regStrings } from '@/lib/registrationStrings';
 import styles from './UserChip.module.css';
@@ -38,6 +39,7 @@ export default function UserChip({ lang = 'en' }: { lang?: Lang }) {
   const pathname = usePathname();
   const t = TEXT[lang];
   const s = SCREENING_UI[lang];
+  const { bandCopy } = useScreeningClientConfig();
 
   useEffect(() => {
     // Re-read on mount, after signing in on this page, and when the role/score is restored from the Sheet
@@ -131,7 +133,7 @@ export default function UserChip({ lang = 'en' }: { lang?: Lang }) {
                   onClick={() => setOpen(false)}
                 >
                   <span className={styles.bandDot} aria-hidden="true" />
-                  <span className={styles.resultText}>{s.menuScore(screening.score, BANDS[screening.band][lang].title)}</span>
+                  <span className={styles.resultText}>{s.menuScore(screening.score, bandCopy[screening.band][lang].title)}</span>
                   <svg className={styles.resultChevron} width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
                     <path d="m9 18 6-6-6-6" />
                   </svg>

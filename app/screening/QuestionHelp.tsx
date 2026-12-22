@@ -9,7 +9,7 @@ import type { Lang } from '@/lib/languages';
 import styles from './screening.module.css';
 
 /**
- * The guide's own pictures for this question (a swipeable strip, tap to enlarge) followed by the
+ * The question's video (if any), its pictures (a swipeable strip, tap to enlarge), then the
  * explanation text. Both are always visible: a collapsed "Learn more" link got missed. The screen
  * renders this under the Yes/No buttons.
  */
@@ -20,6 +20,17 @@ export default function QuestionHelp({ lang, info }: { lang: Lang; info: Questio
 
   return (
     <div className={styles.help}>
+      {info.videoId && (
+        <div className={styles.video}>
+          <iframe
+            src={`https://www.youtube-nocookie.com/embed/${info.videoId}?rel=0&modestbranding=1&playsinline=1`}
+            title={label}
+            loading="lazy"
+            allow="accelerometer; encrypted-media; gyroscope; picture-in-picture"
+            allowFullScreen
+          />
+        </div>
+      )}
       {info.images.length > 0 && (
         <>
           <div className={styles.helpStrip}>

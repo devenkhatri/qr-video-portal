@@ -30,4 +30,8 @@ export const RANGES = {
   quiz: 'quiz!A:M',
   quizAttempts: 'quiz_attempts!A:K',
   settings: 'settings!A:C',
+  screeningQuestions: 'screening_questions!A:Z',
+  screeningBands: 'screening_bands!A:Z',
+  screeningTests: 'screening_tests!A:Z',
+  screeningSettings: 'screening_settings!A:C',
 } as const;

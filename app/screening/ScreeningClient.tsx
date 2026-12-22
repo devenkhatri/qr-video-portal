@@ -13,13 +13,13 @@ import { markScreeningPrompted, readScreeningState, syncScreeningFromServer } fr
 import { STRINGS } from '@/lib/strings';
 import type { Lang } from '@/lib/languages';
 import {
-  BANDS,
-  RECOMMENDED_TESTS,
-  SCREENING_QUESTIONS,
   SCREENING_UI,
   type Band,
+  type BandCopyMap,
   type IntroVideo,
   type QuestionInfo,
+  type RecommendedTestsByLang,
+  type ScreeningQuestion,
 } from '@/lib/screening';
 import styles from './screening.module.css';
 
@@ -35,13 +35,16 @@ const LOCALE: Record<Lang, string> = { gu: 'gu-IN', hi: 'hi-IN', en: 'en-IN' };
 
 interface Props {
   lang: Lang;
+  questions: ScreeningQuestion[];
+  bandCopy: BandCopyMap;
+  tests: RecommendedTestsByLang;
   introVideos: IntroVideo[];
   questionInfo: Record<number, QuestionInfo>;
   isAdmin: boolean;
   returnTo: string;
 }
 
-export default function ScreeningClient({ lang, introVideos, questionInfo, isAdmin, returnTo }: Props) {
+export default function ScreeningClient({ lang, questions, bandCopy, tests, introVideos, questionInfo, isAdmin, returnTo }: Props) {
   const gate = useRegistrationGate();
   const t = SCREENING_UI[lang];
   const [phase, setPhase] = useState<Phase>('loading');
@@ -67,11 +70,11 @@ export default function ScreeningClient({ lang, introVideos, questionInfo, isAdm
         setPhase(p => (p === 'loading' || p === 'intro' ? 'result' : p));
       } else {
         // Left half way last time: continue at the next unanswered question instead of the intro
-        const draft = draftChecked.current ? {} : loadDraft(gate.userId);
+        const draft = draftChecked.current ? {} : loadDraft(gate.userId, Date.now(), questions);
         draftChecked.current = true;
         if (Object.keys(draft).length > 0) {
           setAnswers(draft);
-          setIndex(resumeIndex(draft));
+          setIndex(resumeIndex(draft, questions));
           setPhase(p => (p === 'loading' ? 'question' : p));
         } else {
           setPhase(p => (p === 'loading' ? 'intro' : p));
@@ -90,7 +93,7 @@ export default function ScreeningClient({ lang, introVideos, questionInfo, isAdm
     return () => {
       cancelled = true;
     };
-  }, [gate.state, gate.userId]);
+  }, [gate.state, gate.userId, questions]);
 
   const header = (
     <SiteHeader lang={lang} isAdmin={isAdmin} back={{ href: returnTo, label: STRINGS[lang].chapters, icon: 'chapters' }} />
@@ -159,18 +162,18 @@ export default function ScreeningClient({ lang, introVideos, questionInfo, isAdm
   };
 
   const answer = (value: boolean) => {
-    const q = SCREENING_QUESTIONS[index];
+    const q = questions[index];
     const next = { ...answers, [q.id]: value };
     setAnswers(next);
-    saveDraft(gate.userId, next);
-    if (index < SCREENING_QUESTIONS.length - 1) {
+    saveDraft(gate.userId, next, Date.now(), questions);
+    if (index < questions.length - 1) {
       setIndex(index + 1);
       // The explanation sits under the buttons, so the reader may have scrolled down
       window.scrollTo({ top: 0 });
     } else void submit(next);
   };
 
-  const total = SCREENING_QUESTIONS.length;
+  const total = questions.length;
 
   return (
     <>
@@ -224,15 +227,15 @@ export default function ScreeningClient({ lang, introVideos, questionInfo, isAdm
                 <span style={{ width: `${((index + 1) / total) * 100}%` }} />
               </div>
 
-              <h1 className={styles.question} key={index}>{SCREENING_QUESTIONS[index].text[lang]}</h1>
+              <h1 className={styles.question} key={index}>{questions[index].text[lang]}</h1>
 
               {error && <p className={styles.error} role="alert">{error}</p>}
 
               <div className={styles.choices}>
                 <button
                   type="button"
-                  className={`${styles.choice} ${styles.choiceYes} ${answers[SCREENING_QUESTIONS[index].id] === true ? styles.chosen : ''}`}
-                  aria-pressed={answers[SCREENING_QUESTIONS[index].id] === true}
+                  className={`${styles.choice} ${styles.choiceYes} ${answers[questions[index].id] === true ? styles.chosen : ''}`}
+                  aria-pressed={answers[questions[index].id] === true}
                   onClick={() => answer(true)}
                   disabled={phase === 'saving'}
                 >
@@ -241,8 +244,8 @@ export default function ScreeningClient({ lang, introVideos, questionInfo, isAdm
                 </button>
                 <button
                   type="button"
-                  className={`${styles.choice} ${styles.choiceNo} ${answers[SCREENING_QUESTIONS[index].id] === false ? styles.chosen : ''}`}
-                  aria-pressed={answers[SCREENING_QUESTIONS[index].id] === false}
+                  className={`${styles.choice} ${styles.choiceNo} ${answers[questions[index].id] === false ? styles.chosen : ''}`}
+                  aria-pressed={answers[questions[index].id] === false}
                   onClick={() => answer(false)}
                   disabled={phase === 'saving'}
                 >
@@ -254,8 +257,8 @@ export default function ScreeningClient({ lang, introVideos, questionInfo, isAdm
               {/* Right under the buttons: the explanation below can be long, and this must not scroll out of sight */}
               {phase === 'saving' && <p className={styles.status} role="status">{t.submitting}</p>}
 
-              {questionInfo[SCREENING_QUESTIONS[index].id] && (
-                <QuestionHelp key={SCREENING_QUESTIONS[index].id} lang={lang} info={questionInfo[SCREENING_QUESTIONS[index].id]} />
+              {questionInfo[questions[index].id] && (
+                <QuestionHelp key={questions[index].id} lang={lang} info={questionInfo[questions[index].id]} />
               )}
 
               {phase !== 'saving' && index > 0 && (
@@ -278,19 +281,19 @@ export default function ScreeningClient({ lang, introVideos, questionInfo, isAdm
               <div className={`${styles.scoreBox} ${styles[`band_${result.band}`]}`}>
                 <p className={styles.scoreLabel}>{t.yourScore}</p>
                 <p className={styles.score}>{result.score}</p>
-                <p className={styles.bandTitle}>{BANDS[result.band][lang].title}</p>
+                <p className={styles.bandTitle}>{bandCopy[result.band][lang].title}</p>
               </div>
 
               <section className={styles.section}>
                 <h2 className={styles.h2}>{t.whatNext}</h2>
-                <p className={styles.advice}>{BANDS[result.band][lang].advice}</p>
+                <p className={styles.advice}>{bandCopy[result.band][lang].advice}</p>
               </section>
 
               <section className={styles.section}>
                 <h2 className={styles.h2}>{t.testsTitle}</h2>
-                <p className={styles.who}>{RECOMMENDED_TESTS[lang].who}</p>
+                <p className={styles.who}>{tests[lang].who}</p>
                 <ul className={styles.tests}>
-                  {RECOMMENDED_TESTS[lang].tests.map(x => (
+                  {tests[lang].tests.map(x => (
                     <li key={x}>{x}</li>
                   ))}
                 </ul>
