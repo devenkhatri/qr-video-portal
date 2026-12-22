@@ -2,7 +2,7 @@
 
 import { Fragment, useCallback, useEffect, useMemo, useState } from 'react';
 import type { ScreeningRow, ScreeningSummary } from '@/app/api/admin/screening/route';
-import { SCREENING_QUESTIONS } from '@/lib/screening';
+import type { BandThresholds, ScreeningQuestion } from '@/lib/screening';
 import { IconAlert, IconCheck, IconChevron, IconHeart, IconUsers } from './icons';
 import ui from '../ui.module.css';
 import styles from './AnalyticsPanel.module.css';
@@ -16,23 +16,27 @@ const fmtDate = (iso: string) =>
   iso ? new Date(iso).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: '2-digit' }) : '—';
 
 type Filter = 'all' | 'doctor' | 'screen' | 'none';
-const FILTER_TITLE: Record<Filter, string> = {
-  all: 'All completed screenings',
-  doctor: 'High risk screenings (score 4 or more)',
-  screen: 'Medium risk screenings (score 1–3)',
-  none: 'No-risk screenings (score 0)',
-};
+
+/** The score ranges of the three bands, written from the cut-offs in the Sheet, e.g. screen "1–3". */
+function bandRanges({ screen, doctor }: BandThresholds) {
+  const range = (from: number, to: number) => (from === to ? `${from}` : `${from}–${to}`);
+  return {
+    none: screen <= 0 ? '—' : range(0, screen - 1),
+    screen: screen >= doctor ? '—' : range(screen, doctor - 1),
+    doctor: `${doctor}+`,
+  };
+}
 
 const rowKey = (r: ScreeningRow) => `${r.mobile}-${r.at}`;
 
-/** The 13 questions with the user's Yes/No. Yes answers are the risk factors, so they stand out. */
-function AnswersList({ answers }: { answers: Record<number, boolean> }) {
+/** Every question with the user's Yes/No. Yes answers are the risk factors, so they stand out. */
+function AnswersList({ answers, questions }: { answers: Record<number, boolean>; questions: ScreeningQuestion[] }) {
   if (Object.keys(answers).length === 0) {
     return <p className={styles.personMeta}>No saved answers for this result.</p>;
   }
   return (
     <ol className={styles.answers}>
-      {SCREENING_QUESTIONS.map(q => {
+      {questions.map(q => {
         const yes = answers[q.id];
         return (
           <li key={q.id} className={styles.answer}>
@@ -83,13 +87,20 @@ export default function ScreeningPanel({ refreshKey, onFetchingChange }: Props) 
   if (!data) return <p className={ui.empty}>Loading…</p>;
 
   const pending = Math.max(0, data.eligible - data.eligibleTaken);
+  const ranges = bandRanges(data.thresholds);
+  const filterTitle: Record<Filter, string> = {
+    all: 'All completed screenings',
+    doctor: `High risk screenings (score ${ranges.doctor.replace('+', ' or more')})`,
+    screen: `Medium risk screenings (score ${ranges.screen})`,
+    none: `No-risk screenings (score ${ranges.none})`,
+  };
   // Completed is the total; the three cards after it split it by risk, so they add up to it.
   // Each card is also the filter for the list below.
   const kpis = [
     { id: 'all' as Filter, label: 'Completed', value: data.taken, Icon: IconUsers, tone: '#4F9CF9' },
-    { id: 'doctor' as Filter, label: 'High risk · see a doctor (4+)', value: data.bands.doctor, Icon: IconAlert, tone: '#E74C3C' },
-    { id: 'screen' as Filter, label: 'Medium · get screened (1–3)', value: data.bands.screen, Icon: IconHeart, tone: '#F39C12' },
-    { id: 'none' as Filter, label: 'No risk (0)', value: data.bands.none, Icon: IconCheck, tone: '#2ECC71' },
+    { id: 'doctor' as Filter, label: `High risk · see a doctor (${ranges.doctor})`, value: data.bands.doctor, Icon: IconAlert, tone: '#E74C3C' },
+    { id: 'screen' as Filter, label: `Medium · get screened (${ranges.screen})`, value: data.bands.screen, Icon: IconHeart, tone: '#F39C12' },
+    { id: 'none' as Filter, label: `No risk (${ranges.none})`, value: data.bands.none, Icon: IconCheck, tone: '#2ECC71' },
   ];
 
   return (
@@ -130,7 +141,7 @@ export default function ScreeningPanel({ refreshKey, onFetchingChange }: Props) 
       </div>
 
       <section className={`${ui.card} ${styles.recent}`}>
-        <h3 className={ui.cardTitle}>{FILTER_TITLE[filter]}</h3>
+        <h3 className={ui.cardTitle}>{filterTitle[filter]}</h3>
         <p className={ui.cardSub}>Newest first. Tap a card above to change the list. Call high-risk people back to guide them to a doctor.</p>
         {shown.length === 0 ? (
           <p className={ui.empty}>No results for this filter.</p>
@@ -158,7 +169,7 @@ export default function ScreeningPanel({ refreshKey, onFetchingChange }: Props) 
                     <span className={`${styles.chev} ${openKey === rowKey(r) ? styles.chevOpen : ''}`}><IconChevron size={18} /></span>
                   </span>
                 </button>
-                {openKey === rowKey(r) && <AnswersList answers={r.answers} />}
+                {openKey === rowKey(r) && <AnswersList answers={r.answers} questions={data.questions} />}
               </li>
             ))}
           </ul>
@@ -198,7 +209,7 @@ export default function ScreeningPanel({ refreshKey, onFetchingChange }: Props) 
                       </tr>
                       {open && (
                         <tr>
-                          <td colSpan={8}><AnswersList answers={r.answers} /></td>
+                          <td colSpan={8}><AnswersList answers={r.answers} questions={data.questions} /></td>
                         </tr>
                       )}
                     </Fragment>

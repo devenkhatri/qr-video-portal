@@ -5,17 +5,30 @@ import type { RawPoint } from '@/types/guide';
  * Cancer self-screening ("કેન્સર નું સ્ક્રીનીંગ") from the foundation's brochure, page 2.
  * Gujarati is verbatim from the brochure; Hindi and English are drafts awaiting clinician review.
  * Scoring follows the brochure: Q1–3 "yes" = 1 point, Q4–13 "yes" = 4 points, "no" = 0.
+ *
+ * The questions below are the BUILT-IN set. The live set is read from the `screening_questions` and
+ * `screening_bands` tabs of the Google Sheet (lib/screeningConfig.ts) and these are used only when
+ * the tabs are missing or empty.
  */
 
 export type Band = 'none' | 'screen' | 'doctor';
 
 export interface ScreeningQuestion {
   id: number;
-  weight: 1 | 4;
+  /** Points added for a "yes". A whole number above 0; the brochure uses 1 and 4. */
+  weight: number;
   text: Record<Lang, string>;
+  /** Pictures for this question, per language (from the Sheet). Replace the guide point's pictures when present. */
+  images?: Partial<Record<Lang, string[]>>;
+  /** YouTube video id per language (from the Sheet). */
+  videos?: Partial<Record<Lang, string>>;
+  /** Guide point whose text and pictures "Learn more" shows under this question. */
+  pointId?: string;
+  /** Show only that point's pictures (its text is just a list of video names). */
+  imagesOnly?: boolean;
 }
 
-export const SCREENING_QUESTIONS: ScreeningQuestion[] = [
+const BASE_QUESTIONS: ScreeningQuestion[] = [
   {
     id: 1,
     weight: 1,
@@ -137,14 +150,14 @@ export const SCREENING_QUESTIONS: ScreeningQuestion[] = [
 
 /**
  * Chapter 2 points whose videos introduce the self-screening: one for men, one for women.
- * Read from the Sheet, so changing the video link there changes it here.
+ * Read from the Sheet, so changing the video link there changes it here. Which point each
+ * one is can be changed in the `screening_settings` tab; these are the built-in values.
  */
-export const SCREENING_INTRO_POINTS = [
-  { key: 'male', pointId: 'signs-self-check-10' },
-  { key: 'female', pointId: 'signs-self-check-3' },
-] as const;
+export const INTRO_VIDEO_KEYS = ['male', 'female'] as const;
+export type IntroVideoKey = (typeof INTRO_VIDEO_KEYS)[number];
+export type IntroPoints = Record<IntroVideoKey, string>;
+export const DEFAULT_INTRO_POINTS: IntroPoints = { male: 'signs-self-check-10', female: 'signs-self-check-3' };
 
-export type IntroVideoKey = (typeof SCREENING_INTRO_POINTS)[number]['key'];
 export interface IntroVideo {
   key: IntroVideoKey;
   id: string;
@@ -163,12 +176,14 @@ export function pickIntroVideo(
 }
 
 /**
+ * Built-in link from each question to the chapter 2 point that explains it. Copied onto the questions below;
+ * the live link is the `point_id` / `images_only` columns of the `screening_questions` tab.
  * Which chapter 2 point explains each question. "Learn more" under the question shows that
  * point's text and images, read from the Sheet. `imagesOnly` is for point 10, whose text is just
  * a list of video names and means nothing without the videos.
  * Q5-13 map one to one; Q1-4 are general, so they use the closest point (tobacco, weight loss, HPV / partners).
  */
-export const QUESTION_POINTS: Record<number, { pointId: string; imagesOnly?: boolean }> = {
+const BUILT_IN_QUESTION_POINTS: Record<number, { pointId: string; imagesOnly?: boolean }> = {
   1: { pointId: 'signs-self-check-10', imagesOnly: true }, // who should be screened, and which tests
   2: { pointId: 'signs-self-check-1' }, // tobacco / pan masala (oral cancer)
   3: { pointId: 'signs-self-check-3' }, // unprotected sex, oral sex, HPV
@@ -184,9 +199,14 @@ export const QUESTION_POINTS: Record<number, { pointId: string; imagesOnly?: boo
   13: { pointId: 'signs-self-check-9' }, // blood
 };
 
+/** The built-in questions, each with its guide point. Used when the `screening_questions` tab is missing or empty. */
+export const SCREENING_QUESTIONS: ScreeningQuestion[] = BASE_QUESTIONS.map(q => ({ ...q, ...BUILT_IN_QUESTION_POINTS[q.id] }));
+
 export interface QuestionInfo {
   text: string;
   images: string[];
+  /** YouTube id of this question's own video, from the Sheet. */
+  videoId?: string;
 }
 
 /** The reader's language for the point's text and images, else Gujarati (the source language). */
@@ -197,61 +217,82 @@ export function pickQuestionInfo(point: RawPoint | undefined, lang: Lang, images
   return text || images.length ? { text, images } : null;
 }
 
+/**
+ * What "Learn more" shows for a question: the pictures and video typed against the question in the Sheet
+ * (reader's language, else Gujarati), over the guide point's text and pictures. The question's own pictures
+ * replace the point's; a question with none keeps the point's. Null when there is nothing to show.
+ */
+export function questionInfoFor(question: ScreeningQuestion, fromPoint: QuestionInfo | null, lang: Lang): QuestionInfo | null {
+  const own = question.images?.[lang]?.length ? question.images[lang]! : question.images?.gu || [];
+  const videoId = question.videos?.[lang] || question.videos?.gu;
+  const images = own.length ? own : fromPoint?.images || [];
+  const text = fromPoint?.text || '';
+  if (!text && images.length === 0 && !videoId) return null;
+  return { text, images, ...(videoId ? { videoId } : {}) };
+}
+
 export const MAX_SCORE = SCREENING_QUESTIONS.reduce((s, q) => s + q.weight, 0);
 
 /** Roles that are asked to take the screening (values as stored in the Sheet). */
-export const SCREENING_ROLES = ['Normal Person', 'Relative of Patient'] as const;
+export const SCREENING_ROLES: readonly string[] = ['Normal Person', 'Relative of Patient'];
 
-export function needsScreening(role: string | null | undefined): boolean {
-  return SCREENING_ROLES.some(r => r === (role || '').trim());
+/** True when this role is asked to take the screening. `roles` comes from the Sheet; the built-in list is the default. */
+export function needsScreening(role: string | null | undefined, roles: readonly string[] = SCREENING_ROLES): boolean {
+  return roles.some(r => r === (role || '').trim());
 }
 
 export function isBand(v: unknown): v is Band {
   return v === 'none' || v === 'screen' || v === 'doctor';
 }
 
-export function bandFor(score: number): Band {
-  if (score <= 0) return 'none';
-  if (score < 4) return 'screen';
-  return 'doctor';
+export function bandFor(score: number, thresholds: BandThresholds = DEFAULT_THRESHOLDS): Band {
+  if (score >= thresholds.doctor) return 'doctor';
+  if (score >= thresholds.screen) return 'screen';
+  return 'none';
 }
 
 /**
  * Scores a full set of answers. Returns null unless every question has a yes/no answer,
  * so a partially filled form can never be saved as "low risk".
  */
-export function scoreAnswers(answers: Record<number, boolean>): { score: number; band: Band } | null {
+export function scoreAnswers(
+  answers: Record<number, boolean>,
+  config: ScreeningConfig = DEFAULT_SCREENING_CONFIG,
+): { score: number; band: Band } | null {
   let score = 0;
-  for (const q of SCREENING_QUESTIONS) {
+  for (const q of config.questions) {
     const a = answers[q.id];
     if (typeof a !== 'boolean') return null;
     if (a) score += q.weight;
   }
-  return { score, band: bandFor(score) };
+  return { score, band: bandFor(score, config.thresholds) };
 }
 
 /** Compact form for the Sheet: "1:Y,2:N,...". */
-export function serializeAnswers(answers: Record<number, boolean>): string {
-  return SCREENING_QUESTIONS.map(q => `${q.id}:${answers[q.id] ? 'Y' : 'N'}`).join(',');
+export function serializeAnswers(answers: Record<number, boolean>, questions: ScreeningQuestion[] = SCREENING_QUESTIONS): string {
+  return questions.map(q => `${q.id}:${answers[q.id] ? 'Y' : 'N'}`).join(',');
 }
 
 /** Inverse of serializeAnswers: "1:Y,2:N" -> { 1: true, 2: false }. Unknown or malformed parts are skipped. */
-export function parseAnswers(raw: string | undefined): Record<number, boolean> {
+export function parseAnswers(raw: string | undefined, questions: ScreeningQuestion[] = SCREENING_QUESTIONS): Record<number, boolean> {
   const out: Record<number, boolean> = {};
   for (const part of (raw || '').split(',')) {
     const [id, v] = part.trim().split(':');
     const n = parseInt(id, 10);
-    if (SCREENING_QUESTIONS.some(q => q.id === n) && (v === 'Y' || v === 'N')) out[n] = v === 'Y';
+    if (questions.some(q => q.id === n) && (v === 'Y' || v === 'N')) out[n] = v === 'Y';
   }
   return out;
 }
 
-interface BandCopy {
+export interface BandCopy {
   title: string;
   advice: string;
 }
 
-export const BANDS: Record<Band, Record<Lang, BandCopy>> = {
+export type BandCopyMap = Record<Band, Record<Lang, BandCopy>>;
+
+/** Built-in result wording; the live wording is the title_* / advice_* columns of the `screening_bands` tab. */
+export const BANDS: BandCopyMap = {
   none: {
     gu: { title: 'હાલમાં જોખમ નથી', advice: 'તમને કેન્સરને લગતા કોઈ જોખમ પરિબળ હાલમાં નથી. સારી જીવનશૈલી ચાલુ રાખો.' },
     hi: { title: 'अभी कोई जोखिम नहीं', advice: 'अभी आपमें कैंसर से जुड़ा कोई जोखिम कारक नहीं है। अच्छी जीवनशैली जारी रखें।' },
@@ -269,7 +310,14 @@ export const BANDS: Record<Band, Record<Lang, BandCopy>> = {
   },
 };
 
-export const RECOMMENDED_TESTS: Record<Lang, { who: string; tests: string[] }> = {
+export interface RecommendedTests {
+  who: string;
+  tests: string[];
+}
+export type RecommendedTestsByLang = Record<Lang, RecommendedTests>;
+
+/** Built-in list; the live one is the `screening_tests` tab plus the who_* rows of `screening_settings`. */
+export const RECOMMENDED_TESTS: RecommendedTestsByLang = {
   gu: {
     who: 'કોણે કરાવવા: 40 વર્ષથી વધુ ઉંમર / ફેમિલીમાં કોઈને કેન્સર / વ્યસન / કોઈ ચિહ્ન',
     tests: [
@@ -306,6 +354,40 @@ export const RECOMMENDED_TESTS: Record<Lang, { who: string; tests: string[] }> =
       'Abdominal cancers: Abdominal sonography',
     ],
   },
+};
+
+/**
+ * Lowest score that lands in each band. Below `screen` is "none".
+ * Built-in values follow the brochure: 0 = none, 1-3 = screen, 4 and above = doctor.
+ */
+export interface BandThresholds {
+  screen: number;
+  doctor: number;
+}
+
+/** Everything about screening that the Sheet can change. */
+export interface ScreeningConfig {
+  questions: ScreeningQuestion[];
+  thresholds: BandThresholds;
+  /** Result title and advice per band and language. */
+  bandCopy: BandCopyMap;
+  /** "Who should be tested" line and the list of tests, per language. */
+  tests: RecommendedTestsByLang;
+  /** Guide points whose videos introduce the screening. */
+  introPoints: IntroPoints;
+  /** Roles asked to take the screening. */
+  roles: string[];
+}
+
+export const DEFAULT_THRESHOLDS: BandThresholds = { screen: 1, doctor: 4 };
+
+export const DEFAULT_SCREENING_CONFIG: ScreeningConfig = {
+  questions: SCREENING_QUESTIONS,
+  thresholds: DEFAULT_THRESHOLDS,
+  bandCopy: BANDS,
+  tests: RECOMMENDED_TESTS,
+  introPoints: DEFAULT_INTRO_POINTS,
+  roles: [...SCREENING_ROLES],
 };
 
 interface ScreeningUi {

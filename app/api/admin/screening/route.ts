@@ -1,7 +1,8 @@
 import { NextResponse } from 'next/server';
 import { isAdminRequest } from '@/lib/adminAuth';
 import { getSheetsClient, SHEET_ID, RANGES } from '@/lib/sheets';
-import { needsScreening, parseAnswers, type Band } from '@/lib/screening';
+import { needsScreening, parseAnswers, type Band, type BandThresholds, type ScreeningQuestion } from '@/lib/screening';
+import { getScreeningConfig } from '@/lib/screeningConfig';
 import { COL, screeningFromRow } from '@/lib/screeningSheet';
 
 export const dynamic = 'force-dynamic';
@@ -27,6 +28,9 @@ export interface ScreeningSummary {
   bands: Record<Band, number>;
   /** Every completed result, newest first. The admin UI filters by band. */
   results: ScreeningRow[];
+  /** The live questions and band cut-offs (from the Sheet), so the screen labels answers and bands correctly. */
+  questions: ScreeningQuestion[];
+  thresholds: BandThresholds;
   isDemoData?: boolean;
 }
 
@@ -40,7 +44,10 @@ export async function GET() {
       return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
     }
 
+    const config = await getScreeningConfig();
     const empty: ScreeningSummary = {
+      questions: config.questions,
+      thresholds: config.thresholds,
       eligible: 0,
       eligibleTaken: 0,
       taken: 0,
@@ -61,7 +68,7 @@ export async function GET() {
     const summary = empty;
     for (const r of rows) {
       const s = screeningFromRow(r);
-      const eligible = needsScreening(r[9]);
+      const eligible = needsScreening(r[9], config.roles);
       if (eligible) summary.eligible++;
       if (!s) continue;
       summary.taken++;
@@ -75,7 +82,7 @@ export async function GET() {
         score: s.score,
         band: s.band,
         at: s.at,
-        answers: parseAnswers(r[COL.answers]),
+        answers: parseAnswers(r[COL.answers], config.questions),
       });
     }
     summary.results.sort((a, b) => (b.at || '').localeCompare(a.at || ''));

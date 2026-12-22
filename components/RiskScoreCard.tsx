@@ -2,7 +2,8 @@
 
 import Link from 'next/link';
 import type { Lang } from '@/lib/languages';
-import { BANDS, SCREENING_UI } from '@/lib/screening';
+import { SCREENING_UI } from '@/lib/screening';
+import { useScreeningClientConfig } from '@/lib/screeningClientConfig';
 import { useScreeningStatus } from '@/lib/useScreeningStatus';
 import styles from './RiskScoreCard.module.css';
 
@@ -14,6 +15,7 @@ const LOCALE: Record<Lang, string> = { gu: 'gu-IN', hi: 'hi-IN', en: 'en-IN' };
  */
 export default function RiskScoreCard({ lang }: { lang: Lang }) {
   const status = useScreeningStatus();
+  const { bandCopy } = useScreeningClientConfig();
   const t = SCREENING_UI[lang];
 
   if (!status.ready || !status.registered) return null;
@@ -53,7 +55,7 @@ export default function RiskScoreCard({ lang }: { lang: Lang }) {
         <span className={styles.label}>{t.riskTitle}</span>
         <span className={styles.result}>
           <strong className={styles.score}>{status.score}</strong>
-          <span className={styles.bandTitle}>{BANDS[band][lang].title}</span>
+          <span className={styles.bandTitle}>{bandCopy[band][lang].title}</span>
         </span>
       </span>
       {chevron}

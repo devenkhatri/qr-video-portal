@@ -3,6 +3,9 @@
 import { useEffect, useState } from 'react';
 import { getClientCookie, getClientTextCookie, setClientCookie } from './mobile';
 import { isBand, needsScreening, SCREENING_COOKIES, type Band } from './screening';
+import { getClientScreeningConfig, refreshClientScreeningConfig, SCREENING_UPDATED_EVENT } from './screeningClientConfig';
+
+export { SCREENING_UPDATED_EVENT };
 
 export interface ScreeningState {
   /** Cookies have been read (false during SSR and the first client render). */
@@ -41,7 +44,7 @@ export function readScreeningState(): ScreeningState {
   return {
     ready: true,
     registered,
-    applicable: registered && needsScreening(role),
+    applicable: registered && needsScreening(role, getClientScreeningConfig().roles),
     done,
     score: done ? score : null,
     band: done ? (bandRaw as Band) : null,
@@ -56,7 +59,6 @@ export function markScreeningPrompted() {
 }
 
 const SYNC_KEY = 'screening_synced';
-export const SCREENING_UPDATED_EVENT = 'screening-updated';
 
 /**
  * Asks the server (the Sheet) for this reader's role and saved screening, which also refreshes the cookies.
@@ -82,16 +84,21 @@ export function useScreeningStatus(): ScreeningState {
     const local = readScreeningState();
     setState(local);
 
+    // The roles asked to take the screening can be changed in the Sheet; re-read once the live ones arrive
+    let cancelled = false;
+    refreshClientScreeningConfig().then(changed => {
+      if (changed && !cancelled) setState(readScreeningState());
+    });
+
     const registered =
       getClientCookie('qr_user_registered') === 'true' || localStorage.getItem('user_registered') === 'true';
     const roleKnown = Boolean(getClientTextCookie('qr_user_role'));
     // Nothing to check if not registered, or if we already know the role and the result is saved
-    if (!registered || (roleKnown && (local.done || !local.applicable))) return;
+    if (!registered || (roleKnown && (local.done || !local.applicable))) return () => { cancelled = true; };
     // At most one Sheet lookup per browser session
-    if (sessionStorage.getItem(SYNC_KEY) === '1') return;
+    if (sessionStorage.getItem(SYNC_KEY) === '1') return () => { cancelled = true; };
     sessionStorage.setItem(SYNC_KEY, '1');
 
-    let cancelled = false;
     syncScreeningFromServer().then(ok => {
       if (ok && !cancelled) setState(readScreeningState());
     });
