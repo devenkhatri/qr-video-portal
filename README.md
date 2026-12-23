@@ -101,9 +101,9 @@ One row per point sent to a reader: mobile, user id and type, point, kind (`sche
 
 The `video_id` column holds a **chapter id** (chapter overview views) or a **point id** (point page views). The admin Chapters tab rolls point views up to their chapter.
 
-### `videos` (retired)
+### `archive_videos` (retired)
 
-The old per-video catalog is no longer read. The tab can stay in the sheet or be deleted.
+The old per-video catalog, formerly the `videos` tab. The app does not read or write it. It is hidden and protected, and is left out of the Supabase migration.
 
 ### `settings`
 
