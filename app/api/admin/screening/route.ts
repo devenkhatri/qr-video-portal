@@ -1,6 +1,6 @@
 import { NextResponse } from 'next/server';
 import { isAdminRequest } from '@/lib/adminAuth';
-import { getSheetsClient, SHEET_ID, RANGES } from '@/lib/sheets';
+import { getSheetsClient, isQuotaError, QUOTA_MESSAGE, SHEET_ID, RANGES } from '@/lib/sheets';
 import { needsScreening, parseAnswers, type Band, type BandThresholds, type ScreeningQuestion } from '@/lib/screening';
 import { getScreeningConfig } from '@/lib/screeningConfig';
 import { COL, screeningFromRow } from '@/lib/screeningSheet';
@@ -46,7 +46,7 @@ export async function GET() {
 
     const config = await getScreeningConfig();
     const empty: ScreeningSummary = {
-      questions: config.questions,
+      questions: config.allQuestions,
       thresholds: config.thresholds,
       eligible: 0,
       eligibleTaken: 0,
@@ -82,7 +82,7 @@ export async function GET() {
         score: s.score,
         band: s.band,
         at: s.at,
-        answers: parseAnswers(r[COL.answers], config.questions),
+        answers: parseAnswers(r[COL.answers], config.allQuestions),
       });
     }
     summary.results.sort((a, b) => (b.at || '').localeCompare(a.at || ''));
@@ -90,6 +90,7 @@ export async function GET() {
     return NextResponse.json(summary, { headers: { 'Cache-Control': 'no-store' } });
   } catch (error) {
     console.error('[admin/screening] Error:', error);
+    if (isQuotaError(error)) return NextResponse.json({ error: QUOTA_MESSAGE }, { status: 429 });
     return NextResponse.json({ error: 'Failed to load screening data' }, { status: 500 });
   }
 }

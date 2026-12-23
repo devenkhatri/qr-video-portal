@@ -49,7 +49,7 @@ function assertConfigured() {
   }
 }
 
-function colLetter(index: number): string {
+export function colLetter(index: number): string {
   let n = index;
   let s = '';
   do {
@@ -169,7 +169,7 @@ const stamp = (): Cells => ({ updated_at: new Date().toISOString() });
 
 // ---------- Validation ----------
 
-function cleanLangStrings(value: unknown, max: number, label: string): LangStrings {
+export function cleanLangStrings(value: unknown, max: number, label: string): LangStrings {
   const out = {} as LangStrings;
   for (const { code } of LANGUAGES) {
     const raw = (value as Record<string, unknown> | undefined)?.[code];
@@ -182,6 +182,34 @@ function cleanLangStrings(value: unknown, max: number, label: string): LangStrin
 
 function langName(code: Lang) {
   return LANGUAGES.find(l => l.code === code)?.english ?? code;
+}
+
+export function cleanVideoUrls(value: unknown): LangStrings {
+  const videoUrls = cleanLangStrings(value, LIMITS.url, 'Video link');
+  for (const { code } of LANGUAGES) {
+    if (videoUrls[code] && !extractYouTubeId(videoUrls[code])) {
+      throw new ContentError(`The ${langName(code)} video link is not a valid YouTube link.`);
+    }
+  }
+  return videoUrls;
+}
+
+export function cleanImageUrls(value: unknown, owner: string): LangImages {
+  const rawImages = (value ?? {}) as Record<string, unknown>;
+  const imageUrls = {} as LangImages;
+  for (const { code } of LANGUAGES) {
+    const list = Array.isArray(rawImages[code]) ? (rawImages[code] as unknown[]) : [];
+    const urls = list.map(u => (typeof u === 'string' ? u.trim() : '')).filter(Boolean);
+    const name = langName(code);
+    if (urls.length > LIMITS.images) throw new ContentError(`A ${owner} can have at most ${LIMITS.images} ${name} images.`);
+    for (const url of urls) {
+      if (!/^https?:\/\//i.test(url)) throw new ContentError(`${name} image link must start with http:// or https:// (${url.slice(0, 40)}…).`);
+      if (/[\s,]/.test(url)) throw new ContentError(`${name} image links cannot contain spaces or commas. Encode them or use another link.`);
+      if (url.length > LIMITS.url) throw new ContentError(`A ${name} image link is too long.`);
+    }
+    imageUrls[code] = urls;
+  }
+  return imageUrls;
 }
 
 export function cleanChapterInput(body: unknown): ChapterInput {
@@ -204,27 +232,8 @@ export function cleanPointInput(body: unknown): PointInput {
   const headings = cleanLangStrings(b.headings, LIMITS.heading, 'Heading');
   if (!LANGUAGES.some(l => headings[l.code])) throw new ContentError('Enter a heading in at least one language.');
 
-  const videoUrls = cleanLangStrings(b.videoUrls, LIMITS.url, 'Video link');
-  for (const { code } of LANGUAGES) {
-    if (videoUrls[code] && !extractYouTubeId(videoUrls[code])) {
-      throw new ContentError(`The ${langName(code)} video link is not a valid YouTube link.`);
-    }
-  }
-
-  const rawImages = (b.imageUrls ?? {}) as Record<string, unknown>;
-  const imageUrls = {} as LangImages;
-  for (const { code } of LANGUAGES) {
-    const list = Array.isArray(rawImages[code]) ? (rawImages[code] as unknown[]) : [];
-    const urls = list.map(u => (typeof u === 'string' ? u.trim() : '')).filter(Boolean);
-    const name = langName(code);
-    if (urls.length > LIMITS.images) throw new ContentError(`A point can have at most ${LIMITS.images} ${name} images.`);
-    for (const url of urls) {
-      if (!/^https?:\/\//i.test(url)) throw new ContentError(`${name} image link must start with http:// or https:// (${url.slice(0, 40)}…).`);
-      if (/[\s,]/.test(url)) throw new ContentError(`${name} image links cannot contain spaces or commas. Encode them or use another link.`);
-      if (url.length > LIMITS.url) throw new ContentError(`A ${name} image link is too long.`);
-    }
-    imageUrls[code] = urls;
-  }
+  const videoUrls = cleanVideoUrls(b.videoUrls);
+  const imageUrls = cleanImageUrls(b.imageUrls, 'point');
 
   return {
     chapterId,

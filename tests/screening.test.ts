@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { GET, POST } from '@/app/api/screening/route';
-import { bandFor, DEFAULT_SCREENING_CONFIG, needsScreening, parseAnswers, pickQuestionInfo, questionInfoFor, scoreAnswers, serializeAnswers, SCREENING_QUESTIONS, type Band } from '@/lib/screening';
+import { bandFor, DEFAULT_SCREENING_CONFIG, needsScreening, parseAnswers, pickQuestionInfo, questionInfoFor, scoreAnswers, serializeAnswers, SCREENING_QUESTIONS, SCREENING_UI, withCount, type Band } from '@/lib/screening';
 import type { RawPoint } from '@/types/guide';
 import type { ScreeningQuestion } from '@/lib/screening';
 import { clearDraft, DRAFT_MAX_AGE_MS, loadDraft, resumeIndex, saveDraft } from '@/lib/screeningDraft';
@@ -489,11 +489,16 @@ describe('result wording, tests, intro points and roles edited in the Sheet', ()
 describe('GET /api/screening/config', () => {
   beforeEach(() => invalidateScreeningConfigCache());
 
+  it('gives the number of questions that are on', async () => {
+    fakeSheet.seed('screening_questions', [['id', 'weight', 'text_en', 'active'], ['1', '1', 'A', ''], ['2', '1', 'B', 'FALSE']]);
+    expect((await getConfig().then(r => r.json())).questionCount).toBe(1);
+  });
+
   it('gives the wording and roles without personal data, and can be cached for a minute', async () => {
     fakeSheet.seed('screening_settings', [['key', 'value'], ['roles', 'Caregiver']]);
     const res = await getConfig();
     const body = await res.json();
-    expect(Object.keys(body).sort()).toEqual(['bandCopy', 'roles']);
+    expect(Object.keys(body).sort()).toEqual(['bandCopy', 'questionCount', 'roles']);
     expect(body.roles).toEqual(['Caregiver']);
     expect(body.bandCopy.doctor.en.title).toBe(DEFAULT_SCREENING_CONFIG.bandCopy.doctor.en.title);
     expect(res.headers.get('cache-control')).toBe('public, max-age=60');
@@ -519,7 +524,7 @@ describe('the wording and roles kept on the reader device', () => {
   const serve = (body: unknown, ok = true) => vi.fn(async () => ({ ok, json: async () => body }) as Response);
 
   it('uses the built-in wording and roles until the server has answered', () => {
-    expect(getClientScreeningConfig()).toEqual({ bandCopy: DEFAULT_SCREENING_CONFIG.bandCopy, roles: DEFAULT_SCREENING_CONFIG.roles });
+    expect(getClientScreeningConfig()).toEqual({ bandCopy: DEFAULT_SCREENING_CONFIG.bandCopy, roles: DEFAULT_SCREENING_CONFIG.roles, questionCount: 13 });
   });
 
   it('saves what the server says and reports that it changed', async () => {
@@ -550,8 +555,44 @@ describe('the wording and roles kept on the reader device', () => {
     expect(getClientScreeningConfig().roles).toEqual(['Caregiver']);
   });
 
+  it('shows the built-in count for a copy saved before the count existed', () => {
+    localStorage.setItem('screening_client_config_v1', JSON.stringify({ config: live, at: 1 }));
+    expect(getClientScreeningConfig().questionCount).toBe(13);
+  });
+
   it('survives damaged saved data', () => {
     localStorage.setItem('screening_client_config_v1', '{not json');
     expect(getClientScreeningConfig().roles).toEqual(DEFAULT_SCREENING_CONFIG.roles);
+  });
+});
+
+describe('switching a question off', () => {
+  const header = ['id', 'weight', 'text_en', 'active'];
+
+  it('leaves out a question that is off, unless asked for all of them', () => {
+    const rows = [header, ['1', '1', 'A', 'FALSE'], ['2', '1', 'B', 'TRUE']];
+    expect(parseQuestions(rows).map(q => q.id)).toEqual([2]);
+    expect(parseQuestions(rows, { includeOff: true }).map(q => q.id)).toEqual([1, 2]);
+  });
+
+  it('gives the config both the asked questions and all of them', async () => {
+    invalidateScreeningConfigCache();
+    fakeSheet.seed('screening_questions', [header, ['1', '1', 'A', 'FALSE'], ['2', '1', 'B', '']]);
+    const config = await getScreeningConfig();
+    expect(config.questions.map(q => q.id)).toEqual([2]);
+    expect(config.allQuestions.map(q => q.id)).toEqual([1, 2]);
+    // Saved answers to the question that is off are still read back
+    expect(parseAnswers('1:Y,2:N', config.allQuestions)).toEqual({ 1: true, 2: false });
+    invalidateScreeningConfigCache();
+  });
+});
+
+describe('the number of questions in the wording', () => {
+  it.each(['gu', 'hi', 'en'] as const)('is filled in for %s', lang => {
+    for (const text of [SCREENING_UI[lang].intro, SCREENING_UI[lang].bannerText]) {
+      expect(text).toContain('{count}');
+      expect(withCount(text, 7)).toContain('7');
+      expect(withCount(text, 7)).not.toMatch(/\{count\}|13/);
+    }
   });
 });

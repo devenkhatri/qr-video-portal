@@ -4,7 +4,8 @@ import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import type { Lang } from '@/lib/languages';
-import { SCREENING_UI } from '@/lib/screening';
+import { SCREENING_UI, withCount } from '@/lib/screening';
+import { useScreeningClientConfig } from '@/lib/screeningClientConfig';
 import { markScreeningPrompted, useScreeningStatus } from '@/lib/useScreeningStatus';
 import styles from './ScreeningBanner.module.css';
 
@@ -23,6 +24,7 @@ export function screeningHref(lang: Lang, returnTo?: string) {
  */
 export default function ScreeningBanner({ lang }: { lang: Lang }) {
   const status = useScreeningStatus();
+  const { questionCount } = useScreeningClientConfig();
   const router = useRouter();
   const t = SCREENING_UI[lang];
   const [href, setHref] = useState(() => screeningHref(lang));
@@ -44,7 +46,7 @@ export default function ScreeningBanner({ lang }: { lang: Lang }) {
       <span className={styles.icon} aria-hidden="true">🩺</span>
       <div className={styles.text}>
         <p className={styles.title}>{t.bannerTitle}</p>
-        <p className={styles.sub}>{t.bannerText}</p>
+        <p className={styles.sub}>{withCount(t.bannerText, questionCount)}</p>
       </div>
       <Link href={href} className={styles.cta}>{t.bannerCta}</Link>
     </aside>

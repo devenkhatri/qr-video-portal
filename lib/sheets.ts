@@ -35,3 +35,8 @@ export const RANGES = {
   screeningTests: 'screening_tests!A:Z',
   screeningSettings: 'screening_settings!A:C',
 } as const;
+
+/** Google allows about 60 reads a minute; past that every call fails with 429 until the minute is over. */
+export const isQuotaError = (error: unknown) => (error as { code?: unknown } | null)?.code === 429;
+
+export const QUOTA_MESSAGE = 'Google Sheets has reached its limit of reads per minute. Wait a minute, then press refresh.';

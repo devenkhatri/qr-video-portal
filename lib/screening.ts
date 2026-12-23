@@ -367,6 +367,8 @@ export interface BandThresholds {
 
 /** Everything about screening that the Sheet can change. */
 export interface ScreeningConfig {
+  /** Every question, including ones switched off, so saved answers can still be labelled. */
+  allQuestions: ScreeningQuestion[];
   questions: ScreeningQuestion[];
   thresholds: BandThresholds;
   /** Result title and advice per band and language. */
@@ -383,6 +385,7 @@ export const DEFAULT_THRESHOLDS: BandThresholds = { screen: 1, doctor: 4 };
 
 export const DEFAULT_SCREENING_CONFIG: ScreeningConfig = {
   questions: SCREENING_QUESTIONS,
+  allQuestions: SCREENING_QUESTIONS,
   thresholds: DEFAULT_THRESHOLDS,
   bandCopy: BANDS,
   tests: RECOMMENDED_TESTS,
@@ -431,7 +434,7 @@ interface ScreeningUi {
 export const SCREENING_UI: Record<Lang, ScreeningUi> = {
   gu: {
     title: 'કેન્સર સ્વ-તપાસ',
-    intro: 'ઘરે બેઠા 2 મિનિટમાં 13 સરળ પ્રશ્નોના હા/ના જવાબ આપો અને જાણો કે તમારે ટેસ્ટ કરાવવાની જરૂર છે કે નહીં.',
+    intro: 'ઘરે બેઠા 2 મિનિટમાં {count} સરળ પ્રશ્નોના હા/ના જવાબ આપો અને જાણો કે તમારે ટેસ્ટ કરાવવાની જરૂર છે કે નહીં.',
     videoNote: '',
     videoTitles: { male: 'પુરુષો માટે વિડીયો', female: 'મહિલાઓ માટે વિડીયો' },
     start: 'શરૂ કરો',
@@ -451,7 +454,7 @@ export const SCREENING_UI: Record<Lang, ScreeningUi> = {
     continueReading: 'વાંચવાનું ચાલુ રાખો',
     takenOn: d => `તપાસની તારીખ: ${d}`,
     bannerTitle: 'તમારી કેન્સર સ્વ-તપાસ બાકી છે',
-    bannerText: 'ફક્ત 13 હા/ના પ્રશ્નો, 2 મિનિટ.',
+    bannerText: 'ફક્ત {count} હા/ના પ્રશ્નો, 2 મિનિટ.',
     bannerCta: 'હમણાં કરો',
     menuScore: (s, b) => `સ્ક્રીનીંગ સ્કોર: ${s} — ${b}`,
     menuNotTaken: 'સ્વ-તપાસ બાકી છે',
@@ -466,7 +469,7 @@ export const SCREENING_UI: Record<Lang, ScreeningUi> = {
   },
   hi: {
     title: 'कैंसर स्व-जाँच',
-    intro: 'घर बैठे 2 मिनट में 13 आसान सवालों के हाँ/ना में जवाब दें और जानें कि आपको टेस्ट कराने की ज़रूरत है या नहीं।',
+    intro: 'घर बैठे 2 मिनट में {count} आसान सवालों के हाँ/ना में जवाब दें और जानें कि आपको टेस्ट कराने की ज़रूरत है या नहीं।',
     videoNote: 'ये वीडियो गुजराती में हैं।',
     videoTitles: { male: 'पुरुषों के लिए वीडियो', female: 'महिलाओं के लिए वीडियो' },
     start: 'शुरू करें',
@@ -486,7 +489,7 @@ export const SCREENING_UI: Record<Lang, ScreeningUi> = {
     continueReading: 'पढ़ना जारी रखें',
     takenOn: d => `जाँच की तारीख: ${d}`,
     bannerTitle: 'आपकी कैंसर स्व-जाँच बाकी है',
-    bannerText: 'सिर्फ़ 13 हाँ/ना सवाल, 2 मिनट।',
+    bannerText: 'सिर्फ़ {count} हाँ/ना सवाल, 2 मिनट।',
     bannerCta: 'अभी करें',
     menuScore: (s, b) => `स्क्रीनिंग स्कोर: ${s} — ${b}`,
     menuNotTaken: 'स्व-जाँच बाकी है',
@@ -501,7 +504,7 @@ export const SCREENING_UI: Record<Lang, ScreeningUi> = {
   },
   en: {
     title: 'Cancer self-screening',
-    intro: 'Answer 13 simple yes/no questions in 2 minutes at home and find out whether you should get tested.',
+    intro: 'Answer {count} simple yes/no questions in 2 minutes at home and find out whether you should get tested.',
     videoNote: 'These videos are in Gujarati.',
     videoTitles: { male: 'Video for men', female: 'Video for women' },
     start: 'Start',
@@ -521,7 +524,7 @@ export const SCREENING_UI: Record<Lang, ScreeningUi> = {
     continueReading: 'Continue reading',
     takenOn: d => `Taken on ${d}`,
     bannerTitle: 'Your cancer self-screening is pending',
-    bannerText: 'Just 13 yes/no questions, 2 minutes.',
+    bannerText: 'Just {count} yes/no questions, 2 minutes.',
     bannerCta: 'Take it now',
     menuScore: (s, b) => `Screening score: ${s} — ${b}`,
     menuNotTaken: 'Self-screening pending',
@@ -537,6 +540,9 @@ export const SCREENING_UI: Record<Lang, ScreeningUi> = {
 };
 
 /** Cookie names shared by the API, the status hook and sign-out. */
+/** Puts the live number of questions into wording such as `intro` and `bannerText`. */
+export const withCount = (text: string, count: number) => text.replace('{count}', String(count));
+
 export const SCREENING_COOKIES = {
   score: 'qr_screening_score',
   band: 'qr_screening_band',

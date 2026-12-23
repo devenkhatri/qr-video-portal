@@ -14,6 +14,7 @@ import { STRINGS } from '@/lib/strings';
 import type { Lang } from '@/lib/languages';
 import {
   SCREENING_UI,
+  withCount,
   type Band,
   type BandCopyMap,
   type IntroVideo,
@@ -150,6 +151,8 @@ export default function ScreeningClient({ lang, questions, bandCopy, tests, intr
         body: JSON.stringify({ answers: all, lang }),
       });
       const data = await res.json().catch(() => null);
+      // The questions changed while this reader was answering: reload, and the draft resumes at the new one
+      if (res.status === 400) return window.location.reload();
       if (!res.ok || !data?.screening) throw new Error(data?.error || 'failed');
       clearDraft();
       setResult(data.screening);
@@ -186,7 +189,7 @@ export default function ScreeningClient({ lang, questions, bandCopy, tests, intr
             <div className={styles.intro}>
               <span className={styles.badge} aria-hidden="true">🩺</span>
               <h1 className={styles.title}>{t.title}</h1>
-              <p className={styles.lead}>{t.intro}</p>
+              <p className={styles.lead}>{withCount(t.intro, questions.length)}</p>
               {introVideos.length > 0 && (
                 <>
                   {introVideos.map(v => (
