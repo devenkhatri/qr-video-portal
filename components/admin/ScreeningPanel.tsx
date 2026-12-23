@@ -3,6 +3,8 @@
 import { Fragment, useCallback, useEffect, useMemo, useState } from 'react';
 import type { ScreeningRow, ScreeningSummary } from '@/app/api/admin/screening/route';
 import type { BandThresholds, ScreeningQuestion } from '@/lib/screening';
+import ScreeningQuestions from './ScreeningQuestions';
+import questionStyles from './ScreeningQuestions.module.css';
 import { IconAlert, IconCheck, IconChevron, IconHeart, IconUsers } from './icons';
 import ui from '../ui.module.css';
 import styles from './AnalyticsPanel.module.css';
@@ -29,24 +31,22 @@ function bandRanges({ screen, doctor }: BandThresholds) {
 
 const rowKey = (r: ScreeningRow) => `${r.mobile}-${r.at}`;
 
-/** Every question with the user's Yes/No. Yes answers are the risk factors, so they stand out. */
+/**
+ * The questions the reader answered, with their Yes/No. Yes answers are the risk factors, so they stand out.
+ * Points per question are left out: weights can change later, and the saved score must not look wrong.
+ */
 function AnswersList({ answers, questions }: { answers: Record<number, boolean>; questions: ScreeningQuestion[] }) {
   if (Object.keys(answers).length === 0) {
     return <p className={styles.personMeta}>No saved answers for this result.</p>;
   }
   return (
     <ol className={styles.answers}>
-      {questions.map(q => {
-        const yes = answers[q.id];
-        return (
-          <li key={q.id} className={styles.answer}>
-            <span>{q.text.en}</span>
-            <strong className={yes ? styles.answerYes : styles.answerNo}>
-              {yes === undefined ? '—' : yes ? `${q.weight} ${q.weight === 1 ? 'pt' : 'pts'} · Yes` : 'No'}
-            </strong>
-          </li>
-        );
-      })}
+      {questions.filter(q => answers[q.id] !== undefined).map(q => (
+        <li key={q.id} className={styles.answer}>
+          <span>{q.text.en}</span>
+          <strong className={answers[q.id] ? styles.answerYes : styles.answerNo}>{answers[q.id] ? 'Yes' : 'No'}</strong>
+        </li>
+      ))}
     </ol>
   );
 }
@@ -54,7 +54,7 @@ function AnswersList({ answers, questions }: { answers: Record<number, boolean>;
 const BAND_LABEL = { none: 'No risk', screen: 'Get screened', doctor: 'See a doctor' } as const;
 
 /** Self-screening results from the registrations Sheet (columns N:Q). */
-export default function ScreeningPanel({ refreshKey, onFetchingChange }: Props) {
+function ScreeningResults({ refreshKey, onFetchingChange }: Props) {
   const [data, setData] = useState<ScreeningSummary | null>(null);
   const [error, setError] = useState('');
   const [openKey, setOpenKey] = useState<string | null>(null);
@@ -65,8 +65,9 @@ export default function ScreeningPanel({ refreshKey, onFetchingChange }: Props) 
     setError('');
     try {
       const res = await fetch(`/api/admin/screening?t=${Date.now()}`, { cache: 'no-store' });
-      if (!res.ok) throw new Error('Failed to load screening data.');
-      setData(await res.json());
+      const body = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(body.error || 'Failed to load screening data.');
+      setData(body);
     } catch (e) {
       setError(e instanceof Error ? e.message : 'Failed to load screening data.');
     } finally {
@@ -222,5 +223,33 @@ export default function ScreeningPanel({ refreshKey, onFetchingChange }: Props) 
         )}
       </section>
     </div>
+  );
+}
+
+const VIEWS = [
+  { id: 'questions', label: 'Questions' },
+  { id: 'results', label: 'Results' },
+] as const;
+
+/** The Screening tab: the questions readers are asked, and who has taken it. */
+export default function ScreeningPanel(props: Props) {
+  const [view, setView] = useState<(typeof VIEWS)[number]['id']>('questions');
+  return (
+    <>
+      <div className={`${ui.segmented} ${questionStyles.views}`} role="group" aria-label="Screening view">
+        {VIEWS.map(v => (
+          <button
+            key={v.id}
+            type="button"
+            aria-pressed={view === v.id}
+            className={`${ui.segment} ${view === v.id ? ui.segmentActive : ''}`}
+            onClick={() => setView(v.id)}
+          >
+            {v.label}
+          </button>
+        ))}
+      </div>
+      {view === 'results' ? <ScreeningResults {...props} /> : <ScreeningQuestions {...props} />}
+    </>
   );
 }

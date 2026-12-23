@@ -17,6 +17,8 @@ class FakeSupabase {
   /** `whatsapp_stops` */
   stops: Row[] = [];
   down = false;
+  /** `admin_audit` */
+  audit: Row[] = [];
   /** Set to make only writes to `whatsapp_stops` fail. */
   stopsFail = false;
   private nextId = 1;
@@ -25,6 +27,7 @@ class FakeSupabase {
     this.rows = [];
     this.stops = [];
     this.down = false;
+    this.audit = [];
     this.stopsFail = false;
     this.nextId = 1;
   }
@@ -56,6 +59,11 @@ class FakeSupabase {
         },
       }),
       insert: (input: Row | Row[]) => {
+        if (table === 'admin_audit') {
+          if (this.down) return Promise.resolve({ data: null, error: DOWN });
+          this.audit.push(...(Array.isArray(input) ? input : [input]).map(r => structuredClone(r)));
+          return Promise.resolve({ data: null, error: null });
+        }
         let result: ReturnType<FakeSupabase['insert']> | undefined;
         const run = () => (result ??= this.insert(input));
         return {

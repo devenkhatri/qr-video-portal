@@ -2,7 +2,7 @@
  * The live screening questions, weights and band cut-offs, read from two tabs of the Google Sheet:
  *
  *   screening_questions: id | weight | text_gu | text_hi | text_en     (one row per question, in the order asked)
- *                        + optional point_id, images_only, image_urls_gu/hi/en, video_url_gu/hi/en for "Learn more"
+ *                        + optional active (FALSE = not asked), point_id, images_only, image_urls_gu/hi/en, video_url_gu/hi/en for "Learn more"
  *   screening_bands:     band | min_score | title_gu/hi/en | advice_gu/hi/en   (rows none, screen, doctor)
  *   screening_tests:     test_gu | test_hi | test_en                   (one row per recommended test)
  *   screening_settings:  key | value   (who_gu, who_hi, who_en, intro_point_male, intro_point_female, roles)
@@ -15,6 +15,7 @@ import { getSheetsClient, SHEET_ID, RANGES } from './sheets';
 import { LANGUAGES, type Lang } from './languages';
 import { normalizeImageUrl } from './imageUrl';
 import { extractYouTubeId } from './youtube';
+import { isActive } from './guide';
 import {
   DEFAULT_INTRO_POINTS,
   DEFAULT_SCREENING_CONFIG,
@@ -56,7 +57,7 @@ function toObjects(values: string[][] | null): Record<string, string>[] {
 
 const wholeNumber = (v: string) => (/^\d+$/.test(v) ? parseInt(v, 10) : NaN);
 
-export function parseQuestions(values: string[][] | null): ScreeningQuestion[] {
+export function parseQuestions(values: string[][] | null, { includeOff = false } = {}): ScreeningQuestion[] {
   const out: ScreeningQuestion[] = [];
   const seen = new Set<number>();
   for (const [i, row] of toObjects(values).entries()) {
@@ -72,6 +73,7 @@ export function parseQuestions(values: string[][] | null): ScreeningQuestion[] {
       continue;
     }
     seen.add(id);
+    if (!includeOff && !isActive(row.active)) continue;
     for (const { code } of LANGUAGES) text[code] ||= anyText;
 
     const images: Partial<Record<Lang, string[]>> = {};
@@ -181,9 +183,11 @@ export async function getScreeningConfig(): Promise<ScreeningConfig> {
       readTab(RANGES.screeningSettings),
     ]);
     const questions = parseQuestions(questionRows);
+    const allQuestions = parseQuestions(questionRows, { includeOff: true });
     const settings = parseSettings(settingRows);
     const config: ScreeningConfig = {
       questions: questions.length ? questions : DEFAULT_SCREENING_CONFIG.questions,
+      allQuestions: questions.length ? allQuestions : DEFAULT_SCREENING_CONFIG.questions,
       thresholds: parseThresholds(bandRows),
       bandCopy: parseBandCopy(bandRows),
       tests: parseTests(testRows, settings),

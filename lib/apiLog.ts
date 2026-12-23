@@ -68,22 +68,38 @@ export async function hitRateLimit(partnerId: string): Promise<RateCount | null>
   };
 }
 
-export async function logAdminAudit(entry: {
+interface AuditEntry {
   action: string;
-  targetType: 'partner' | 'token';
+  targetType: 'partner' | 'token' | 'screening_question';
   targetId: string;
   details?: Record<string, unknown>;
   ip: string | null;
-}): Promise<void> {
+}
+
+const auditRow = (entry: AuditEntry) => ({
+  action: entry.action,
+  target_type: entry.targetType,
+  target_id: entry.targetId,
+  details: entry.details ?? {},
+  ip: entry.ip,
+});
+
+/**
+ * For changes that must not happen unrecorded (screening questions are medical content):
+ * throws when the entry cannot be written, so call it before making the change.
+ */
+export async function writeRequiredAudit(entry: AuditEntry): Promise<void> {
+  const { error } = await requireDb().from('admin_audit').insert(auditRow(entry));
+  if (error) {
+    console.error('[apiLog] Failed to write admin_audit row:', error.message);
+    throw new LogStoreError('The change could not be recorded in the audit log, so nothing was saved. Try again.');
+  }
+}
+
+export async function logAdminAudit(entry: AuditEntry): Promise<void> {
   const db = getSupabase();
   if (!db) return;
-  const { error } = await db.from('admin_audit').insert({
-    action: entry.action,
-    target_type: entry.targetType,
-    target_id: entry.targetId,
-    details: entry.details ?? {},
-    ip: entry.ip,
-  });
+  const { error } = await db.from('admin_audit').insert(auditRow(entry));
   if (error) console.error('[apiLog] Failed to write admin_audit row:', error.message);
 }
 
@@ -178,6 +194,8 @@ export async function getRecentAudit(limit = 30) {
   const { data, error } = await db
     .from('admin_audit')
     .select('ts, action, target_type, target_id, details, ip')
+    // Shown on the Partners screen; screening changes are not partner activity
+    .neq('target_type', 'screening_question')
     .order('ts', { ascending: false })
     .limit(limit);
   if (error) {
