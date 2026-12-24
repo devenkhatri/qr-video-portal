@@ -22,3 +22,10 @@ export interface AdminScreeningQuestion extends Omit<QuestionInput, 'weight'> {
   /** The row cannot be told apart by id, so it cannot be changed here. */
   locked?: boolean;
 }
+
+/** A row of the screening_tests tab as the admin screen edits it. */
+export interface AdminTest {
+  text: LangStrings;
+  /** Position in the list as loaded, so the row's other columns move with it. New tests have none. */
+  source?: number;
+}
