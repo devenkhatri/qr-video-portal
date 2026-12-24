@@ -70,7 +70,7 @@ export async function hitRateLimit(partnerId: string): Promise<RateCount | null>
 
 interface AuditEntry {
   action: string;
-  targetType: 'partner' | 'token' | 'screening_question' | 'screening_tests';
+  targetType: 'partner' | 'token' | 'screening_question' | 'screening_tests' | 'screening_settings';
   targetId: string;
   details?: Record<string, unknown>;
   ip: string | null;

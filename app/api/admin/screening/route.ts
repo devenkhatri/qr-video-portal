@@ -20,8 +20,9 @@ export interface ScreeningRow {
 }
 
 export interface ScreeningSummary {
-  /** Registered as Normal Person / Relative of Patient (the people asked to take it). */
+  /** Registered with one of `roles` (the people asked to take it). */
   eligible: number;
+  roles: string[];
   eligibleTaken: number;
   /** Everyone with a saved result, any role. */
   taken: number;
@@ -48,6 +49,7 @@ export async function GET() {
     const empty: ScreeningSummary = {
       questions: config.allQuestions,
       thresholds: config.thresholds,
+      roles: config.roles,
       eligible: 0,
       eligibleTaken: 0,
       taken: 0,

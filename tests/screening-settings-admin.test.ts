@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { GET, PUT } from '@/app/api/admin/screening/settings/route';
+import { GET as getResults } from '@/app/api/admin/screening/route';
 import { getScreeningConfig, invalidateScreeningConfigCache } from '@/lib/screeningConfig';
 import { diffSettings } from '@/lib/screeningDiff';
 import { invalidateGuideCache } from '@/lib/guide';
@@ -196,5 +197,13 @@ describe('the review before saving', () => {
     expect(diffSettings(base, { ...base, roles: [] }, points)).toEqual([
       { label: 'Asked to take the screening', before: 'ASHA, CHO', after: 'Built-in: Normal Person, Relative of Patient' },
     ]);
+  });
+});
+
+describe('the results summary', () => {
+  it('names the roles in use', async () => {
+    fakeSheet.seed('registrations', []);
+    await save({ roles: ['ASHA'] });
+    expect((await (await getResults()).json()).roles).toEqual(['ASHA']);
   });
 });
