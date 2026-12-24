@@ -29,3 +29,20 @@ export interface AdminTest {
   /** Position in the list as loaded, so the row's other columns move with it. New tests have none. */
   source?: number;
 }
+
+/** The screening_settings tab as the admin edits it. */
+export interface AdminSettings {
+  /** As stored; '' shows the built-in text. */
+  who: LangStrings;
+  /** As stored; '' opens the built-in point. */
+  introPoints: { male: string; female: string };
+  /** The user types asked to take the screening, as in use. */
+  roles: string[];
+}
+
+/** A guide point the intro can be set to. Hidden and deleted points are not listed. */
+export interface SettingsPoint {
+  id: string;
+  label: string;
+  hasVideo: boolean;
+}
