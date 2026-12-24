@@ -234,9 +234,13 @@ const VIEWS = [
 ] as const;
 
 /** The Screening tab: the questions readers are asked, the tests recommended to them, and who has taken it. */
-export default function ScreeningPanel(props: Props) {
+export default function ScreeningPanel({ onUnsavedChange, ...props }: Props & { onUnsavedChange: (unsaved: boolean) => void }) {
   const [view, setView] = useState<(typeof VIEWS)[number]['id']>('questions');
   const [unsaved, setUnsaved] = useState(false);
+  useEffect(() => {
+    onUnsavedChange(unsaved);
+    return () => onUnsavedChange(false);
+  }, [unsaved, onUnsavedChange]);
   const show = (next: typeof view) => {
     if (next === view || (unsaved && !window.confirm('Discard your unsaved changes to the tests?'))) return;
     setUnsaved(false);

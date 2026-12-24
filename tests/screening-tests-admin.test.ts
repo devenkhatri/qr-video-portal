@@ -121,6 +121,14 @@ describe('saving', () => {
     expect(await read()).toEqual([['test_en', 'test_gu', 'test_hi'], ['e1', 'g1']]);
   });
 
+  it('grows a tab that has no spare rows or columns', async () => {
+    fakeSheet.seed(TAB, [['test_en'], ['e1']]);
+    fakeSheet.limit(TAB, 2, 1);
+    const [a] = (await list()).tests;
+    expect((await save([a, t('e2')])).status).toBe(200);
+    expect(await read()).toEqual([['test_en', 'test_gu', 'test_hi'], ['e1'], ['e2']]);
+  });
+
   it('refuses a save over a list that changed', async () => {
     const stale = (await list()).tests;
     await save([t('someone else')]);

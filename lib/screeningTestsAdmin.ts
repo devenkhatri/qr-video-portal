@@ -95,6 +95,22 @@ const wording = (tests: unknown) =>
     Object.fromEntries(LANGUAGES.map(l => [l.code, t?.text?.[l.code] ?? '']))
   );
 
+/** A write past the edge of the tab's grid is refused, so add the missing rows and columns first. */
+async function growGrid(rows: number, columns: number) {
+  const sheets = getSheetsClient();
+  const { data } = await sheets.spreadsheets.get({ spreadsheetId: SHEET_ID, fields: 'sheets.properties' });
+  const tab = data.sheets?.find(s => s.properties?.title === TAB)?.properties;
+  const short = [
+    { dimension: 'ROWS', length: rows - (tab?.gridProperties?.rowCount ?? rows) },
+    { dimension: 'COLUMNS', length: columns - (tab?.gridProperties?.columnCount ?? columns) },
+  ].filter(d => d.length > 0);
+  if (short.length === 0) return;
+  await sheets.spreadsheets.batchUpdate({
+    spreadsheetId: SHEET_ID,
+    requestBody: { requests: short.map(d => ({ appendDimension: { sheetId: tab!.sheetId, ...d } })) },
+  });
+}
+
 export async function saveRecommendedTests(tests: AdminTest[], expected: unknown, ip: string | null) {
   const tab = isConfigured() ? await readTab() : null;
   const reason = readOnlyReason(tab);
@@ -110,14 +126,6 @@ export async function saveRecommendedTests(tests: AdminTest[], expected: unknown
   }
   const after = wording(tests);
   if (JSON.stringify(before) === JSON.stringify(after)) throw new ContentError('Nothing to change.');
-
-  await writeRequiredAudit({
-    action: 'screening_tests.update',
-    targetType: 'screening_tests',
-    targetId: TAB,
-    details: { before, after },
-    ip,
-  });
 
   // New columns go past the widest row, so they never land on data that has no header
   const used = Math.max(...values.map(r => r.length));
@@ -138,6 +146,16 @@ export async function saveRecommendedTests(tests: AdminTest[], expected: unknown
   const grid = [header, ...written, ...others];
   // Pad over what was there, so leftovers are cleared by the same write
   const height = Math.max(grid.length, values.length);
+  // Before the audit entry, so a failure here is not recorded as a change
+  await growGrid(height, header.length);
+  await writeRequiredAudit({
+    action: 'screening_tests.update',
+    targetType: 'screening_tests',
+    targetId: TAB,
+    details: { before, after },
+    ip,
+  });
+
   await getSheetsClient().spreadsheets.values.update({
     spreadsheetId: SHEET_ID,
     range: `${TAB}!A1:${colLetter(header.length - 1)}${height}`,

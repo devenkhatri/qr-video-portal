@@ -42,8 +42,16 @@ class FakeSheet {
   writes: { op: string; range: string }[] = [];
   /** Set to make every call fail, to simulate a Google outage. */
   down = false;
+  /** Grid sizes set by `limit`; other tabs grow freely. */
+  private limits: Record<string, { rows: number; columns: number }> = {};
+
+  /** Give a tab a fixed grid, like a real one: an update past it fails. */
+  limit(tab: string, rows: number, columns: number) {
+    this.limits[tab] = { rows, columns };
+  }
 
   reset() {
+    this.limits = {};
     this.tabs = {};
     this.writes = [];
     this.down = false;
@@ -67,6 +75,11 @@ class FakeSheet {
   private write(range: string, values: Cell[][]) {
     const r = parseRange(range);
     const grid = this.grid(r, range);
+    const limit = this.limits[r.tab];
+    const width = Math.max(0, ...values.map(row => row.length));
+    if (limit && (r.row + values.length > limit.rows || r.col + width > limit.columns)) {
+      throw new Error(`Range (${range}) exceeds grid limits.`);
+    }
     values.forEach((row, i) => {
       const target = (grid[r.row + i] ??= []);
       row.forEach((v, c) => (target[r.col + c] = String(v)));
@@ -115,9 +128,32 @@ class FakeSheet {
           return { data: {} };
         },
       },
-      batchUpdate: async ({ requestBody }: { requestBody: { requests: { addSheet?: { properties: { title: string } } }[] } }) => {
+      // Tab ids are their position, which is enough for appendDimension
+      get: async () => ({
+        data: {
+          sheets: Object.keys(this.tabs).map((title, sheetId) => ({
+            properties: {
+              sheetId,
+              title,
+              gridProperties: {
+                rowCount: this.limits[title]?.rows ?? 1000,
+                columnCount: this.limits[title]?.columns ?? 26,
+              },
+            },
+          })),
+        },
+      }),
+      batchUpdate: async ({ requestBody }: { requestBody: { requests: {
+        addSheet?: { properties: { title: string } };
+        appendDimension?: { sheetId: number; dimension: 'ROWS' | 'COLUMNS'; length: number };
+      }[] } }) => {
         for (const req of requestBody.requests) {
           if (req.addSheet) this.tabs[req.addSheet.properties.title] = [];
+          if (req.appendDimension) {
+            const { sheetId, dimension, length } = req.appendDimension;
+            const limit = this.limits[Object.keys(this.tabs)[sheetId]];
+            if (limit) limit[dimension === 'ROWS' ? 'rows' : 'columns'] += length;
+          }
         }
         return { data: {} };
       },

@@ -1,6 +1,6 @@
 'use client';
 
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { usePathname, useRouter, useSearchParams } from 'next/navigation';
 import AdminShell, { ADMIN_TABS, type AdminTab } from './AdminShell';
 import AnalyticsPanel from './AnalyticsPanel';
@@ -31,6 +31,12 @@ export default function AdminDashboard() {
   const [fetching, setFetching] = useState(false);
   const [baseUrl, setBaseUrl] = useState('');
 
+  // Set by a panel holding a draft, so changing section can ask before it is lost
+  const unsaved = useRef(false);
+  const onUnsavedChange = useCallback((value: boolean) => {
+    unsaved.current = value;
+  }, []);
+
   // Needed for QR codes and links; only known in the browser
   useEffect(() => {
     setBaseUrl(window.location.origin);
@@ -38,10 +44,11 @@ export default function AdminDashboard() {
 
   const onTabChange = useCallback(
     (tab: AdminTab) => {
+      if (tab !== active && unsaved.current && !window.confirm('Discard your unsaved changes?')) return;
       router.replace(`${pathname}?tab=${tab}`, { scroll: false });
       window.scrollTo({ top: 0 });
     },
-    [router, pathname]
+    [router, pathname, active]
   );
 
   const onLogout = useCallback(async () => {
@@ -59,7 +66,7 @@ export default function AdminDashboard() {
     >
       {active === 'analytics' && <AnalyticsPanel refreshKey={refreshKey} onFetchingChange={setFetching} />}
       {active === 'users' && <UsersPanel refreshKey={refreshKey} onFetchingChange={setFetching} />}
-      {active === 'screening' && <ScreeningPanel refreshKey={refreshKey} onFetchingChange={setFetching} />}
+      {active === 'screening' && <ScreeningPanel refreshKey={refreshKey} onFetchingChange={setFetching} onUnsavedChange={onUnsavedChange} />}
       {active === 'chapters' && baseUrl && (
         <ChaptersPanel baseUrl={baseUrl} refreshKey={refreshKey} onFetchingChange={setFetching} />
       )}
