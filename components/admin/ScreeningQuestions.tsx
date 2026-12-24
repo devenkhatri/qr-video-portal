@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useState } from 'react';
 import type { AdminScreeningQuestion } from '@/types/screeningAdmin';
-import ConfirmChange, { type PendingChange } from './ConfirmChange';
+import ConfirmChange, { QUESTION_HINT, type PendingChange } from './ConfirmChange';
 import ScreeningQuestionEditor from './ScreeningQuestionEditor';
 import { IconEdit, IconEye, IconEyeOff, IconPlus } from './icons';
 import ui from '../ui.module.css';
@@ -61,6 +61,8 @@ export default function ScreeningQuestions({ refreshKey, onFetchingChange }: Pro
         { label: 'Question', before: nameOf(q), after: nameOf(q) },
         { label: 'Asked to readers', before: q.active ? 'Yes' : 'No', after: q.active ? 'No' : 'Yes' },
       ],
+      url: '/api/admin/screening/questions',
+      hint: QUESTION_HINT,
       method: 'PATCH',
       body: { id: q.id, active: !q.active, expected: q },
     });

@@ -1,6 +1,6 @@
 /** What the admin is shown before a screening question is saved. Safe to use in the browser. */
 import { LANGUAGES } from './languages';
-import type { QuestionInput } from '@/types/screeningAdmin';
+import type { AdminTest, QuestionInput } from '@/types/screeningAdmin';
 
 export interface ChangeRow {
   label: string;
@@ -36,4 +36,15 @@ export function diffQuestion(before: Diffable | null, after: Diffable): ChangeRo
 // eslint-disable-next-line @typescript-eslint/no-unused-vars
 export function changeWarnings(before: Diffable | null, after: Diffable): string[] {
   return [];
+}
+
+/** The old and new numbered list of recommended tests, for each language whose list differs. */
+export function diffTests(before: AdminTest[], after: AdminTest[]): ChangeRow[] {
+  return LANGUAGES.flatMap(({ code, english }) => {
+    // A language with no text in either list is not worth a row of dashes
+    if (![...before, ...after].some(t => t.text[code]?.trim())) return [];
+    const list = (tests: AdminTest[]) => tests.map((t, i) => `${i + 1}. ${t.text[code]?.trim() || '—'}`).join('\n');
+    const row = { label: `Tests (${english})`, before: list(before), after: list(after) };
+    return row.before === row.after ? [] : [row];
+  });
 }

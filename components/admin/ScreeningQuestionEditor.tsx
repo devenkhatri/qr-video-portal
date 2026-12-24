@@ -4,7 +4,7 @@ import { useEffect, useId, useState } from 'react';
 import { LANGUAGES, type Lang } from '@/lib/languages';
 import { changeWarnings, diffQuestion } from '@/lib/screeningDiff';
 import type { AdminScreeningQuestion, QuestionInput } from '@/types/screeningAdmin';
-import type { PendingChange } from './ConfirmChange';
+import { QUESTION_HINT, type PendingChange } from './ConfirmChange';
 import { IconClose } from './icons';
 import ui from '../ui.module.css';
 import styles from './ContentEditor.module.css';
@@ -69,6 +69,8 @@ export default function ScreeningQuestionEditor({ question, points, confirming, 
     onReview({
       title: question ? `Save question ${question.id}?` : 'Add this question?',
       rows,
+      url: '/api/admin/screening/questions',
+      hint: QUESTION_HINT,
       warnings: changeWarnings(question, next),
       method: question ? 'PUT' : 'POST',
       body: question ? { id: question.id, data: next, expected: question } : { data: next },

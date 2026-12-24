@@ -4,6 +4,7 @@ import { Fragment, useCallback, useEffect, useMemo, useState } from 'react';
 import type { ScreeningRow, ScreeningSummary } from '@/app/api/admin/screening/route';
 import type { BandThresholds, ScreeningQuestion } from '@/lib/screening';
 import ScreeningQuestions from './ScreeningQuestions';
+import ScreeningTests from './ScreeningTests';
 import questionStyles from './ScreeningQuestions.module.css';
 import { IconAlert, IconCheck, IconChevron, IconHeart, IconUsers } from './icons';
 import ui from '../ui.module.css';
@@ -228,12 +229,23 @@ function ScreeningResults({ refreshKey, onFetchingChange }: Props) {
 
 const VIEWS = [
   { id: 'questions', label: 'Questions' },
+  { id: 'tests', label: 'Tests' },
   { id: 'results', label: 'Results' },
 ] as const;
 
-/** The Screening tab: the questions readers are asked, and who has taken it. */
-export default function ScreeningPanel(props: Props) {
+/** The Screening tab: the questions readers are asked, the tests recommended to them, and who has taken it. */
+export default function ScreeningPanel({ onUnsavedChange, ...props }: Props & { onUnsavedChange: (unsaved: boolean) => void }) {
   const [view, setView] = useState<(typeof VIEWS)[number]['id']>('questions');
+  const [unsaved, setUnsaved] = useState(false);
+  useEffect(() => {
+    onUnsavedChange(unsaved);
+    return () => onUnsavedChange(false);
+  }, [unsaved, onUnsavedChange]);
+  const show = (next: typeof view) => {
+    if (next === view || (unsaved && !window.confirm('Discard your unsaved changes to the tests?'))) return;
+    setUnsaved(false);
+    setView(next);
+  };
   return (
     <>
       <div className={`${ui.segmented} ${questionStyles.views}`} role="group" aria-label="Screening view">
@@ -243,13 +255,15 @@ export default function ScreeningPanel(props: Props) {
             type="button"
             aria-pressed={view === v.id}
             className={`${ui.segment} ${view === v.id ? ui.segmentActive : ''}`}
-            onClick={() => setView(v.id)}
+            onClick={() => show(v.id)}
           >
             {v.label}
           </button>
         ))}
       </div>
-      {view === 'results' ? <ScreeningResults {...props} /> : <ScreeningQuestions {...props} />}
+      {view === 'results' && <ScreeningResults {...props} />}
+      {view === 'questions' && <ScreeningQuestions {...props} />}
+      {view === 'tests' && <ScreeningTests {...props} onUnsavedChange={setUnsaved} />}
     </>
   );
 }

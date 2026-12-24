@@ -4,7 +4,8 @@
  *   screening_questions: id | weight | text_gu | text_hi | text_en     (one row per question, in the order asked)
  *                        + optional active (FALSE = not asked), point_id, images_only, image_urls_gu/hi/en, video_url_gu/hi/en for "Learn more"
  *   screening_bands:     band | min_score | title_gu/hi/en | advice_gu/hi/en   (rows none, screen, doctor)
- *   screening_tests:     test_gu | test_hi | test_en                   (one row per recommended test)
+ *   screening_tests:     test_gu | test_hi | test_en                   (one row per recommended test; a blank
+ *                        language shows the first language that has text)
  *   screening_settings:  key | value   (who_gu, who_hi, who_en, intro_point_male, intro_point_female, roles)
  *
  * Every part falls back on its own to the built-in value in lib/screening.ts, so a tab that is missing,
@@ -142,15 +143,17 @@ export function parseSettings(values: string[][] | null): Record<string, string>
 }
 
 /**
- * The recommended tests per language: the `screening_tests` column for that language (blank cells skipped)
- * and the "who" line from settings. A language with nothing in the Sheet keeps its built-in list / line.
+ * The recommended tests per language from `screening_tests`, plus the "who" line from settings. Every language
+ * lists every test; a blank cell borrows another language's text. A Sheet with no tests or no "who" line keeps
+ * the built-in ones.
  */
 export function parseTests(values: string[][] | null, settings: Record<string, string>): RecommendedTestsByLang {
-  const rows = toObjects(values);
+  const rows = toObjects(values)
+    .map(row => LANGUAGES.map(l => row[`test_${l.code}`] ?? ''))
+    .filter(texts => texts.some(Boolean));
   const out: RecommendedTestsByLang = structuredClone(DEFAULT_SCREENING_CONFIG.tests);
-  for (const { code } of LANGUAGES) {
-    const tests = rows.map(r => r[`test_${code}`]).filter(Boolean);
-    if (tests.length) out[code].tests = tests;
+  for (const [i, { code }] of LANGUAGES.entries()) {
+    if (rows.length) out[code].tests = rows.map(texts => texts[i] || texts.find(Boolean)!);
     const who = settings[`who_${code}`];
     if (who) out[code].who = who;
   }

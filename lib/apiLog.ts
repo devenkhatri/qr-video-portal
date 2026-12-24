@@ -70,7 +70,7 @@ export async function hitRateLimit(partnerId: string): Promise<RateCount | null>
 
 interface AuditEntry {
   action: string;
-  targetType: 'partner' | 'token' | 'screening_question';
+  targetType: 'partner' | 'token' | 'screening_question' | 'screening_tests';
   targetId: string;
   details?: Record<string, unknown>;
   ip: string | null;
@@ -195,7 +195,7 @@ export async function getRecentAudit(limit = 30) {
     .from('admin_audit')
     .select('ts, action, target_type, target_id, details, ip')
     // Shown on the Partners screen; screening changes are not partner activity
-    .neq('target_type', 'screening_question')
+    .in('target_type', ['partner', 'token'])
     .order('ts', { ascending: false })
     .limit(limit);
   if (error) {
