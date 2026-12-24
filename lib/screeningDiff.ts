@@ -56,6 +56,9 @@ export function diffSettings(before: AdminSettings, after: AdminSettings, points
     id ? (points.find(p => p.id === id)?.label ?? `${id} (hidden or deleted)`) : 'Built-in point';
   const roles = (list: string[]) =>
     list.length ? [...list].sort().join(', ') : `Built-in: ${SCREENING_ROLES.join(', ')}`;
+  // No roles ticked means the built-in ones, so going between the two is not a change
+  const inUse = (list: string[]) => [...(list.length ? list : SCREENING_ROLES)].sort().join(', ');
+  const sameRoles = inUse(before.roles) === inUse(after.roles);
   const fields = (s: AdminSettings): [label: string, value: string][] => [
     ...LANGUAGES.map((l): [string, string] => [`"Who should get tested" (${l.english})`, s.who[l.code]?.trim() || 'Built-in text']),
     ['Intro point for men', point(s.introPoints.male)],
@@ -65,5 +68,5 @@ export function diffSettings(before: AdminSettings, after: AdminSettings, points
   const old = fields(before);
   return fields(after)
     .map(([label, value], i) => ({ label, before: old[i][1], after: value }))
-    .filter(row => row.before !== row.after);
+    .filter(row => row.before !== row.after && !(sameRoles && row.label === 'Asked to take the screening'));
 }

@@ -76,18 +76,22 @@ function readOnlyReason(tab: Tab | null): string | undefined {
   return undefined;
 }
 
-/** The active points in guide order. Hidden and deleted ones are not offered. */
+/**
+ * The active points in guide order. Hidden and deleted ones are not offered. A point in a hidden chapter
+ * is, at the end, because the reader page still finds it.
+ */
 async function introPointChoices(): Promise<SettingsPoint[]> {
   const { chapters, points } = await getRawContent();
-  return chapters.flatMap(chapter =>
-    points
-      .filter(p => p.chapterId === chapter.id)
-      .map(p => ({
-        id: p.id,
-        label: p.headings.en || LANGUAGES.map(l => p.headings[l.code]).find(Boolean) || p.id,
-        hasVideo: Object.keys(p.videos).length > 0,
-      }))
-  );
+  const order = new Map(chapters.map((c, i) => [c.id, i]));
+  const at = (chapterId: string) => order.get(chapterId) ?? chapters.length;
+  return [...points]
+    .sort((a, b) => at(a.chapterId) - at(b.chapterId))
+    .map(p => ({
+      id: p.id,
+      label: p.headings.en || LANGUAGES.map(l => p.headings[l.code]).find(Boolean) || p.id,
+      // Readers get their own language's video, else the Gujarati one
+      hasVideo: Boolean(p.videos.gu),
+    }));
 }
 
 export async function listScreeningSettings() {
@@ -179,19 +183,23 @@ export async function saveScreeningSettings(next: AdminSettings, expected: unkno
       added.push(cells);
     }
   }
-  if (updates.length) {
-    await sheets.spreadsheets.values.batchUpdate({
-      spreadsheetId: SHEET_ID,
-      requestBody: { valueInputOption: 'RAW', data: updates },
-    });
+  try {
+    if (updates.length) {
+      await sheets.spreadsheets.values.batchUpdate({
+        spreadsheetId: SHEET_ID,
+        requestBody: { valueInputOption: 'RAW', data: updates },
+      });
+    }
+    if (added.length) {
+      await sheets.spreadsheets.values.append({
+        spreadsheetId: SHEET_ID,
+        range: RANGES.screeningSettings,
+        valueInputOption: 'RAW',
+        requestBody: { values: added },
+      });
+    }
+  } finally {
+    // Also after a failure, since the first write may have gone through
+    invalidateScreeningConfigCache();
   }
-  if (added.length) {
-    await sheets.spreadsheets.values.append({
-      spreadsheetId: SHEET_ID,
-      range: RANGES.screeningSettings,
-      valueInputOption: 'RAW',
-      requestBody: { values: added },
-    });
-  }
-  invalidateScreeningConfigCache();
 }

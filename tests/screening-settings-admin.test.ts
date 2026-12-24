@@ -207,3 +207,35 @@ describe('the results summary', () => {
     expect((await (await getResults()).json()).roles).toEqual(['ASHA']);
   });
 });
+
+describe('review findings', () => {
+  const base: AdminSettings = { who: { gu: '', hi: '', en: '' }, introPoints: { male: '', female: '' }, roles: ['Relative of Patient', 'Normal Person'] };
+
+  it('sees no change when the built-in roles are all unticked, as the server does', () => {
+    expect(diffSettings(base, { ...base, roles: [] }, [])).toEqual([]);
+  });
+
+  it('counts only a Gujarati video, the one every reader can fall back to', async () => {
+    fakeSheet.seed('points', [
+      ['point_id', 'chapter_id', 'heading_en', 'video_url_en'],
+      ['p-en', 'c1', 'English only', 'https://youtu.be/dQw4w9WgXcQ'],
+    ]);
+    invalidateGuideCache();
+    expect((await list()).points).toEqual([{ id: 'p-en', label: 'English only', hasVideo: false }]);
+  });
+
+  it('offers a point in a hidden chapter, because readers still get its video', async () => {
+    fakeSheet.seed('chapters', [['chapter_id', 'title_en', 'active'], ['c1', 'Signs', ''], ['c2', 'Old', 'FALSE']]);
+    fakeSheet.seed('points', [['point_id', 'chapter_id', 'heading_en'], ['in-hidden', 'c2', 'Kept'], ['p-m', 'c1', 'For men']]);
+    invalidateGuideCache();
+    expect((await list()).points.map(p => p.id)).toEqual(['p-m', 'in-hidden']);
+  });
+
+  it('gives readers what was written even when the second write fails', async () => {
+    await getScreeningConfig();
+    const append = vi.spyOn(fakeSheet.client.spreadsheets.values, 'append').mockRejectedValue(new Error('offline'));
+    expect((await save({ who: { gu: 'wg', hi: 'added', en: 'changed' } })).status).toBe(500);
+    append.mockRestore();
+    expect((await getScreeningConfig()).tests.en.who).toBe('changed');
+  });
+});

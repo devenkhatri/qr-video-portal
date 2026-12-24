@@ -37,8 +37,10 @@ export default function ScreeningSettings({ refreshKey, onFetchingChange, onUnsa
   const [error, setError] = useState('');
   const [pending, setPending] = useState<PendingChange | null>(null);
 
+  // Against the draft as loaded, so a role the form cannot show does not count as an unsaved edit
+  const unsaved = Boolean(data && draft) && diffSettings(draftOf(data!.settings), draft!, data!.points).length > 0;
+  // Against the Sheet, so the review also shows that role being removed
   const changes = data && draft ? diffSettings(data.settings, draft, data.points) : [];
-  const unsaved = changes.length > 0;
   const unsavedRef = useRef(unsaved);
   unsavedRef.current = unsaved;
 
@@ -76,7 +78,7 @@ export default function ScreeningSettings({ refreshKey, onFetchingChange, onUnsa
 
   const readOnly = Boolean(data.readOnlyReason);
   const dropped = data.settings.roles.filter(r => !(USER_TYPES as readonly string[]).includes(r));
-  const pointLabel = (p: SettingsPoint) => (p.hasVideo ? p.label : `${p.label} (no video)`);
+  const pointLabel = (p: SettingsPoint) => (p.hasVideo ? p.label : `${p.label} (no Gujarati video)`);
   const rolesChanged = changes.some(c => c.label === 'Asked to take the screening');
 
   const review = () =>
@@ -86,7 +88,7 @@ export default function ScreeningSettings({ refreshKey, onFetchingChange, onUnsa
       warnings: rolesChanged
         ? ['Changing the roles changes who is asked to take the screening, and the "eligible" figures under Results.']
         : [],
-      hint: 'Readers see these changes straight away. Results already saved keep their score.',
+      hint: `${rolesChanged ? 'A role change can take about 10 minutes to reach readers. ' : ''}Results already saved keep their score.`,
       url: '/api/admin/screening/settings',
       method: 'PUT',
       body: { settings: draft, expected: data.settings },
@@ -160,7 +162,7 @@ export default function ScreeningSettings({ refreshKey, onFetchingChange, onUnsa
           </div>
           <p className={dialog.hint}>With none ticked, the built-in roles apply: {DEFAULT_SCREENING_CONFIG.roles.join(', ')}.</p>
           {dropped.length > 0 && (
-            <p className={dialog.hint}>The Sheet also lists {dropped.join(', ')}, which is not a user type. Saving removes it.</p>
+            <p className={dialog.hint}>The Sheet also lists {dropped.join(', ')}, which is not a user type. The next save removes it.</p>
           )}
         </fieldset>
       </fieldset>
