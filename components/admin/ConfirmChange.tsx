@@ -10,9 +10,14 @@ export interface PendingChange {
   title: string;
   rows: ChangeRow[];
   warnings?: string[];
+  /** What saving affects. */
+  hint: string;
+  url: string;
   method: 'POST' | 'PUT' | 'PATCH';
   body: Record<string, unknown>;
 }
+
+export const QUESTION_HINT = 'This applies to new screenings. Results already saved keep their score.';
 
 interface Props {
   change: PendingChange;
@@ -36,7 +41,7 @@ export default function ConfirmChange({ change, onCancel, onSaved }: Props) {
     setError('');
     setSaving(true);
     try {
-      const res = await fetch('/api/admin/screening/questions', {
+      const res = await fetch(change.url, {
         method: change.method,
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(change.body),
@@ -69,7 +74,7 @@ export default function ConfirmChange({ change, onCancel, onSaved }: Props) {
               </div>
             ))}
           </dl>
-          <p className={dialog.hint}>This applies to new screenings. Results already saved keep their score.</p>
+          <p className={dialog.hint}>{change.hint}</p>
         </div>
         <footer className={dialog.editorFooter}>
           {error && <p className={`${ui.notice} ${ui.noticeError} ${dialog.footNotice}`} role="alert">{error}</p>}

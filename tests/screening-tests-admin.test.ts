@@ -1,6 +1,8 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { GET, PUT } from '@/app/api/admin/screening/tests/route';
+import { getRecentAudit } from '@/lib/apiLog';
 import { DEFAULT_SCREENING_CONFIG } from '@/lib/screening';
+import { diffTests } from '@/lib/screeningDiff';
 import { getScreeningConfig, invalidateScreeningConfigCache } from '@/lib/screeningConfig';
 import type { AdminTest } from '@/types/screeningAdmin';
 import { fakeSheet } from './helpers/fakeSheets';
@@ -142,6 +144,12 @@ describe('audit', () => {
     });
   });
 
+  it('stays off the Partners screen, which lists partner and token changes only', async () => {
+    await save([t('x')]);
+    fakeSupabase.audit.push({ target_type: 'partner', action: 'partner.create' });
+    expect((await getRecentAudit()).map(a => (a as { action: string }).action)).toEqual(['partner.create']);
+  });
+
   it('writes nothing when the audit log fails', async () => {
     fakeSupabase.down = true;
     expect((await save([t('x')])).status).toBe(503);
@@ -165,5 +173,28 @@ describe('read-only', () => {
     fakeSheet.seed(TAB, [HEADER]);
     expect(await list()).toEqual({ tests: [] });
     expect((await save([t('first')])).status).toBe(200);
+  });
+});
+
+describe('the review before saving', () => {
+  const test = (gu: string, en: string) => ({ text: { gu, hi: '', en } });
+
+  it('shows the old and new numbered list for each language that changed', () => {
+    const [a, b] = [test('g1', 'e1'), test('g2', 'e2')];
+    expect(diffTests([a, b], [b, a])).toEqual([
+      { label: 'Tests (Gujarati)', before: '1. g1\n2. g2', after: '1. g2\n2. g1' },
+      { label: 'Tests (English)', before: '1. e1\n2. e2', after: '1. e2\n2. e1' },
+    ]);
+  });
+
+  it('marks a blank among filled ones', () => {
+    expect(diffTests([test('g1', 'e1')], [test('g1', 'e1'), test('', 'e2')])).toEqual([
+      { label: 'Tests (Gujarati)', before: '1. g1', after: '1. g1\n2. —' },
+      { label: 'Tests (English)', before: '1. e1', after: '1. e1\n2. e2' },
+    ]);
+  });
+
+  it('shows an emptied list as empty', () => {
+    expect(diffTests([test('', 'e1')], [])).toEqual([{ label: 'Tests (English)', before: '1. e1', after: '' }]);
   });
 });

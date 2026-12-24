@@ -84,6 +84,19 @@ class FakeSupabase {
         },
       }),
       select: () => {
+        if (table === 'admin_audit') {
+          const keep: ((r: Row) => boolean)[] = [];
+          const query = {
+            in: (column: string, values: unknown[]) => (keep.push(r => values.includes(r[column])), query),
+            neq: (column: string, value: unknown) => (keep.push(r => r[column] !== value), query),
+            order: () => query,
+            limit: async (count: number) =>
+              this.down
+                ? { data: null, error: DOWN }
+                : { data: this.audit.filter(r => keep.every(f => f(r))).slice(0, count), error: null },
+          };
+          return query;
+        }
         const filters: [string, unknown][] = [];
         const orders: [string, boolean][] = [];
         const minimums: [string, string][] = [];
