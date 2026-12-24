@@ -439,11 +439,18 @@ describe('result wording, tests, intro points and roles edited in the Sheet', ()
     expect(parseBandCopy([BAND_HEADERS, ['urgent', '9', 't', 't', 't', 'a', 'a', 'a']])).toEqual(C.bandCopy);
   });
 
-  it('reads the tests per language, skipping blank cells, and keeps the built-in list for a language with none', () => {
-    const tests = parseTests([['test_gu', 'test_hi', 'test_en'], ['t1', '', 'one'], ['', '', ''], ['t3', '', 'three']], { who_en: 'Everyone over 40' });
-    expect(tests.en).toEqual({ who: 'Everyone over 40', tests: ['one', 'three'] });
-    expect(tests.gu).toEqual({ who: C.tests.gu.who, tests: ['t1', 't3'] });
-    expect(tests.hi).toEqual(C.tests.hi);
+  it('lists every test in every language, borrowing Gujarati, then Hindi, then English for a blank cell', () => {
+    const tests = parseTests(
+      [['test_gu', 'test_hi', 'test_en'], ['g1', '', 'e1'], ['', '', ''], ['', 'h2', 'e2'], ['', '', 'e3']],
+      { who_en: 'Everyone over 40' },
+    );
+    expect(tests.gu).toEqual({ who: C.tests.gu.who, tests: ['g1', 'h2', 'e3'] });
+    expect(tests.hi).toEqual({ who: C.tests.hi.who, tests: ['g1', 'h2', 'e3'] });
+    expect(tests.en).toEqual({ who: 'Everyone over 40', tests: ['e1', 'e2', 'e3'] });
+  });
+
+  it('keeps the built-in tests when the tab has none', () => {
+    expect(parseTests([['test_gu', 'test_hi', 'test_en']], {})).toEqual(C.tests);
   });
 
   it('reads the intro-video points and keeps the built-in one when a key is missing', () => {
