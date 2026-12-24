@@ -238,7 +238,9 @@ export const SCREENING_ROLES: readonly string[] = ['Normal Person', 'Relative of
 
 /** True when this role is asked to take the screening. `roles` comes from the Sheet; the built-in list is the default. */
 export function needsScreening(role: string | null | undefined, roles: readonly string[] = SCREENING_ROLES): boolean {
-  return roles.some(r => r === (role || '').trim());
+  const value = (role || '').trim();
+  // Registration saves "Other" with what was typed: "Other: Driver"
+  return roles.includes(value.startsWith('Other:') ? 'Other' : value);
 }
 
 export function isBand(v: unknown): v is Band {
