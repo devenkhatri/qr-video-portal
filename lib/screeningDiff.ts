@@ -1,6 +1,7 @@
 /** What the admin is shown before a screening question is saved. Safe to use in the browser. */
 import { LANGUAGES } from './languages';
-import type { AdminTest, QuestionInput } from '@/types/screeningAdmin';
+import { SCREENING_ROLES } from './screening';
+import type { AdminSettings, AdminTest, QuestionInput, SettingsPoint } from '@/types/screeningAdmin';
 
 export interface ChangeRow {
   label: string;
@@ -47,4 +48,25 @@ export function diffTests(before: AdminTest[], after: AdminTest[]): ChangeRow[] 
     const row = { label: `Tests (${english})`, before: list(before), after: list(after) };
     return row.before === row.after ? [] : [row];
   });
+}
+
+/** The settings that differ, with points named and blanks shown as the built-in they stand for. */
+export function diffSettings(before: AdminSettings, after: AdminSettings, points: SettingsPoint[]): ChangeRow[] {
+  const point = (id: string) =>
+    id ? (points.find(p => p.id === id)?.label ?? `${id} (hidden or deleted)`) : 'Built-in point';
+  const roles = (list: string[]) =>
+    list.length ? [...list].sort().join(', ') : `Built-in: ${SCREENING_ROLES.join(', ')}`;
+  // No roles ticked means the built-in ones, so going between the two is not a change
+  const inUse = (list: string[]) => [...(list.length ? list : SCREENING_ROLES)].sort().join(', ');
+  const sameRoles = inUse(before.roles) === inUse(after.roles);
+  const fields = (s: AdminSettings): [label: string, value: string][] => [
+    ...LANGUAGES.map((l): [string, string] => [`"Who should get tested" (${l.english})`, s.who[l.code]?.trim() || 'Built-in text']),
+    ['Intro point for men', point(s.introPoints.male)],
+    ['Intro point for women', point(s.introPoints.female)],
+    ['Asked to take the screening', roles(s.roles)],
+  ];
+  const old = fields(before);
+  return fields(after)
+    .map(([label, value], i) => ({ label, before: old[i][1], after: value }))
+    .filter(row => row.before !== row.after && !(sameRoles && row.label === 'Asked to take the screening'));
 }

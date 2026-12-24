@@ -69,6 +69,12 @@ describe('screening score', () => {
     expect(needsScreening('')).toBe(false);
   });
 
+  it('counts every "Other: …" registration when Other is asked', () => {
+    expect(needsScreening('Other: Driver', ['Other'])).toBe(true);
+    expect(needsScreening('Other', ['Other'])).toBe(true);
+    expect(needsScreening('Other: Driver', ['Normal Person'])).toBe(false);
+  });
+
   it('ignores a blank or damaged screening in a row', () => {
     expect(screeningFromRow(ASHA.slice(0, 13))).toBeNull();
     expect(screeningFromRow(ASHA)).toEqual({ score: 4, band: 'doctor', at: '2026-01-02T00:00:00.000Z' });
