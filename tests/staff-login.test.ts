@@ -31,7 +31,7 @@ const CANT_SEND = "We couldn't send the code. Try again in a few minutes.";
 const post = (route: (req: ReturnType<typeof request>) => Promise<Response>, body: unknown, ip = '203.0.113.5') =>
   route(request('/api/admin/login/x', { body, headers: { 'x-forwarded-for': ip } }));
 const send = (email: unknown = EMAIL, ip?: string) => post(sendCodeRoute, { email }, ip);
-const verify = (email: unknown = EMAIL, code: unknown = '123456') => post(verifyRoute, { email, code });
+const verify = (email: unknown = EMAIL, code: unknown = '123456', ip?: string) => post(verifyRoute, { email, code }, ip);
 const reply = async (res: Response) => [res.status, await res.json()];
 
 beforeEach(() => {
@@ -72,21 +72,41 @@ describe('asking for a code', () => {
     expect(await reply(await send())).toEqual([503, { error: CANT_SEND }]);
   });
 
-  it('stops at 3 a minute for one email', async () => {
-    for (let i = 0; i < 3; i++) expect((await send(EMAIL, `203.0.113.${i}`)).status).toBe(200);
-    expect((await send(EMAIL, '203.0.113.9')).status).toBe(429);
+  it('answers like any other when Supabase says this account already has a code', async () => {
+    // Supabase only says this about accounts that exist
+    fakeSupabase.sendError = { status: 429, code: 'over_email_send_rate_limit', message: 'wait 60 seconds' };
+    expect(await reply(await send())).toEqual([200, { ok: true }]);
+  });
+
+  it('stops at 3 a minute for one email from one address', async () => {
+    for (let i = 0; i < 3; i++) expect((await send()).status).toBe(200);
+    expect((await send()).status).toBe(429);
     expect(fakeSupabase.authCalls).toHaveLength(3);
   });
 
-  it('stops at 20 a day for one email', async () => {
-    fakeSupabase.hits[`otp:${EMAIL}`] = 20;
-    // The fake counts one total for both windows, so this also passes the minute limit
-    expect((await send()).status).toBe(429);
+  it('does not let one address use up the limit for someone else', async () => {
+    for (let i = 0; i < 30; i++) await send(EMAIL, '198.51.100.1');
+    expect((await send()).status).toBe(200);
+  });
+
+  it('stops at 10 a minute for one email across many addresses', async () => {
+    for (let i = 0; i < 10; i++) expect((await send(EMAIL, `203.0.113.${i}`)).status).toBe(200);
+    expect((await send(EMAIL, '203.0.113.99')).status).toBe(429);
   });
 
   it('stops at 10 a minute from one address, whatever the email', async () => {
     for (let i = 0; i < 10; i++) expect((await send(`p${i}@example.com`)).status).toBe(200);
     expect((await send('p10@example.com')).status).toBe(429);
+  });
+
+  // The fake counts one total for both windows, so these also pass the minute limits
+  it.each([
+    ['for one email from one address', `otp:${EMAIL}:203.0.113.5`, 20],
+    ['for one email', `otp:${EMAIL}`, 60],
+    ['from one address', 'otp-ip:203.0.113.5', 50],
+  ])('has a daily limit %s', async (_, key, perDay) => {
+    fakeSupabase.hits[key] = perDay;
+    expect((await send()).status).toBe(429);
   });
 });
 
@@ -124,10 +144,25 @@ describe('entering the code', () => {
     expect(fakeSupabase.audit).toEqual([]);
   });
 
-  it('stops at 5 tries a minute for one email', async () => {
+  it('stops at 5 tries a minute for one email from one address', async () => {
     for (let i = 0; i < 5; i++) expect((await verify(EMAIL, '000000')).status).toBe(401);
     expect((await verify()).status).toBe(429);
     expect(await isAdminRequest()).toBe(false);
+  });
+
+  it('does not let one address lock someone else out', async () => {
+    for (let i = 0; i < 40; i++) await verify(EMAIL, '000000', '198.51.100.1');
+    expect((await verify()).status).toBe(200);
+  });
+
+  it('stops at 20 tries a minute for one email across many addresses', async () => {
+    for (let i = 0; i < 20; i++) expect((await verify(EMAIL, '000000', `203.0.113.${i}`)).status).toBe(401);
+    expect((await verify(EMAIL, '123456', '203.0.113.99')).status).toBe(429);
+  });
+
+  it('stops at 10 tries a minute from one address, whatever the email', async () => {
+    for (let i = 0; i < 10; i++) expect((await verify(`p${i}@example.com`, '000000')).status).toBe(401);
+    expect((await verify()).status).toBe(429);
   });
 
   it('uses a separate Supabase client for each sign-in', async () => {
