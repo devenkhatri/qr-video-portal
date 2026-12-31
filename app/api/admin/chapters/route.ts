@@ -1,7 +1,5 @@
 import { NextResponse } from 'next/server';
-import { getIronSession } from 'iron-session';
-import { cookies } from 'next/headers';
-import { sessionOptions, SessionData } from '@/lib/session';
+import { isAdminRequest } from '@/lib/adminAuth';
 import { getSheetsClient, SHEET_ID, RANGES } from '@/lib/sheets';
 import { getChapters, getChapterWithPoints, getPointChapterMap } from '@/lib/guide';
 import { LANGUAGES, type Lang } from '@/lib/languages';
@@ -30,9 +28,7 @@ export interface ChapterRow {
 
 export async function GET() {
   try {
-    const cookieStore = await cookies();
-    const session = await getIronSession<SessionData>(cookieStore, sessionOptions);
-    if (!session.isAdmin) {
+    if (!(await isAdminRequest())) {
       return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
     }
 

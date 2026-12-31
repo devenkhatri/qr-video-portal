@@ -2,7 +2,7 @@ import type { Metadata } from 'next';
 import Link from 'next/link';
 import { cookies } from 'next/headers';
 import { getIronSession } from 'iron-session';
-import { sessionOptions, SessionData } from '@/lib/session';
+import { isSignedIn, sessionOptions, SessionData } from '@/lib/session';
 import { getChapterWithPoints } from '@/lib/guide';
 import { getRequestLang } from '@/lib/langServer';
 import { STRINGS } from '@/lib/strings';
@@ -26,7 +26,7 @@ interface ChapterPageProps {
 export default async function ChapterPage({ params, searchParams }: ChapterPageProps) {
   const cookieStore = await cookies();
   const session = await getIronSession<SessionData>(cookieStore, sessionOptions);
-  const isAdmin = Boolean(session.isAdmin);
+  const isAdmin = isSignedIn(session);
 
   const { chapterId } = await params;
   const { lang: langParam } = await searchParams;

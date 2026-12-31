@@ -1,8 +1,6 @@
 import { Metadata } from 'next';
 import { redirect } from 'next/navigation';
-import { getIronSession } from 'iron-session';
-import { sessionOptions, SessionData } from '@/lib/session';
-import { cookies } from 'next/headers';
+import { isAdminRequest } from '@/lib/adminAuth';
 import { Suspense } from 'react';
 import AdminDashboard from '@/components/admin/AdminDashboard';
 
@@ -12,10 +10,7 @@ export const metadata: Metadata = {
 };
 
 export default async function AdminPage() {
-  const cookieStore = await cookies();
-  const session = await getIronSession<SessionData>(cookieStore, sessionOptions);
-
-  if (!session.isAdmin) {
+  if (!(await isAdminRequest())) {
     redirect('/admin/login');
   }
 

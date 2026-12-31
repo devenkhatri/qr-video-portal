@@ -2,7 +2,7 @@ import type { Metadata } from 'next';
 import Link from 'next/link';
 import { cookies } from 'next/headers';
 import { getIronSession } from 'iron-session';
-import { sessionOptions, SessionData } from '@/lib/session';
+import { isSignedIn, sessionOptions, SessionData } from '@/lib/session';
 import { homeCopy, introVideoId } from '@/lib/settingKeys';
 import { getSettings } from '@/lib/settings';
 import IntroVideo from '@/components/IntroVideo';
@@ -42,7 +42,7 @@ export default async function HomePage({ searchParams }: HomePageProps) {
 
   return (
     <>
-      <SiteHeader lang={lang} isAdmin={Boolean(session.isAdmin)} />
+      <SiteHeader lang={lang} isAdmin={isSignedIn(session)} />
 
       <main id="main" className={styles.main} lang={lang}>
         {/* 1. Hero: what this is, and the two things most visitors need */}
