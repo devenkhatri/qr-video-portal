@@ -10,7 +10,6 @@ export interface StaffSession {
 }
 
 export interface SessionData {
-  isAdmin?: boolean; // the shared password; removed once every admin signs in by email
   staff?: StaffSession;
 }
 
@@ -23,7 +22,7 @@ export function staffSessionLive(s: StaffSession | undefined, now = Date.now()):
 
 /** For showing the admin link only. Anything that reads or changes data uses isAdminRequest(). */
 export function isSignedIn(data: SessionData, now = Date.now()): boolean {
-  return Boolean(data.isAdmin) || staffSessionLive(data.staff, now);
+  return staffSessionLive(data.staff, now);
 }
 
 let fallbackSecret: string | undefined;

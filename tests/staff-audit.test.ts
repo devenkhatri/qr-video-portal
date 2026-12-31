@@ -124,12 +124,6 @@ describe('every admin change is recorded with who made it', () => {
     expect(fakeSheet.rows('chapters').some(r => r.includes('diet'))).toBe(true);
   });
 
-  it('records a password sign-in without a name', async () => {
-    await signIn({ isAdmin: true });
-    await send(editContent, 'PUT', { kind: 'chapter', id: 'first', data: { titles: { en: 'Start' } } });
-    expect(fakeSupabase.audit[0]).toMatchObject({ action: 'content.update', actor_id: null, actor_email: null });
-  });
-
   it('names the person on changes that must be recorded first', async () => {
     await writeRequiredAudit({ action: 'screening_tests.update', targetType: 'screening_tests', targetId: 't', ip: null });
     expect(fakeSupabase.audit[0]).toMatchObject({ actor_email: 'a@x.in' });

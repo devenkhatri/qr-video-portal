@@ -3,10 +3,10 @@ import { getIronSession } from 'iron-session';
 import { sessionOptions, staffSessionLive, type SessionData, type StaffSession } from '@/lib/session';
 import { getSupabase } from '@/lib/supabase';
 
-/** Who is using the admin. `id` and `email` are null for the shared password. */
+/** Who is using the admin. */
 export interface Staff {
-  id: string | null;
-  email: string | null;
+  id: string;
+  email: string;
   role: 'super_admin';
 }
 
@@ -27,7 +27,7 @@ export async function isActiveSuperAdmin(id: string): Promise<boolean> {
 
 /**
  * For the audit log: the account behind this request, without another database read (the route has
- * already checked access). Never throws; no name for the shared password or outside a request.
+ * already checked access). Never throws; no name outside a request.
  */
 export async function currentActor(): Promise<{ actorId: string | null; actorEmail: string | null }> {
   try {
@@ -44,18 +44,14 @@ export async function getStaff({ touch = true }: { touch?: boolean } = {}): Prom
   const session = await getIronSession<SessionData>(await cookies(), sessionOptions);
   const staff: StaffSession | undefined = session.staff;
 
-  if (staff && staffSessionLive(staff)) {
-    if (!(await isActiveSuperAdmin(staff.id))) return null;
-    if (touch && Date.now() - staff.lastSeenAt >= TOUCH_AFTER_MS) {
-      staff.lastSeenAt = Date.now();
-      try {
-        await session.save();
-      } catch {
-        // Server components cannot write cookies; the next API call will
-      }
+  if (!staff || !staffSessionLive(staff) || !(await isActiveSuperAdmin(staff.id))) return null;
+  if (touch && Date.now() - staff.lastSeenAt >= TOUCH_AFTER_MS) {
+    staff.lastSeenAt = Date.now();
+    try {
+      await session.save();
+    } catch {
+      // Server components cannot write cookies; the next API call will
     }
-    return { id: staff.id, email: staff.email, role: 'super_admin' };
   }
-
-  return session.isAdmin ? { id: null, email: null, role: 'super_admin' } : null;
+  return { id: staff.id, email: staff.email, role: 'super_admin' };
 }

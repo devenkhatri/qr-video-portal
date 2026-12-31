@@ -1,6 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { POST as sendCodeRoute } from '@/app/api/admin/login/code/route';
-import { POST as passwordLogin } from '@/app/api/admin/login/route';
 import { POST as verifyRoute } from '@/app/api/admin/login/verify/route';
 import { isAdminRequest } from '@/lib/adminAuth';
 import { fakeSupabase } from './helpers/fakeSupabase';
@@ -123,14 +122,6 @@ describe('entering the code', () => {
     expect(fakeSupabase.audit).toMatchObject([
       { action: 'staff.sign_in', target_type: 'staff', target_id: 'u1', actor_id: 'u1', actor_email: EMAIL },
     ]);
-  });
-
-  it('replaces an earlier password sign-in', async () => {
-    process.env.ADMIN_PASSWORD = 'test-password';
-    await passwordLogin(request('/api/admin/login', { body: { password: 'test-password' } }));
-    await verify();
-    fakeSupabase.profiles = [{ id: 'u1', role: 'super_admin', disabled_at: '2026-12-31T00:00:00Z' }];
-    expect(await isAdminRequest()).toBe(false);
   });
 
   it.each([

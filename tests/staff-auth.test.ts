@@ -2,7 +2,7 @@ import { sealData, unsealData } from 'iron-session';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { GET as chapters } from '@/app/api/admin/chapters/route';
 import { GET as content } from '@/app/api/admin/content/route';
-import { GET as loginStatus, POST as login } from '@/app/api/admin/login/route';
+import { GET as loginStatus } from '@/app/api/admin/login/route';
 import { GET as quiz } from '@/app/api/admin/quiz/route';
 import { GET as stats } from '@/app/api/admin/stats/route';
 import { isAdminRequest } from '@/lib/adminAuth';
@@ -86,11 +86,9 @@ describe('who counts as an admin', () => {
     expect(await isAdminRequest()).toBe(false);
   });
 
-  it('the shared password still works, also after a refused account', async () => {
-    profile({ disabled_at: new Date().toISOString() });
-    await signedIn();
-    expect((await login(request('/api/admin/login', { body: { password: 'test-password' } }))).status).toBe(200);
-    expect(await getStaff()).toEqual({ id: null, email: null, role: 'super_admin' });
+  it('not a cookie left over from the old shared password', async () => {
+    await store({ isAdmin: true } as SessionData);
+    expect(await isAdminRequest()).toBe(false);
   });
 });
 
