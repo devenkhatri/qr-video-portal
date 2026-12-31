@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { isSignedIn, sessionOptions, staffSessionLive } from '@/lib/session';
+import { isSignedIn, sessionOptions, staffSessionLive, type SessionData } from '@/lib/session';
 
 const HOUR = 3_600_000;
 const signedIn = { id: 'u1', email: 'a@x.in', signedInAt: 0, lastSeenAt: 0 };
@@ -21,9 +21,9 @@ describe('staff session limits', () => {
     expect(staffSessionLive(undefined)).toBe(false);
   });
 
-  it('shows the admin link for a password sign-in or a live staff sign-in only', () => {
+  it('shows the admin link for a live staff sign-in only', () => {
     expect(isSignedIn({})).toBe(false);
-    expect(isSignedIn({ isAdmin: true })).toBe(true);
+    expect(isSignedIn({ isAdmin: true } as SessionData)).toBe(false); // the old password cookie
     expect(isSignedIn({ staff: signedIn }, HOUR)).toBe(true);
     expect(isSignedIn({ staff: signedIn }, 3 * HOUR)).toBe(false);
   });

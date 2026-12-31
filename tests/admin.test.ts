@@ -2,11 +2,13 @@ import { readdirSync } from 'node:fs';
 import { join, relative } from 'node:path';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { PATCH, POST, PUT } from '@/app/api/admin/content/route';
-import { DELETE as logout, GET as loginStatus, POST as login } from '@/app/api/admin/login/route';
+import { DELETE as logout, GET as loginStatus } from '@/app/api/admin/login/route';
+import { POST as verify } from '@/app/api/admin/login/verify/route';
 import { PUT as saveQuiz } from '@/app/api/admin/quiz/route';
 import { getChapters } from '@/lib/guide';
 import { cleanQuestions } from '@/lib/quizAdmin';
 import { fakeSheet } from './helpers/fakeSheets';
+import { fakeSupabase } from './helpers/fakeSupabase';
 import { ASHA, seedGuide, seedRegistrations } from './helpers/fixtures';
 import { request } from './helpers/http';
 
@@ -22,6 +24,11 @@ vi.mock('next/headers', () => ({
     },
   }),
 }));
+
+vi.mock('@/lib/supabase', async () => {
+  const { fakeSupabase } = await import('./helpers/fakeSupabase');
+  return { getSupabase: () => fakeSupabase.client, createAuthClient: () => fakeSupabase.authClient() };
+});
 
 type Handler = (req: Request, ctx: { params: Record<string, string> }) => Promise<Response>;
 const METHODS = ['GET', 'POST', 'PUT', 'PATCH', 'DELETE'] as const;
@@ -42,7 +49,7 @@ const call = (handler: Handler, file: string, method: string) =>
     { params: { id: 'u-asha', tokenId: 'x' } }
   );
 
-const signIn = () => login(request('/api/admin/login', { body: { password: 'test-password' } }));
+const signIn = () => verify(request('/api/admin/login/verify', { body: { email: 'a@x.in', code: '123456' } }));
 
 function seedAll() {
   seedGuide();
@@ -53,19 +60,17 @@ function seedAll() {
 
 beforeEach(() => {
   jar.clear();
+  fakeSupabase.reset();
+  fakeSupabase.accounts['a@x.in'] = { id: 'u1', code: '123456' };
+  fakeSupabase.profiles = [{ id: 'u1', role: 'super_admin', disabled_at: null }];
   seedAll();
 });
 
 describe('admin login', () => {
   const isAdmin = async () => (await (await loginStatus()).json()).isAdmin;
 
-  it('rejects a wrong or missing password', async () => {
-    expect((await login(request('/api/admin/login', { body: { password: 'nope' } }))).status).toBe(401);
-    expect((await login(request('/api/admin/login', { body: {} }))).status).toBe(400);
+  it('signs in by emailed code and out again', async () => {
     expect(await isAdmin()).toBe(false);
-  });
-
-  it('signs in and out', async () => {
     expect((await signIn()).status).toBe(200);
     expect(await isAdmin()).toBe(true);
     await logout();

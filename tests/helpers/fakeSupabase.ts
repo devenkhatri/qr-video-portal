@@ -88,8 +88,10 @@ class FakeSupabase {
   }
 
   client = {
-    rpc: async (_name: string, { p_partner }: { p_partner: string }) => {
+    rpc: async (name: string, args?: { p_partner: string }) => {
       if (this.down) return { data: null, error: DOWN };
+      if (name === 'api_token_last_used') return { data: [], error: null };
+      const { p_partner } = args!;
       const count = (this.hits[p_partner] = (this.hits[p_partner] ?? 0) + 1);
       const reset = new Date().toISOString();
       return { data: [{ min_count: count, min_reset: reset, day_count: count, day_reset: reset }], error: null };

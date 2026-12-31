@@ -21,7 +21,7 @@ All pages take `?lang=gu|hi|en`. Gujarati is the default.
 - **Reader comforts** (all stored on the reader's own device, nothing is sent anywhere): a language switch in the header that keeps the same page, a text-size control on point pages, tap-to-zoom images, "Continue reading" on the home page, check marks and per-chapter progress. Every page ends with a medical disclaimer.
 - **Registration gate**: on the first chapter or point page a visitor opens, a one-time form (mobile number, name, age, gender, location) is shown. After that every page stays open. State is kept in cookies and `localStorage`.
 - **QR codes**: the public chapter cards and point pages have a QR button, and the admin dashboard can generate print-ready cards for the whole guidebook, every chapter and every point.
-- **Admin** (`/admin`, password protected): registration charts, a Chapters tab (reading stats and QR codes for every chapter and point) and a **Content** tab for editing everything below without opening the Google Sheet.
+- **Admin** (`/admin`, super admins only, [emailed code](#admin-sign-in)): registration charts, a Chapters tab (reading stats and QR codes for every chapter and point) and a **Content** tab for editing everything below without opening the Google Sheet.
 
 ---
 
@@ -129,7 +129,6 @@ npm run dev                  # http://localhost:3000
 
 Environment variables:
 
-- `ADMIN_PASSWORD`: shared password for `/admin`, kept until every admin signs in by email (see [Admin sign-in](#admin-sign-in)).
 - `SESSION_SECRET`: random string of 32+ characters for cookie encryption.
 - `GOOGLE_SERVICE_ACCOUNT_EMAIL`, `GOOGLE_PRIVATE_KEY`, `GOOGLE_SHEET_ID`: Google Sheets access.
 - `NEXT_PUBLIC_SITE_NAME`: product name shown across the site (default `Community Oncology`). Rebuild after changing.
@@ -147,6 +146,8 @@ Environment variables:
 ### Admin sign-in
 
 Super admins sign in at `/admin` with a code emailed to them. A session lasts at most 8 hours and ends after 2 hours idle. Sign-ins and admin changes are recorded in the Supabase `admin_audit` table with the person's email.
+
+There is no other way in: without Supabase (`SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY`) and working email, nobody can open `/admin`. The reader pages are not affected.
 
 Setup, once per Supabase project:
 

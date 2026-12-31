@@ -8,7 +8,6 @@ import { fakeSheet } from './helpers/fakeSheets';
 process.env.GOOGLE_SERVICE_ACCOUNT_EMAIL = 'test@example.invalid';
 process.env.GOOGLE_PRIVATE_KEY = 'not-a-key';
 process.env.GOOGLE_SHEET_ID = 'test-sheet';
-process.env.ADMIN_PASSWORD = 'test-password';
 process.env.SESSION_SECRET = 'test_session_secret_at_least_32_characters';
 delete process.env.SUPABASE_URL;
 delete process.env.SUPABASE_SERVICE_ROLE_KEY;

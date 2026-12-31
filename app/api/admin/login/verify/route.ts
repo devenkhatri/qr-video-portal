@@ -16,7 +16,6 @@ export async function POST(req: NextRequest) {
     const session = await getIronSession<SessionData>(await cookies(), sessionOptions);
     const now = Date.now();
     session.staff = { id, email, signedInAt: now, lastSeenAt: now };
-    delete session.isAdmin; // the account now decides what this browser may do
     await session.save();
 
     return NextResponse.json({ success: true });

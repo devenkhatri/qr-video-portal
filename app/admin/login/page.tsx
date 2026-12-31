@@ -7,7 +7,7 @@ import { useSiteName } from '@/components/SiteNameProvider';
 import { IconQr } from '@/components/admin/icons';
 import styles from './login.module.css';
 
-type Step = 'email' | 'code' | 'password';
+type Step = 'email' | 'code';
 
 // Supabase sends one code per email a minute
 const RESEND_AFTER_S = 60;
@@ -18,7 +18,6 @@ export default function AdminLoginPage() {
   const [step, setStep] = useState<Step>('email');
   const [email, setEmail] = useState('');
   const [code, setCode] = useState('');
-  const [password, setPassword] = useState('');
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
   const [wait, setWait] = useState(0);
@@ -61,16 +60,12 @@ export default function AdminLoginPage() {
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (step === 'email') return sendCode();
-    const ok =
-      step === 'code'
-        ? await post('/api/admin/login/verify', { email, code }, 'Sign in failed.')
-        : await post('/api/admin/login', { password }, 'Sign in failed.');
-    if (ok) router.push('/admin');
+    if (await post('/api/admin/login/verify', { email, code }, 'Sign in failed.')) router.push('/admin');
   };
 
-  const go = (next: Step) => {
+  const changeEmail = () => {
     setError('');
-    setStep(next);
+    setStep('email');
   };
 
   return (
@@ -125,26 +120,6 @@ export default function AdminLoginPage() {
             </div>
           )}
 
-          {step === 'password' && (
-            <div className={styles.field}>
-              <label htmlFor="admin-password" className={styles.label}>Password</label>
-              <input
-                key="password"
-                id="admin-password"
-                type="password"
-                value={password}
-                onChange={e => setPassword(e.target.value)}
-                placeholder="Enter admin password"
-                className={styles.input}
-                autoComplete="current-password"
-                autoFocus
-                required
-                aria-invalid={Boolean(error)}
-                aria-describedby={error ? 'login-error' : undefined}
-              />
-            </div>
-          )}
-
           {error && <p id="login-error" className={styles.error} role="alert">{error}</p>}
 
           <button type="submit" className={styles.btn} disabled={loading}>
@@ -152,21 +127,14 @@ export default function AdminLoginPage() {
           </button>
         </form>
 
-        <div className={styles.links}>
-          {step === 'code' && (
-            <>
-              <button type="button" className={styles.linkBtn} onClick={sendCode} disabled={loading || wait > 0}>
-                {wait > 0 ? `Send a new code in ${wait}s` : 'Send a new code'}
-              </button>
-              <button type="button" className={styles.linkBtn} onClick={() => go('email')}>Use a different email</button>
-            </>
-          )}
-          {step === 'password' ? (
-            <button type="button" className={styles.linkBtn} onClick={() => go('email')}>Use an email code instead</button>
-          ) : (
-            <button type="button" className={styles.linkBtn} onClick={() => go('password')}>Use password instead</button>
-          )}
-        </div>
+        {step === 'code' && (
+          <div className={styles.links}>
+            <button type="button" className={styles.linkBtn} onClick={sendCode} disabled={loading || wait > 0}>
+              {wait > 0 ? `Send a new code in ${wait}s` : 'Send a new code'}
+            </button>
+            <button type="button" className={styles.linkBtn} onClick={changeEmail}>Use a different email</button>
+          </div>
+        )}
 
         <Link href="/" className={styles.backLink}>
           ← Back to the guidebook
