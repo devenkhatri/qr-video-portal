@@ -14,7 +14,7 @@ export interface Staff {
 const TOUCH_AFTER_MS = 60_000;
 
 /** Read on every request, so disabling or demoting an account works at once. No answer means no access. */
-async function isActiveSuperAdmin(id: string): Promise<boolean> {
+export async function isActiveSuperAdmin(id: string): Promise<boolean> {
   const db = getSupabase();
   if (!db) return false;
   const { data, error } = await db.from('profiles').select('role, disabled_at').eq('id', id).maybeSingle();

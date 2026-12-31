@@ -14,6 +14,19 @@ export function getSupabase(): SupabaseClient | null {
   if (client !== undefined) return client;
   const url = process.env.SUPABASE_URL;
   const key = process.env.SUPABASE_SERVICE_ROLE_KEY;
-  client = url && key ? createClient(url, key, { auth: { persistSession: false, autoRefreshToken: false } }) : null;
+  client = url && key ? serverClient(url, key) : null;
   return client;
+}
+
+const serverClient = (url: string, key: string) =>
+  createClient(url, key, { auth: { persistSession: false, autoRefreshToken: false } });
+
+/**
+ * A new client for one sign-in call. After `verifyOtp` a client acts as that person, so doing it on
+ * the shared client would make every later query run under row-level security and find nothing.
+ */
+export function createAuthClient(): SupabaseClient | null {
+  const url = process.env.SUPABASE_URL;
+  const key = process.env.SUPABASE_SERVICE_ROLE_KEY;
+  return url && key ? serverClient(url, key) : null;
 }

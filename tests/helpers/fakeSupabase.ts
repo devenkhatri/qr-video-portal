@@ -25,7 +25,38 @@ class FakeSupabase {
   profiles: Row[] = [];
   /** Set to make only writes to `whatsapp_stops` fail. */
   stopsFail = false;
+  /** Sign-in: what was asked of Supabase Auth, and by how many separate clients */
+  authCalls: { method: string; args: Row }[] = [];
+  authClients = 0;
+  sendError: Row | null = null;
+  verifyError: Row | null = null;
+  /** The account each email belongs to, and the one code that opens it */
+  accounts: Record<string, { id: string; code: string }> = {};
+  /** `api_rate_counters`, ignoring the time windows */
+  hits: Record<string, number> = {};
   private nextId = 1;
+
+  /** A new client each time, like `createAuthClient` */
+  authClient() {
+    this.authClients++;
+    return {
+      auth: {
+        signInWithOtp: async (args: Row) => {
+          this.authCalls.push({ method: 'signInWithOtp', args });
+          return { data: {}, error: this.down ? { ...DOWN, status: 500 } : this.sendError };
+        },
+        verifyOtp: async (args: Row) => {
+          this.authCalls.push({ method: 'verifyOtp', args });
+          const failed = (error: Row) => ({ data: { user: null, session: null }, error });
+          if (this.down) return failed({ ...DOWN, status: 500 });
+          if (this.verifyError) return failed(this.verifyError);
+          const account = this.accounts[String(args.email)];
+          if (account?.code !== args.token) return failed({ status: 403, code: 'otp_expired', message: 'Token has expired or is invalid' });
+          return { data: { user: { id: account.id, email: args.email }, session: {} }, error: null };
+        },
+      },
+    };
+  }
 
   reset() {
     this.rows = [];
@@ -34,6 +65,12 @@ class FakeSupabase {
     this.audit = [];
     this.profiles = [];
     this.auditFails = false;
+    this.authCalls = [];
+    this.authClients = 0;
+    this.sendError = null;
+    this.verifyError = null;
+    this.accounts = {};
+    this.hits = {};
     this.stopsFail = false;
     this.nextId = 1;
   }
@@ -51,6 +88,12 @@ class FakeSupabase {
   }
 
   client = {
+    rpc: async (_name: string, { p_partner }: { p_partner: string }) => {
+      if (this.down) return { data: null, error: DOWN };
+      const count = (this.hits[p_partner] = (this.hits[p_partner] ?? 0) + 1);
+      const reset = new Date().toISOString();
+      return { data: [{ min_count: count, min_reset: reset, day_count: count, day_reset: reset }], error: null };
+    },
     from: (table: string) => ({
       upsert: async (input: Row[]) => {
         if (this.down || this.stopsFail) return { error: DOWN };
