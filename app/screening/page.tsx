@@ -1,7 +1,7 @@
 import type { Metadata } from 'next';
 import { cookies } from 'next/headers';
 import { getIronSession } from 'iron-session';
-import { sessionOptions, SessionData } from '@/lib/session';
+import { isSignedIn, sessionOptions, SessionData } from '@/lib/session';
 import { getRequestLang } from '@/lib/langServer';
 import { getRawContent } from '@/lib/guide';
 import { getScreeningConfig } from '@/lib/screeningConfig';
@@ -74,7 +74,7 @@ export default async function ScreeningPage({ searchParams }: ScreeningPageProps
         tests={tests}
         introVideos={introVideos}
         questionInfo={questionInfo}
-        isAdmin={Boolean(session.isAdmin)}
+        isAdmin={isSignedIn(session)}
         returnTo={safeReturnTo(returnTo, `/guide?lang=${lang}`)}
       />
       <SiteFooter lang={lang} />

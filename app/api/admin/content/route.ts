@@ -1,7 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { getIronSession } from 'iron-session';
-import { cookies } from 'next/headers';
-import { sessionOptions, SessionData } from '@/lib/session';
+import { isAdminRequest } from '@/lib/adminAuth';
 import { getQuizCounts } from '@/lib/quizAdmin';
 import {
   ContentError,
@@ -22,9 +20,7 @@ export const dynamic = 'force-dynamic';
 type Kind = 'chapter' | 'point';
 
 async function requireAdmin(): Promise<NextResponse | null> {
-  const cookieStore = await cookies();
-  const session = await getIronSession<SessionData>(cookieStore, sessionOptions);
-  return session.isAdmin ? null : NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+  return (await isAdminRequest()) ? null : NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
 }
 
 function asKind(v: unknown): Kind {

@@ -1,5 +1,5 @@
 /**
- * In-memory stand-in for the parts of supabase-js that lib/whatsapp/sends.ts uses. Like the real service it
+ * In-memory stand-in for the parts of supabase-js the app uses. Like the real service it
  * returns at most 1,000 rows per select, and it enforces the table's two unique indexes.
  */
 type Row = Record<string, unknown>;
@@ -19,6 +19,8 @@ class FakeSupabase {
   down = false;
   /** `admin_audit` */
   audit: Row[] = [];
+  /** `profiles` (staff accounts) */
+  profiles: Row[] = [];
   /** Set to make only writes to `whatsapp_stops` fail. */
   stopsFail = false;
   private nextId = 1;
@@ -28,6 +30,7 @@ class FakeSupabase {
     this.stops = [];
     this.down = false;
     this.audit = [];
+    this.profiles = [];
     this.stopsFail = false;
     this.nextId = 1;
   }
@@ -84,6 +87,17 @@ class FakeSupabase {
         },
       }),
       select: () => {
+        if (table === 'profiles') {
+          return {
+            eq: (column: string, value: unknown) => ({
+              maybeSingle: async () => {
+                if (this.down) return { data: null, error: DOWN };
+                const found = this.profiles.find(r => r[column] === value);
+                return { data: found ? { ...found } : null, error: null };
+              },
+            }),
+          };
+        }
         if (table === 'admin_audit') {
           const keep: ((r: Row) => boolean)[] = [];
           const query = {

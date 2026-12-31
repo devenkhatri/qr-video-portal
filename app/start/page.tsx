@@ -1,7 +1,7 @@
 import type { Metadata } from 'next';
 import { cookies } from 'next/headers';
 import { getIronSession } from 'iron-session';
-import { sessionOptions, SessionData } from '@/lib/session';
+import { isSignedIn, sessionOptions, SessionData } from '@/lib/session';
 import { getAvailableLanguages } from '@/lib/guide';
 import { LANGUAGES } from '@/lib/languages';
 import { getRequestLang } from '@/lib/langServer';
@@ -32,7 +32,7 @@ export default async function StartPage({ searchParams }: StartPageProps) {
   return (
     <>
       <StartClient
-        isAdmin={Boolean(session.isAdmin)}
+        isAdmin={isSignedIn(session)}
         languages={languages.map(({ code, label, english }) => ({ code, label, english }))}
         lang={lang}
         hint={STRINGS[lang].chooseLanguageHint}

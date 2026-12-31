@@ -2,7 +2,7 @@ import type { Metadata } from 'next';
 import Link from 'next/link';
 import { cookies } from 'next/headers';
 import { getIronSession } from 'iron-session';
-import { sessionOptions, SessionData } from '@/lib/session';
+import { isSignedIn, sessionOptions, SessionData } from '@/lib/session';
 import { getChapters } from '@/lib/guide';
 import { getRequestLang } from '@/lib/langServer';
 import { STRINGS } from '@/lib/strings';
@@ -38,7 +38,7 @@ export default async function GuidePage({ searchParams }: GuidePageProps) {
 
   return (
     <>
-      <SiteHeader lang={lang} isAdmin={Boolean(session.isAdmin)} back={{ href: `/start?lang=${lang}`, label: t.language, icon: 'language' }} />
+      <SiteHeader lang={lang} isAdmin={isSignedIn(session)} back={{ href: `/start?lang=${lang}`, label: t.language, icon: 'language' }} />
       <ScreeningBanner lang={lang} />
 
       <main id="main" className={styles.main}>
