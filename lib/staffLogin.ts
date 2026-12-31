@@ -41,8 +41,9 @@ async function limit(
 ) {
   const checks: [string, Limit][] = [
     ...(ip ? [[`${name}-ip:${ip}`, limits.address] as [string, Limit]] : []),
-    [`${name}:${email}:${ip ?? 'unknown'}`, limits.emailFromAddress],
-    [`${name}:${email}`, limits.email],
+    // Each counter has its own prefix, and an email cannot contain a space: no input can name another's counter
+    [`${name}-from:${email} ${ip ?? 'unknown'}`, limits.emailFromAddress],
+    [`${name}-to:${email}`, limits.email],
   ];
   for (const [key, [perMinute, perDay]] of checks) {
     const count = await hitRateLimit(key);

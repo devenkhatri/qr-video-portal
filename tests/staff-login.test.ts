@@ -89,6 +89,11 @@ describe('asking for a code', () => {
     expect((await send()).status).toBe(200);
   });
 
+  it('cannot be aimed at someone by writing their address into the email', async () => {
+    for (let i = 0; i < 10; i++) await send(`${EMAIL}:203.0.113.5`, `198.51.100.${i}`);
+    expect((await send()).status).toBe(200);
+  });
+
   it('stops at 10 a minute for one email across many addresses', async () => {
     for (let i = 0; i < 10; i++) expect((await send(EMAIL, `203.0.113.${i}`)).status).toBe(200);
     expect((await send(EMAIL, '203.0.113.99')).status).toBe(429);
@@ -101,8 +106,8 @@ describe('asking for a code', () => {
 
   // The fake counts one total for both windows, so these also pass the minute limits
   it.each([
-    ['for one email from one address', `otp:${EMAIL}:203.0.113.5`, 20],
-    ['for one email', `otp:${EMAIL}`, 60],
+    ['for one email from one address', `otp-from:${EMAIL} 203.0.113.5`, 20],
+    ['for one email', `otp-to:${EMAIL}`, 60],
     ['from one address', 'otp-ip:203.0.113.5', 50],
   ])('has a daily limit %s', async (_, key, perDay) => {
     fakeSupabase.hits[key] = perDay;
