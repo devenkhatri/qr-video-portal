@@ -25,6 +25,20 @@ async function isActiveSuperAdmin(id: string): Promise<boolean> {
   return data?.role === 'super_admin' && !data.disabled_at;
 }
 
+/**
+ * For the audit log: the account behind this request, without another database read (the route has
+ * already checked access). Never throws; no name for the shared password or outside a request.
+ */
+export async function currentActor(): Promise<{ actorId: string | null; actorEmail: string | null }> {
+  try {
+    const { staff } = await getIronSession<SessionData>(await cookies(), sessionOptions);
+    if (staff && staffSessionLive(staff)) return { actorId: staff.id, actorEmail: staff.email };
+  } catch {
+    // no request to read from
+  }
+  return { actorId: null, actorEmail: null };
+}
+
 /** `touch: false` for checks that are not the person doing something, so they don't reset the idle clock. */
 export async function getStaff({ touch = true }: { touch?: boolean } = {}): Promise<Staff | null> {
   const session = await getIronSession<SessionData>(await cookies(), sessionOptions);

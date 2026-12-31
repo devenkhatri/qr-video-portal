@@ -1,5 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { isAdminRequest } from '@/lib/adminAuth';
+import { logAdminAudit } from '@/lib/apiLog';
+import { clientIp } from '@/lib/partnerApi/ip';
 import { isDemoMode } from '@/lib/guideAdmin';
 import { loadPlanScreen, PlanError, savePlan } from '@/lib/whatsapp/plan';
 
@@ -29,7 +31,16 @@ export async function GET() {
 export async function PUT(req: NextRequest) {
   if (!(await isAdminRequest())) return unauthorized();
   try {
-    return NextResponse.json({ success: true, plan: await savePlan(await req.json()) });
+    const body = await req.json();
+    const plan = await savePlan(body);
+    await logAdminAudit({
+      action: 'whatsapp_plan.update',
+      targetType: 'whatsapp_plan',
+      targetId: String(body.userType),
+      details: { ...plan },
+      ip: clientIp(req.headers),
+    });
+    return NextResponse.json({ success: true, plan });
   } catch (error) {
     return fail(error, 'PUT');
   }

@@ -1,3 +1,4 @@
+import { currentActor } from './staffAuth';
 import { getSupabase } from './supabase';
 
 /** One row in Supabase `api_calls`. Never contains the token itself. */
@@ -70,26 +71,35 @@ export async function hitRateLimit(partnerId: string): Promise<RateCount | null>
 
 interface AuditEntry {
   action: string;
-  targetType: 'partner' | 'token' | 'screening_question' | 'screening_tests' | 'screening_settings';
+  targetType:
+    | 'partner' | 'token' | 'screening_question' | 'screening_tests' | 'screening_settings'
+    | 'chapter' | 'point' | 'quiz' | 'settings' | 'whatsapp_plan' | 'whatsapp' | 'staff';
   targetId: string;
   details?: Record<string, unknown>;
   ip: string | null;
+  /** Who did it. Filled in from the session unless given, as at sign-in, before there is one. */
+  actor?: { actorId: string | null; actorEmail: string | null };
 }
 
-const auditRow = (entry: AuditEntry) => ({
+async function auditRow(entry: AuditEntry) {
+  const { actorId, actorEmail } = entry.actor ?? (await currentActor());
+  return {
   action: entry.action,
   target_type: entry.targetType,
   target_id: entry.targetId,
   details: entry.details ?? {},
   ip: entry.ip,
-});
+    actor_id: actorId,
+    actor_email: actorEmail,
+  };
+}
 
 /**
  * For changes that must not happen unrecorded (screening questions are medical content):
  * throws when the entry cannot be written, so call it before making the change.
  */
 export async function writeRequiredAudit(entry: AuditEntry): Promise<void> {
-  const { error } = await requireDb().from('admin_audit').insert(auditRow(entry));
+  const { error } = await requireDb().from('admin_audit').insert(await auditRow(entry));
   if (error) {
     console.error('[apiLog] Failed to write admin_audit row:', error.message);
     throw new LogStoreError('The change could not be recorded in the audit log, so nothing was saved. Try again.');
@@ -99,7 +109,7 @@ export async function writeRequiredAudit(entry: AuditEntry): Promise<void> {
 export async function logAdminAudit(entry: AuditEntry): Promise<void> {
   const db = getSupabase();
   if (!db) return;
-  const { error } = await db.from('admin_audit').insert(auditRow(entry));
+  const { error } = await db.from('admin_audit').insert(await auditRow(entry));
   if (error) console.error('[apiLog] Failed to write admin_audit row:', error.message);
 }
 

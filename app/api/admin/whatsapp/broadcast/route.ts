@@ -1,5 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { isAdminRequest } from '@/lib/adminAuth';
+import { logAdminAudit } from '@/lib/apiLog';
+import { clientIp } from '@/lib/partnerApi/ip';
 import { getSupabase } from '@/lib/supabase';
 import { broadcast, BroadcastError, broadcastChoices } from '@/lib/whatsapp/broadcast';
 import { contentConfig } from '@/lib/whatsapp/messenger';
@@ -38,6 +40,14 @@ export async function POST(req: NextRequest) {
     const { userType, pointId } = await req.json();
     const counts = await broadcast(msg91Messenger(config), String(userType), String(pointId), { deadline: Date.now() + RUN_MS });
     console.log('[whatsapp] Send now:', userType, pointId, counts);
+    // Counts only: reader numbers stay out of the audit log
+    await logAdminAudit({
+      action: 'whatsapp.broadcast',
+      targetType: 'whatsapp',
+      targetId: String(pointId),
+      details: { userType: String(userType), ...counts },
+      ip: clientIp(req.headers),
+    });
     return NextResponse.json(counts);
   } catch (error) {
     return fail(error, 'POST');

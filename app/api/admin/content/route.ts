@@ -1,5 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { isAdminRequest } from '@/lib/adminAuth';
+import { logAdminAudit } from '@/lib/apiLog';
+import { clientIp } from '@/lib/partnerApi/ip';
 import { getQuizCounts } from '@/lib/quizAdmin';
 import {
   ContentError,
@@ -66,6 +68,7 @@ export async function POST(req: NextRequest) {
       kind === 'chapter'
         ? await createChapter(cleanChapterInput(body.data))
         : await createPoint(cleanPointInput(body.data));
+    await logAdminAudit({ action: 'content.create', targetType: kind, targetId: created.id, ip: clientIp(req.headers) });
     return NextResponse.json({ success: true, item: created });
   } catch (error) {
     return fail(error, 'POST');
@@ -82,6 +85,7 @@ export async function PUT(req: NextRequest) {
     const id = asId(body.id);
     if (kind === 'chapter') await updateChapter(id, cleanChapterInput(body.data));
     else await updatePoint(id, cleanPointInput(body.data));
+    await logAdminAudit({ action: 'content.update', targetType: kind, targetId: id, ip: clientIp(req.headers) });
     return NextResponse.json({ success: true });
   } catch (error) {
     return fail(error, 'PUT');
@@ -97,10 +101,14 @@ export async function PATCH(req: NextRequest) {
     const kind = asKind(body.kind);
     const id = asId(body.id);
 
+    const audit = { targetType: kind, targetId: id, ip: clientIp(req.headers) };
+
     if (body.direction === 'up' || body.direction === 'down') {
       await moveItem(kind, id, body.direction);
+      await logAdminAudit({ ...audit, action: 'content.move', details: { direction: body.direction } });
     } else if (typeof body.active === 'boolean') {
       await setActive(kind, id, body.active);
+      await logAdminAudit({ ...audit, action: 'content.visibility', details: { active: body.active } });
     } else {
       throw new ContentError('Nothing to change.');
     }

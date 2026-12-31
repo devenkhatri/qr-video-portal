@@ -19,6 +19,8 @@ class FakeSupabase {
   down = false;
   /** `admin_audit` */
   audit: Row[] = [];
+  /** Set to make only writes to `admin_audit` fail. */
+  auditFails = false;
   /** `profiles` (staff accounts) */
   profiles: Row[] = [];
   /** Set to make only writes to `whatsapp_stops` fail. */
@@ -31,6 +33,7 @@ class FakeSupabase {
     this.down = false;
     this.audit = [];
     this.profiles = [];
+    this.auditFails = false;
     this.stopsFail = false;
     this.nextId = 1;
   }
@@ -63,7 +66,7 @@ class FakeSupabase {
       }),
       insert: (input: Row | Row[]) => {
         if (table === 'admin_audit') {
-          if (this.down) return Promise.resolve({ data: null, error: DOWN });
+          if (this.down || this.auditFails) return Promise.resolve({ data: null, error: DOWN });
           this.audit.push(...(Array.isArray(input) ? input : [input]).map(r => structuredClone(r)));
           return Promise.resolve({ data: null, error: null });
         }
