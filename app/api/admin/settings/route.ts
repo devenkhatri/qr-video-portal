@@ -1,5 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { isAdminRequest } from '@/lib/adminAuth';
+import { logAdminAudit } from '@/lib/apiLog';
+import { clientIp } from '@/lib/partnerApi/ip';
 import { isSettingsDemoMode, readSettings, saveSettings, SettingsError } from '@/lib/settings';
 
 export const dynamic = 'force-dynamic';
@@ -32,6 +34,13 @@ export async function PUT(req: NextRequest) {
   try {
     const body = await req.json().catch(() => null);
     await saveSettings(body?.values);
+    await logAdminAudit({
+      action: 'settings.update',
+      targetType: 'settings',
+      targetId: 'settings',
+      details: { values: body?.values },
+      ip: clientIp(req.headers),
+    });
     return NextResponse.json({ settings: await readSettings() });
   } catch (error) {
     return fail(error, 'PUT');

@@ -9,6 +9,7 @@ import ChaptersPanel from './ChaptersPanel';
 import ContentPanel from './ContentPanel';
 import PartnersPanel from './PartnersPanel';
 import ScreeningPanel from './ScreeningPanel';
+import SessionWatch from './SessionWatch';
 import SettingsPanel from './SettingsPanel';
 import UsersPanel from './UsersPanel';
 import WhatsAppPanel from './WhatsAppPanel';
@@ -64,6 +65,7 @@ export default function AdminDashboard() {
       refreshing={fetching}
       onLogout={onLogout}
     >
+      <SessionWatch />
       {active === 'analytics' && <AnalyticsPanel refreshKey={refreshKey} onFetchingChange={setFetching} />}
       {active === 'users' && <UsersPanel refreshKey={refreshKey} onFetchingChange={setFetching} />}
       {active === 'screening' && <ScreeningPanel refreshKey={refreshKey} onFetchingChange={setFetching} onUnsavedChange={onUnsavedChange} />}

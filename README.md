@@ -129,7 +129,7 @@ npm run dev                  # http://localhost:3000
 
 Environment variables:
 
-- `ADMIN_PASSWORD`: password for `/admin`.
+- `ADMIN_PASSWORD`: shared password for `/admin`, kept until every admin signs in by email (see [Admin sign-in](#admin-sign-in)).
 - `SESSION_SECRET`: random string of 32+ characters for cookie encryption.
 - `GOOGLE_SERVICE_ACCOUNT_EMAIL`, `GOOGLE_PRIVATE_KEY`, `GOOGLE_SHEET_ID`: Google Sheets access.
 - `NEXT_PUBLIC_SITE_NAME`: product name shown across the site (default `Community Oncology`). Rebuild after changing.
@@ -143,6 +143,27 @@ Environment variables:
 **WhatsApp content.** A reader who accepted consent can pick a chapter and point in the chat. `/api/whatsapp/send-due` sends each due reader their next point; [`vercel.json`](./vercel.json) calls it daily at 10:00 IST, and any other scheduler can call it with `Authorization: Bearer <CRON_SECRET>`.
 
 **Demo mode.** Without the Google variables the app runs on the sample content in [`data/guide.json`](./data/guide.json) and simulates registration and tracking, so it can be previewed without a sheet. Content is cached for 60 seconds, so Sheet edits show up within a minute.
+
+### Admin sign-in
+
+Super admins sign in at `/admin` with a code emailed to them. A session lasts at most 8 hours and ends after 2 hours idle. Sign-ins and admin changes are recorded in the Supabase `admin_audit` table with the person's email.
+
+Setup, once per Supabase project:
+
+1. Run [`supabase/migrations/0005_staff.sql`](./supabase/migrations/0005_staff.sql) after the earlier migrations.
+2. Authentication → Emails → SMTP Settings: host `smtp.resend.com`, port `465`, user `resend`, password a Resend API key.
+3. Turn **Allow new users to sign up** off, and make the Magic Link email template show the code (`{{ .Token }}`) with no link.
+
+**Add a super admin:** Authentication → Users → Add user (email marked confirmed), then:
+
+```sql
+insert into profiles (id, role, full_name)
+select id, 'super_admin', 'Their name' from auth.users where email = 'them@example.com';
+```
+
+**Disable one** (takes effect on their next click): `update profiles set disabled_at = now() where id = '<user id>';`
+
+Limits: from one network address, 3 code requests a minute and 20 a day for an email, and 5 code tries a minute. Higher limits apply to each email and each address overall (`lib/staffLogin.ts`). Resend's free plan sends 100 emails a day, and Supabase allows 30 an hour.
 
 ### Checks
 

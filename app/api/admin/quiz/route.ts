@@ -1,5 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { isAdminRequest } from '@/lib/adminAuth';
+import { logAdminAudit } from '@/lib/apiLog';
+import { clientIp } from '@/lib/partnerApi/ip';
 import { ContentError } from '@/lib/guideAdmin';
 import { cleanQuestions, getQuestions, saveQuestions } from '@/lib/quizAdmin';
 import { LANGUAGES } from '@/lib/languages';
@@ -39,7 +41,15 @@ export async function PUT(req: NextRequest) {
     const chapterId = typeof body.chapterId === 'string' ? body.chapterId.trim() : '';
     const lang = LANGUAGES.find(l => l.code === body.lang)?.code;
     if (!pointId || !chapterId || !lang) throw new ContentError('Missing point, chapter or language.');
-    await saveQuestions(pointId, chapterId, lang, cleanQuestions(body.questions));
+    const questions = cleanQuestions(body.questions);
+    await saveQuestions(pointId, chapterId, lang, questions);
+    await logAdminAudit({
+      action: 'quiz.update',
+      targetType: 'quiz',
+      targetId: pointId,
+      details: { lang, questions: questions.length },
+      ip: clientIp(req.headers),
+    });
     return NextResponse.json({ success: true });
   } catch (error) {
     return fail(error, 'PUT');
