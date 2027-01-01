@@ -1,7 +1,7 @@
 /** The rules for what follows a screening at a camp (DRNT-63). The suggestion is a medical rule. */
 import { describe, expect, it } from 'vitest';
 import {
-  cleanChanges, hasResult, needsFollowUp, NO_FOLLOW_UP, outcomeOf, overrides, scoreDisagrees, type FollowUp,
+  asksOutcome, cleanChanges, hasResult, needsFollowUp, NO_FOLLOW_UP, outcomeOf, overrides, scoreDisagrees, type FollowUp,
 } from '@/lib/followUp';
 
 const f = (x: Partial<FollowUp>): FollowUp => ({ ...NO_FOLLOW_UP, ...x });
@@ -60,5 +60,19 @@ describe('what is accepted', () => {
 
   it('trims text and takes a blank as unset', () => {
     expect(cleanChanges({ testsDone: '  Biopsy ', via: '' })).toEqual({ changes: { testsDone: 'Biopsy', via: '' } });
+  });
+});
+
+describe('asking for the final outcome', () => {
+  it('is asked after a result is recorded while the outcome is Pending', () => {
+    expect(asksOutcome(f({ via: 'normal' }), NO_FOLLOW_UP, 0)).toBe(true);
+    expect(asksOutcome(f({ tests: 'not_done' }), NO_FOLLOW_UP, 3)).toBe(true);
+  });
+
+  it('is not asked when no result was recorded, or an outcome is chosen', () => {
+    expect(asksOutcome(f({ remarks: 'Later' }), NO_FOLLOW_UP, 3)).toBe(false);
+    expect(asksOutcome(f({ via: 'normal' }), f({ via: 'normal' }), 3)).toBe(false);
+    expect(asksOutcome(f({ via: '' }), f({ via: 'normal' }), 3)).toBe(false);
+    expect(asksOutcome(f({ via: 'normal', outcome: 'normal' }), NO_FOLLOW_UP, 3)).toBe(false);
   });
 });

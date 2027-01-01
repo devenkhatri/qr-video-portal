@@ -82,3 +82,9 @@ export function cleanChanges(input: unknown): { changes: Partial<FollowUp> } | {
   }
   return { changes };
 }
+
+/** The screen asks for the outcome once a result has just been recorded and the outcome is still Pending. */
+export function asksOutcome(chosen: FollowUp, shown: FollowUp, score: number): boolean {
+  const recorded = RESULT_FIELDS.some(field => chosen[field] && chosen[field] !== shown[field]);
+  return recorded && outcomeOf(overrides(chosen, score), score) === 'pending';
+}

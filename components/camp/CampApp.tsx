@@ -2,17 +2,19 @@
 
 import { useCallback, useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
-import { openDeviceStore, type DeviceCamp, type DevicePerson, type DeviceStore } from '@/lib/campDevice';
+import { openDeviceStore, type DeviceCamp, type DeviceFollowUp, type DevicePerson, type DeviceStore } from '@/lib/campDevice';
 import { newCamp, type CampFields } from '@/lib/campFields';
 import {
-  fetchAnswers, fetchSend, loadAccess, offlineReady, retryDelay, saveOnDevice, saveOnDevicePerson, signOut, storedAccess,
-  syncCamps, type Access,
+  fetchAnswers, fetchSend, followUpOf, loadAccess, offlineReady, retryDelay, saveFollowUpOnDevice, saveOnDevice,
+  saveOnDevicePerson, signOut, storedAccess, syncCamps, type Access,
 } from '@/lib/campSync';
 import { normalizeDistrict } from '@/lib/district';
+import type { FollowUp } from '@/lib/followUp';
 import { DEFAULT_LANG, type Lang } from '@/lib/languages';
 import { newPerson, type PersonFields, type ScreeningSet } from '@/lib/personFields';
 import CampForm from './CampForm';
 import CampList from './CampList';
+import FollowUpForm from './FollowUpForm';
 import PeopleList from './PeopleList';
 import PersonForm from './PersonForm';
 import SyncStatus from './SyncStatus';
@@ -52,6 +54,9 @@ export default function CampApp() {
   const retry = useRef<ReturnType<typeof setTimeout>>();
   const [camps, setCamps] = useState<DeviceCamp[]>([]);
   const [people, setPeople] = useState<DevicePerson[]>([]);
+  const [followUps, setFollowUps] = useState<DeviceFollowUp[]>([]);
+  /** The person whose follow-up is on screen, and who opened it */
+  const [following, setFollowing] = useState<{ id: string; userId: string } | null>(null);
   const [questions, setQuestions] = useState<ScreeningSet>();
   const [ready, setReady] = useState(false);
   /** The camp whose people are on screen */
@@ -91,6 +96,7 @@ export default function CampApp() {
   const refresh = useCallback(async () => {
     setCamps(await store.current!.camps());
     setPeople(await store.current!.people());
+    setFollowUps(await store.current!.followUps());
     setQuestions(await store.current!.get<ScreeningSet>('screening'));
     setReady(await offlineReady(store.current!, async () => globalThis.caches?.match('/camp')));
     setLastSyncAt((await store.current!.get<number>('lastSyncAt')) ?? null);
@@ -221,7 +227,7 @@ export default function CampApp() {
   }
   if (!access) return <Screen><p className={panel.meta}>Loading…</p></Screen>;
   if (access.kind === 'signin') {
-    const waiting = [...camps, ...people].filter(c => c.state !== 'synced').length;
+    const waiting = [...camps, ...people, ...followUps].filter(c => c.state !== 'synced').length;
     return (
       <Screen>
         {unfinished ? (
@@ -281,8 +287,19 @@ export default function CampApp() {
     return null;
   };
 
+  const followed = following?.userId === user.id ? people.find(p => p.id === following.id) : undefined;
+  const followedQueue = followUps.find(f => f.id === followed?.id && f.savedBy === user.id);
+
+  const saveFollowUp = async (chosen: FollowUp, shown: FollowUp) => {
+    const saved = await saveFollowUpOnDevice(store.current!, following!.userId, following!.id, chosen, shown, Date.now());
+    if (!saved.ok) return saved.error;
+    await refresh();
+    void sync();
+    return null;
+  };
+
   const leave = async () => {
-    const unsynced = [...camps, ...people].filter(c => c.state !== 'synced').length;
+    const unsynced = [...camps, ...people, ...followUps].filter(c => c.state !== 'synced').length;
     if (unsynced && !window.confirm(`${unsynced} entries have not synced. They stay on this device. Sign out?`)) return;
     setLeaving(true);
     clearTimeout(retry.current);
@@ -294,6 +311,7 @@ export default function CampApp() {
     }
     setForm(null);
     setPersonForm(null);
+    setFollowing(null);
     setCampId(null);
     await refresh();
     setUnfinished(true);
@@ -323,8 +341,8 @@ export default function CampApp() {
         online={online}
         syncing={syncing}
         failed={failed}
-        waiting={[...own, ...people.filter(p => p.savedBy === user.id)].filter(c => c.state === 'waiting').length}
-        refused={[...own, ...people.filter(p => p.savedBy === user.id)].filter(c => c.state === 'refused').length}
+        waiting={[...own, ...[...people, ...followUps].filter(p => p.savedBy === user.id)].filter(c => c.state === 'waiting').length}
+        refused={[...own, ...[...people, ...followUps].filter(p => p.savedBy === user.id)].filter(c => c.state === 'refused').length}
         ready={ready}
         lastSyncAt={lastSyncAt}
         signInNeeded={signInNeeded}
@@ -350,15 +368,30 @@ export default function CampApp() {
           onSave={savePerson}
           onCancel={() => editPerson(null)}
         />
+      ) : followed ? (
+        <FollowUpForm
+          key={followed.id}
+          name={followed.person.name}
+          sex={followed.person.sex}
+          score={followed.person.score ?? 0}
+          checkScore={Boolean(followed.person.checkScore)}
+          initial={followUpOf(followed, followedQueue)}
+          refused={followedQueue?.state === 'refused' ? followedQueue.reason : undefined}
+          saved={followedQueue?.state === 'refused' ? followUpOf(followed) : undefined}
+          onSave={saveFollowUp}
+          onClose={() => setFollowing(null)}
+        />
       ) : openCamp ? (
         <PeopleList
           camp={openCamp}
           people={people.filter(p => p.person.campId === openCamp.id)}
+          followUps={followUps}
           userId={user.id}
           own={openCamp.camp.createdBy ? openCamp.camp.createdBy === user.id : openCamp.savedBy === user.id}
           hasQuestions={Boolean(questions)}
           onAdd={() => addPerson()}
           onOpen={entry => editPerson({ fields: formFields(entry), isNew: false, score: entry.person.score, userId: user.id })}
+          onFollowUp={entry => setFollowing({ id: entry.id, userId: user.id })}
           onBack={() => setCampId(null)}
         />
       ) : form && form.userId === user.id ? (
@@ -392,7 +425,7 @@ export default function CampApp() {
 }
 
 const hasWaiting = async (store: DeviceStore) =>
-  [...(await store.camps()), ...(await store.people())].some(e => e.state === 'waiting');
+  [...(await store.camps()), ...(await store.people()), ...(await store.followUps())].some(e => e.state === 'waiting');
 
 function Screen({ children }: { children: React.ReactNode }) {
   return (

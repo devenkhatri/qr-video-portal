@@ -1,4 +1,7 @@
-import type { DeviceCamp, DevicePerson } from '@/lib/campDevice';
+import { useState } from 'react';
+import type { DeviceCamp, DeviceFollowUp, DevicePerson } from '@/lib/campDevice';
+import { followUpOf } from '@/lib/campSync';
+import { hasResult, needsFollowUp, OUTCOME_NAMES, outcomeOf, type FollowUp } from '@/lib/followUp';
 import { SEX_NAMES, type Sex } from '@/lib/personFields';
 import { day } from './CampList';
 import styles from './StaffPanel.module.css';
@@ -7,16 +10,32 @@ interface Props {
   camp: DeviceCamp;
   /** The people of this camp on this device */
   people: DevicePerson[];
+  followUps: DeviceFollowUp[];
   userId: string;
   /** The signed-in person created this camp, so the device keeps its whole list */
   own: boolean;
   hasQuestions: boolean;
   onAdd: () => void;
   onOpen: (entry: DevicePerson) => void;
+  onFollowUp: (entry: DevicePerson) => void;
   onBack: () => void;
 }
 
-export default function PeopleList({ camp, people, userId, own, hasQuestions, onAdd, onOpen, onBack }: Props) {
+/** Where a person stands, and whether they still need following up. */
+function standing(recorded: FollowUp, score: number) {
+  const f = hasResult(recorded) && recorded.followUp !== 'no' ? { ...recorded, followUp: 'yes' } : recorded;
+  const needed = needsFollowUp(f, score);
+  const outcome = outcomeOf(f, score);
+  const pending = needed && outcome === 'pending';
+  if (!needed && outcome === 'normal') return { pending, words: 'No follow-up' };
+  if (outcome !== 'pending') return { pending, words: `Outcome: ${OUTCOME_NAMES[outcome]}` };
+  return { pending, words: needed ? 'Follow-up pending' : 'No follow-up · outcome pending' };
+}
+
+export default function PeopleList({
+  camp, people, followUps, userId, own, hasQuestions, onAdd, onOpen, onFollowUp, onBack,
+}: Props) {
+  const [onlyPending, setOnlyPending] = useState(false);
   // Another person's unsynced entries stay on the device, but are theirs to see and send
   const mine = people.filter(p => p.state === 'synced' || p.savedBy === userId);
   const others = new Map<string, number>();
@@ -25,6 +44,13 @@ export default function PeopleList({ camp, people, userId, own, hasQuestions, on
   }
   mine.sort((a, b) => b.person.screeningDate.localeCompare(a.person.screeningDate) || b.changedAt - a.changedAt);
   const held = camp.state !== 'synced' && !camp.camp.createdAt && mine.some(p => p.state === 'waiting');
+
+  const rows = mine.map(entry => {
+    const queued = followUps.find(f => f.id === entry.id && f.savedBy === userId);
+    return { entry, queued, ...standing(followUpOf(entry, queued), entry.person.score ?? 0) };
+  });
+  const pending = rows.filter(r => r.pending);
+  const visible = onlyPending ? pending : rows;
 
   return (
     <>
@@ -41,23 +67,37 @@ export default function PeopleList({ camp, people, userId, own, hasQuestions, on
           {count === 1 ? '1 entry' : `${count} entries`} saved by {email} {count === 1 ? 'is' : 'are'} waiting for them to sign in.
         </p>
       ))}
-      {mine.length === 0 ? (
-        <p className={styles.meta}>No people here yet.</p>
+      {mine.length > 0 && (
+        <div className={styles.row} role="group" aria-label="Which people to list">
+          <button type="button" className={styles.choice} aria-pressed={!onlyPending} onClick={() => setOnlyPending(false)}>All</button>
+          <button type="button" className={styles.choice} aria-pressed={onlyPending} onClick={() => setOnlyPending(true)}>
+            {`Needs follow-up (${pending.length})`}
+          </button>
+        </div>
+      )}
+      {visible.length === 0 ? (
+        <p className={styles.meta}>{onlyPending ? 'Nobody here is waiting for follow-up.' : 'No people here yet.'}</p>
       ) : (
         <ul className={styles.list}>
-          {mine.map(entry => (
+          {visible.map(({ entry, queued, words }) => (
             <li key={entry.id} className={styles.person}>
               <div className={styles.who}>
                 <p className={styles.name}>
                   <strong>{entry.person.name}</strong>
-                  {entry.state === 'waiting' && <span className={styles.off}>Waiting</span>}
+                  {(entry.state === 'waiting' || queued?.state === 'waiting') && <span className={styles.off}>Waiting</span>}
                 </p>
                 <p className={styles.meta}>
                   {entry.person.age} · {SEX_NAMES[entry.person.sex as Sex]} · {entry.person.mobile} · Score {entry.person.score ?? '—'}
                 </p>
+                <p className={styles.meta}>
+                  {words}
+                  {entry.person.checkScore && <span className={styles.off}> Check score</span>}
+                </p>
                 {entry.state === 'refused' && <p className={styles.error}>Refused: {entry.reason}</p>}
+                {queued?.state === 'refused' && <p className={styles.error}>Follow-up refused: {queued.reason}</p>}
               </div>
               <div className={styles.actions}>
+                <button type="button" className={styles.btn} onClick={() => onFollowUp(entry)}>Follow-up</button>
                 <button type="button" className={styles.btn} onClick={() => onOpen(entry)}>Edit</button>
               </div>
             </li>

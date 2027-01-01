@@ -3,10 +3,12 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
 import CampPage from '@/app/camp/page';
 import CampList from '@/components/camp/CampList';
+import FollowUpForm from '@/components/camp/FollowUpForm';
 import PeopleList from '@/components/camp/PeopleList';
 import PersonForm from '@/components/camp/PersonForm';
 import SyncStatus, { type SyncStatusProps } from '@/components/camp/SyncStatus';
 import type { DeviceCamp, DevicePerson } from '@/lib/campDevice';
+import { NO_FOLLOW_UP, type FollowUp } from '@/lib/followUp';
 import type { PersonFields, ScreeningSet } from '@/lib/personFields';
 
 const status = (change: Partial<SyncStatusProps> = {}) =>
@@ -100,7 +102,7 @@ const people = (change: Partial<Parameters<typeof PeopleList>[0]> = {}) =>
   renderToStaticMarkup(
     createElement(PeopleList, {
       camp: entry('Visnagar'), people: [], userId: 'u1', own: true, hasQuestions: true,
-      onAdd: () => {}, onOpen: () => {}, onBack: () => {}, ...change,
+      followUps: [], onAdd: () => {}, onOpen: () => {}, onFollowUp: () => {}, onBack: () => {}, ...change,
     })
   );
 const form = (change: Partial<Parameters<typeof PersonForm>[0]> = {}) =>
@@ -188,5 +190,78 @@ describe('ready for offline use', () => {
   it('is said only when it is true', () => {
     expect(status({ ready: true })).toContain('Ready for offline use');
     expect(status()).toContain('Not ready for offline use yet');
+  });
+});
+
+const followForm = (change: Partial<Parameters<typeof FollowUpForm>[0]> = {}) =>
+  renderToStaticMarkup(
+    createElement(FollowUpForm, {
+      name: 'Test Person', sex: 'female', score: 3, checkScore: false, initial: NO_FOLLOW_UP,
+      onSave: async () => null, onClose: () => {}, ...change,
+    })
+  );
+const set = (x: Partial<FollowUp>): FollowUp => ({ ...NO_FOLLOW_UP, ...x });
+const pressed = (html: string, label: string) => new RegExp(`aria-pressed="true"[^>]*>${label}<`).test(html);
+
+describe('the follow-up form', () => {
+  it('pre-selects follow-up and outcome by score', () => {
+    const high = followForm();
+    expect([pressed(high, 'Needed'), pressed(high, 'Not needed'), high.includes('Breast exam')]).toEqual([true, false, true]);
+    const none = followForm({ score: 0 });
+    expect([pressed(none, 'Needed'), pressed(none, 'Not needed'), pressed(none, 'Normal'), none.includes('Breast exam')])
+      .toEqual([false, true, true, false]);
+  });
+
+  it('shows VIA to a woman, not to a man or other, but shows a recorded VIA anyway', () => {
+    expect(followForm()).toContain('VIA exam');
+    for (const sex of ['male', 'other'] as const) expect(followForm({ sex })).not.toContain('VIA exam');
+    expect(followForm({ sex: 'male', initial: set({ via: 'normal' }) })).toContain('VIA exam');
+  });
+
+  it('keeps the exams on screen while a result is recorded, so it can be set back', () => {
+    expect(followForm({ score: 0, initial: set({ followUp: 'no', breast: 'normal' }) })).toContain('Breast exam');
+  });
+
+  it('says when the score suggests something else', () => {
+    expect(followForm({ score: 0, initial: set({ followUp: 'yes' }) })).toContain('The score suggests no follow-up.');
+    expect(followForm({ initial: set({ followUp: 'no' }) })).toContain('The score suggests follow-up.');
+    expect(followForm()).not.toContain('The score suggests');
+  });
+
+  it('shows what the server has when a change was refused', () => {
+    const html = followForm({ initial: set({ via: 'abnormal' }), refused: 'Someone saved a newer VIA exam.', saved: set({ via: 'normal' }) });
+    expect(html).toContain('Someone saved a newer VIA exam.');
+    expect(html).toContain('Saved on the server: VIA exam — Normal');
+  });
+});
+
+describe('follow-up in the people list', () => {
+  const at = (id: string, person: Partial<DevicePerson['person']>) => personEntry(id, {}, person);
+
+  it('says where each person stands and counts those needing follow-up', () => {
+    const html = people({
+      people: [
+        at('p1', { score: 5 }),
+        at('p2', { score: 0 }),
+        at('p3', { score: 5, followUp: set({ outcome: 'cancer' }) }),
+        at('p4', { score: 5, followUp: set({ followUp: 'no' }) }),
+      ],
+    });
+    for (const words of ['Follow-up pending', 'No follow-up', 'Outcome: Cancer', 'No follow-up · outcome pending', 'Needs follow-up (1)']) {
+      expect(html).toContain(words);
+    }
+  });
+
+  it('shows a waiting change over what the server has, only to whoever made it', () => {
+    const waiting = { id: 'p1', campId: 'Visnagar', state: 'waiting' as const, savedBy: 'u1', savedByEmail: 'asha@x.in',
+      changedAt: 1, changes: { outcome: { value: 'pre_cancer', at: 1 } } };
+    expect(people({ people: [at('p1', {})], followUps: [waiting] })).toContain('Outcome: Pre-Cancer');
+    expect(people({ people: [at('p1', {})], followUps: [{ ...waiting, savedBy: 'u2' }] })).not.toContain('Pre-Cancer');
+    const refused = { ...waiting, state: 'refused' as const, reason: 'Newer.' };
+    expect(people({ people: [at('p1', {})], followUps: [refused] })).toContain('Follow-up refused: Newer.');
+  });
+
+  it('marks a score that needs checking', () => {
+    expect(people({ people: [at('p1', { checkScore: true })] })).toContain('Check score');
   });
 });
