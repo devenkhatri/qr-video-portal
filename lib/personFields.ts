@@ -116,5 +116,8 @@ export function personMatcher(query: unknown): ((person: { name: string; mobile:
   if (text.length < 3) return null;
   // A number written with spaces or +91 is still that number
   const digits = /^[\d+\s-]+$/.test(text) ? text.replace(/[\s-]/g, '').replace(/^\+91/, '') : '';
-  return person => tidy(person.name).includes(text) || (digits.length >= 3 && person.mobile.includes(digits));
+  // A whole number with 0 or 91 in front, as entry accepts it. Only whole: a number can itself begin with 91
+  const whole = digits ? tenDigits(digits) : null;
+  return person =>
+    tidy(person.name).includes(text) || person.mobile === whole || (digits.length >= 3 && person.mobile.includes(digits));
 }

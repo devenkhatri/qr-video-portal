@@ -515,6 +515,16 @@ describe('finding people and report data', () => {
     expect(await names('zzz')).toEqual([]);
   });
 
+  it('finds a whole mobile written with 0, 91 or +91 in front', async () => {
+    const names = async (q: string) => (await searchPeople(MANAGER, q)).map(p => p.name);
+    for (const q of ['09000000022', '919000000022', '91 90000 00022', '0 90000-00022', '+919000000022']) {
+      expect(await names(q), q).toEqual(['Bina Example']);
+    }
+    // 91 can also be how a number begins, so part of a number is searched for as typed
+    expect(await names('9100')).toEqual([]);
+    expect(await names('090000')).toEqual([]);
+  });
+
   it('refuses a search of fewer than 3 characters', async () => {
     for (const q of ['ab', '  a  ', '', undefined, 123]) {
       await expect(searchPeople(MANAGER, q)).rejects.toMatchObject({ status: 400, message: 'Type at least 3 letters or digits.' });
