@@ -55,7 +55,7 @@ beforeEach(() => {
 describe('who counts as an admin', () => {
   it('an active super admin', async () => {
     await signedIn();
-    expect(await getStaff()).toEqual({ id: 'u1', email: 'a@x.in', role: 'super_admin' });
+    expect(await getStaff()).toEqual({ id: 'u1', email: 'a@x.in', role: 'super_admin', district: null });
     expect(await isAdminRequest()).toBe(true);
   });
 
@@ -89,6 +89,30 @@ describe('who counts as an admin', () => {
   it('not a cookie left over from the old shared password', async () => {
     await store({ isAdmin: true } as SessionData);
     expect(await isAdminRequest()).toBe(false);
+  });
+});
+
+describe('who counts as staff', () => {
+  it.each([
+    ['district_admin', 'Mehsana'],
+    ['camp_creator', 'Mehsana'],
+  ] as const)('a %s is staff but not an admin', async (role, district) => {
+    profile({ role, district });
+    await signedIn();
+    expect(await getStaff()).toEqual({ id: 'u1', email: 'a@x.in', role, district });
+    expect(await isAdminRequest()).toBe(false);
+    expect((await chapters()).status).toBe(401);
+    expect(await (await loginStatus()).json()).toEqual({ isAdmin: false, isStaff: true });
+  });
+
+  it.each([
+    ['disabled', { role: 'camp_creator', disabled_at: 'now' }],
+    ['without a profile', { id: 'someone-else' }],
+    ['with a role the app does not know', { role: 'reader' }],
+  ])('an account %s is not staff', async (_, fields) => {
+    profile(fields);
+    await signedIn();
+    expect(await getStaff()).toBeNull();
   });
 });
 

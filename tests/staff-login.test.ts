@@ -116,7 +116,7 @@ describe('asking for a code', () => {
 
 describe('entering the code', () => {
   it('signs the admin in', async () => {
-    expect(await reply(await verify(' Deven@Example.com ', '123 456'))).toEqual([200, { success: true }]);
+    expect(await reply(await verify(' Deven@Example.com ', '123 456'))).toEqual([200, { success: true, home: '/admin' }]);
     expect(fakeSupabase.authCalls[0]).toEqual({ method: 'verifyOtp', args: { email: EMAIL, token: '123456', type: 'email' } });
     expect(await isAdminRequest()).toBe(true);
     expect(fakeSupabase.audit).toMatchObject([
@@ -125,10 +125,19 @@ describe('entering the code', () => {
   });
 
   it.each([
+    ['super_admin', '/admin'],
+    ['district_admin', '/camp'],
+    ['camp_creator', '/camp'],
+  ])('signs a %s in and sends them to %s', async (role, home) => {
+    fakeSupabase.profiles = [{ id: 'u1', role, district: 'Mehsana', disabled_at: null }];
+    expect(await reply(await verify())).toEqual([200, { success: true, home }]);
+  });
+
+  it.each([
     ['a wrong code', () => {}, '000000', 401, 'That code is wrong or has expired.'],
     ['a code that is not digits', () => {}, 'abcdef', 400, 'Enter the code from the email.'],
-    ['an account without admin access', () => (fakeSupabase.profiles = []), '123456', 403, "This account doesn't have admin access."],
-    ['a disabled account', () => (fakeSupabase.profiles = [{ id: 'u1', role: 'super_admin', disabled_at: 'now' }]), '123456', 403, "This account doesn't have admin access."],
+    ['an account without staff access', () => (fakeSupabase.profiles = []), '123456', 403, "This account doesn't have staff access."],
+    ['a disabled account', () => (fakeSupabase.profiles = [{ id: 'u1', role: 'super_admin', disabled_at: 'now' }]), '123456', 403, "This account doesn't have staff access."],
     ['Supabase down', () => (fakeSupabase.down = true), '123456', 503, "We couldn't sign you in. Try again in a few minutes."],
     ['Supabase not set up', () => (browser.configured = false), '123456', 503, "We couldn't sign you in. Try again in a few minutes."],
   ])('does not sign in with %s', async (_, arrange, code, status, error) => {
