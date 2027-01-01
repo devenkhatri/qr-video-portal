@@ -2,7 +2,7 @@
 
 import { useState } from 'react';
 import {
-  asksOutcome, FIELD_NAMES, FOLLOW_FIELDS, hasResult, needsFollowUp, OUTCOME_NAMES, outcomeOf, overrides, RESULT_NAMES,
+  asksOutcome, effective, FIELD_NAMES, FOLLOW_FIELDS, hasResult, needsFollowUp, OUTCOME_NAMES, outcomeOf, overrides, RESULT_NAMES,
   scoreDisagrees, TEXT_LIMITS, type FollowField, type FollowUp, type Outcome,
 } from '@/lib/followUp';
 import type { Sex } from '@/lib/personFields';
@@ -57,9 +57,8 @@ export default function FollowUpForm(props: Props) {
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
 
-  // A result means follow-up, unless "Not needed" is being chosen, which saving will refuse
-  const effective = hasResult(chosen) && chosen.followUp !== 'no' ? { ...chosen, followUp: 'yes' } : chosen;
-  const needed = needsFollowUp(effective, score);
+  const current = effective(chosen);
+  const needed = needsFollowUp(current, score);
   // Also while a result is recorded, or it could not be set back to Pending
   const showExams = needed || hasResult(chosen);
   const showVia = sex === 'female' || Boolean(chosen.via || initial.via);
@@ -132,7 +131,7 @@ export default function FollowUpForm(props: Props) {
 
       <div className={styles.questions}>
         <Choices label="Follow-up" value={needed ? 'yes' : 'no'} options={[['yes', 'Needed'], ['no', 'Not needed']]} onPick={v => change('followUp', v)} />
-        {scoreDisagrees(effective, score) && (
+        {scoreDisagrees(current, score) && (
           <p className={styles.off}>The score suggests {score >= 1 ? 'follow-up' : 'no follow-up'}.</p>
         )}
         {showExams && (
@@ -145,7 +144,7 @@ export default function FollowUpForm(props: Props) {
             {result('opinion')}
           </>
         )}
-        <Choices label="Final outcome" value={outcomeOf(effective, score)} options={Object.entries(OUTCOME_NAMES)} onPick={v => change('outcome', v)} />
+        <Choices label="Final outcome" value={outcomeOf(current, score)} options={Object.entries(OUTCOME_NAMES)} onPick={v => change('outcome', v)} />
         {text('site')}
         {text('remarks')}
       </div>

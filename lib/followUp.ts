@@ -57,6 +57,9 @@ export const outcomeOf = (f: FollowUp, score: number): Outcome =>
 
 export const hasResult = (f: Partial<FollowUp>): boolean => RESULT_FIELDS.some(field => Boolean(f[field]));
 
+/** A result means follow-up, unless "Not needed" is being chosen, which saving will refuse. */
+export const effective = (f: FollowUp): FollowUp => (hasResult(f) && f.followUp !== 'no' ? { ...f, followUp: 'yes' } : f);
+
 /** What to store for what is on screen: a choice equal to the suggestion stays blank, so it follows the score. */
 export function overrides(chosen: FollowUp, score: number): FollowUp {
   const stored = { ...chosen };

@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import type { DeviceCamp, DeviceFollowUp, DevicePerson } from '@/lib/campDevice';
 import { followUpOf } from '@/lib/campSync';
-import { hasResult, needsFollowUp, OUTCOME_NAMES, outcomeOf, type FollowUp } from '@/lib/followUp';
+import { effective, needsFollowUp, OUTCOME_NAMES, outcomeOf, type FollowUp } from '@/lib/followUp';
 import { SEX_NAMES, type Sex } from '@/lib/personFields';
 import { day } from './CampList';
 import styles from './StaffPanel.module.css';
@@ -23,7 +23,7 @@ interface Props {
 
 /** Where a person stands, and whether they still need following up. */
 function standing(recorded: FollowUp, score: number) {
-  const f = hasResult(recorded) && recorded.followUp !== 'no' ? { ...recorded, followUp: 'yes' } : recorded;
+  const f = effective(recorded);
   const needed = needsFollowUp(f, score);
   const outcome = outcomeOf(f, score);
   const pending = needed && outcome === 'pending';
