@@ -4,7 +4,9 @@ alter table profiles add column if not exists email text;
 update profiles p set email = lower(u.email) from auth.users u where u.id = p.id and p.email is null;
 create unique index if not exists profiles_email_key on profiles (lower(email));
 
-create or replace function keep_one_super_admin() returns trigger language plpgsql as $$
+-- Supabase Auth deletes accounts with its own search_path, and the delete cascades to this table
+create or replace function keep_one_super_admin() returns trigger language plpgsql
+set search_path = public as $$
 begin
   if old.role = 'super_admin' and old.disabled_at is null
      and (tg_op = 'DELETE' or new.role <> 'super_admin' or new.disabled_at is not null) then

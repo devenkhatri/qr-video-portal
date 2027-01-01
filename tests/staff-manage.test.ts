@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { normalizeDistrict, sameDistrict } from '@/lib/district';
 import type { Staff } from '@/lib/staffAuth';
@@ -119,12 +120,19 @@ it('keeps the spelling that was typed, without extra spaces, and lists each dist
   expect((await listStaff(SUPER)).districts).toEqual(['Mehsana', 'Patan']);
 });
 
-it('explains an account that exists without a staff profile', async () => {
-  fakeSupabase.authUsers = [{ id: 'orphan', email: 'new@example.com' }];
-  await expect(inviteStaff(SUPER, NEW, null)).rejects.toMatchObject({
-    status: 409,
-    message: 'That email is already registered. Ask a super admin to remove it in Supabase, then invite again.',
-  });
+// Left over from an invite that failed and could not be cleaned up, or one still being made
+it('finishes an account that exists without a staff profile', async () => {
+  fakeSupabase.authUsers = [{ id: 'leftover', email: 'new@example.com' }];
+  expect(await inviteStaff(SUPER, NEW, null)).toMatchObject({ id: 'leftover', email: 'new@example.com' });
+  expect(fakeSupabase.authUsers).toEqual([{ id: 'leftover', email: 'new@example.com', email_confirm: true }]);
+  expect(fakeSupabase.profiles.at(-1)).toMatchObject({ id: 'leftover', role: 'camp_creator' });
+});
+
+it('never deletes an account it did not make', async () => {
+  fakeSupabase.authUsers = [{ id: 'leftover', email: 'new@example.com' }];
+  fakeSupabase.profileWriteError = { code: '500', message: 'no' };
+  await expect(inviteStaff(SUPER, NEW, null)).rejects.toMatchObject({ status: 503 });
+  expect(fakeSupabase.authUsers).toHaveLength(1);
 });
 
 // A double tap: the other request saved the profile first. Deleting the account here would delete theirs
@@ -178,4 +186,10 @@ describe('email limits', () => {
     await expect(resendInvite(SUPER, 'c1', null)).rejects.toMatchObject({ status: 503 });
     expect([fakeSupabase.invited, fakeSupabase.authCalls]).toEqual([[], []]);
   });
+});
+
+// Supabase Auth deletes users under its own search_path, so the trigger must say where the table is
+it('the last-super-admin trigger works whoever deletes the account', () => {
+  const sql = readFileSync('supabase/migrations/0006_staff_management.sql', 'utf8');
+  expect(sql).toMatch(/set search_path = public/);
 });

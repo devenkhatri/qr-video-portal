@@ -139,6 +139,8 @@ class FakeSupabase {
   client = {
     auth: {
       admin: {
+        listUsers: async () =>
+          this.down ? { data: { users: [] }, error: DOWN } : { data: { users: this.authUsers.map(u => ({ ...u })) }, error: null },
         inviteUserByEmail: async (email: string) => {
           const failed = (error: Row) => ({ data: { user: null }, error });
           if (this.down) return failed(DOWN);

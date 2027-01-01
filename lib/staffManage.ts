@@ -32,7 +32,6 @@ export interface StaffInput {
 const NOT_ALLOWED = "You can't manage staff.";
 const ONLY_OWN_CREATORS = 'You can only add and manage camp creators in your own district.';
 const EXISTS = 'That email already has a staff account.';
-const REGISTERED = 'That email is already registered. Ask a super admin to remove it in Supabase, then invite again.';
 const CANT_SAVE = "We couldn't save that. Try again in a few minutes.";
 const CANT_INVITE = "We couldn't send the invite. Try again in a few minutes.";
 
@@ -144,6 +143,19 @@ export async function listStaff(actor: Staff): Promise<{ staff: StaffRow[]; dist
   };
 }
 
+/**
+ * The id of a sign-in account that has no staff profile: left by an invite that failed and could not
+ * be cleaned up, or one still being made. Null when there is none.
+ */
+async function leftoverAccount(email: string): Promise<string | null> {
+  const { data, error } = await database().auth.admin.listUsers({ perPage: 1000 });
+  if (error) {
+    console.error('[staffManage] Could not list accounts:', error.message);
+    return null;
+  }
+  return data.users.find(u => u.email?.toLowerCase() === email)?.id ?? null;
+}
+
 export async function inviteStaff(actor: Staff, input: unknown, ip: string | null): Promise<StaffRow> {
   requireManager(actor);
   const body = (input ?? {}) as Record<string, unknown>;
@@ -166,12 +178,13 @@ export async function inviteStaff(actor: Staff, input: unknown, ip: string | nul
 
   const db = database();
   const { data, error } = await db.auth.admin.inviteUserByEmail(email);
-  if (error || !data.user) {
-    if (error?.code === 'email_exists') throw new StaffError(REGISTERED, 409);
+  // A leftover account is finished rather than refused, so a retry always works
+  const made = !error && data.user;
+  const id = made ? data.user!.id : error?.code === 'email_exists' ? await leftoverAccount(email) : null;
+  if (!id) {
     console.error('[staffManage] Invite failed:', error?.message);
     throw new StaffError(CANT_INVITE, 503);
   }
-  const { id } = data.user;
 
   // A confirmed account can ask for an ordinary sign-in code; the invite link is never used
   const confirmed = await db.auth.admin.updateUserById(id, { email_confirm: true });
@@ -182,8 +195,11 @@ export async function inviteStaff(actor: Staff, input: unknown, ip: string | nul
     // The profile is already there: a second request for the same person got in first. Keep the account
     if ((saved.error as { code?: string }).code === '23505') throw new StaffError(EXISTS, 409);
     console.error('[staffManage] Could not finish an invite:', saved.error.message);
-    const removed = await db.auth.admin.deleteUser(id);
-    if (removed.error) console.error('[staffManage] Could not remove the unfinished account:', removed.error.message);
+    // Only an account this request made is removed
+    if (made) {
+      const removed = await db.auth.admin.deleteUser(id);
+      if (removed.error) console.error('[staffManage] Could not remove the unfinished account:', removed.error.message);
+    }
     throw new StaffError(CANT_INVITE, 503);
   }
   return toRow({ id, email, ...details, disabled_at: null, updated_at: '' });
