@@ -148,16 +148,22 @@ export async function loadAccess(store: DeviceStore, send: Send, now: number): P
     await store.set('signOutPending', 0);
   }
 
+  // Not "online" while a sign-out is unconfirmed: opening the sign-in page would cut the request off
+  const mustSignIn = async (online: boolean): Promise<Access> => ({
+    kind: 'signin',
+    online: online && !(await store.get<number>('signOutPending')),
+  });
+
   if (me.kind === 'user') {
     // Signed out while we were asking
-    if (!(await store.setUser(me.user, signOuts))) return { kind: 'signin', online: true };
+    if (!(await store.setUser(me.user, signOuts))) return mustSignIn(true);
     return { kind: 'ready', user: me.user, online: true, signInNeeded: false };
   }
   const user = await store.user();
   const online = me.kind !== 'unreachable';
   return withinOfflineWindow(user, now)
     ? { kind: 'ready', user: user!, online, signInNeeded: me.kind === 'signin' }
-    : { kind: 'signin', online };
+    : mustSignIn(online);
 }
 
 const STORAGE_FAILED = 'This device could not save the entry. It is still on screen.';
@@ -210,7 +216,8 @@ async function tellServer(store: DeviceStore, send: Send): Promise<boolean> {
  * server has ended the session too.
  */
 export async function signOut(store: DeviceStore, send: Send, now: number): Promise<boolean> {
-  await store.forgetUser();
+  // Marked first, so anything that finds the user gone also finds the sign-out unfinished
   await store.set('signOutPending', now);
+  await store.forgetUser();
   return tellServer(store, send);
 }

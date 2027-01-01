@@ -247,6 +247,21 @@ describe('access', () => {
     expect(await store.get('signOutPending')).toBe(NOW);
   });
 
+  it('does not send anyone to the sign-in page while a sign-out is still unconfirmed', async () => {
+    // Signed out while the startup check was in the air; whatever that check answers, the session may be live
+    for (const me of [ME, { status: 500 }] as const) {
+      await store.setUser(ASHA);
+      await store.set('signOutPending', 0);
+      const api = server({ me });
+      const send: Send = async (path, init) => {
+        const reply = await api.send(path, init);
+        if (path === '/api/camp/me') await signOut(store, server({ signOut: 'unreachable' }).send, NOW);
+        return reply;
+      };
+      expect(await loadAccess(store, send, NOW)).toEqual({ kind: 'signin', online: false });
+    }
+  });
+
   it('signs out at once and tells the server', async () => {
     await store.putCamp(stored(1));
     const api = server();
