@@ -1,6 +1,6 @@
 import { Metadata } from 'next';
 import { redirect } from 'next/navigation';
-import { isAdminRequest } from '@/lib/adminAuth';
+import { getStaff } from '@/lib/staffAuth';
 import { Suspense } from 'react';
 import AdminDashboard from '@/components/admin/AdminDashboard';
 
@@ -10,9 +10,9 @@ export const metadata: Metadata = {
 };
 
 export default async function AdminPage() {
-  if (!(await isAdminRequest())) {
-    redirect('/admin/login');
-  }
+  const staff = await getStaff();
+  if (!staff) redirect('/admin/login');
+  if (staff.role !== 'super_admin') redirect('/camp');
 
   // useSearchParams (the active tab) needs a Suspense boundary
   return (

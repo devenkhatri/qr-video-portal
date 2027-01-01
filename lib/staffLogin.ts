@@ -1,5 +1,5 @@
 import { hitRateLimit, logAdminAudit } from '@/lib/apiLog';
-import { isActiveSuperAdmin } from '@/lib/staffAuth';
+import { readStaffProfile, type Role } from '@/lib/staffAuth';
 import { createAuthClient, getSupabase } from '@/lib/supabase';
 
 /** Staff sign-in with a code Supabase emails. No account is ever created here. */
@@ -68,7 +68,7 @@ export async function sendCode(emailInput: unknown, ip: string | null): Promise<
   if (!SAME_AS_SENT.includes(error.code ?? '')) throw new LoginError(CANT_SEND, 503);
 }
 
-export async function verifyCode(emailInput: unknown, codeInput: unknown, ip: string | null): Promise<{ id: string; email: string }> {
+export async function verifyCode(emailInput: unknown, codeInput: unknown, ip: string | null): Promise<{ id: string; email: string; role: Role }> {
   const email = cleanEmail(emailInput);
   const token = typeof codeInput === 'string' ? codeInput.replace(/\s/g, '') : '';
   if (!/^\d{6,10}$/.test(token)) throw new LoginError('Enter the code from the email.', 400);
@@ -88,7 +88,8 @@ export async function verifyCode(emailInput: unknown, codeInput: unknown, ip: st
   }
 
   const { id } = data.user;
-  if (!(await isActiveSuperAdmin(id))) throw new LoginError("This account doesn't have admin access.", 403);
+  const profile = await readStaffProfile(id);
+  if (!profile) throw new LoginError("This account doesn't have staff access.", 403);
   await logAdminAudit({
     action: 'staff.sign_in',
     targetType: 'staff',
@@ -96,5 +97,5 @@ export async function verifyCode(emailInput: unknown, codeInput: unknown, ip: st
     ip,
     actor: { actorId: id, actorEmail: email },
   });
-  return { id, email };
+  return { id, email, role: profile.role };
 }

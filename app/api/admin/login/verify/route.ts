@@ -3,6 +3,7 @@ import { getIronSession } from 'iron-session';
 import { cookies } from 'next/headers';
 import { clientIp } from '@/lib/partnerApi/ip';
 import { sessionOptions, type SessionData } from '@/lib/session';
+import { homeFor } from '@/lib/staffAuth';
 import { LoginError, verifyCode } from '@/lib/staffLogin';
 
 export const dynamic = 'force-dynamic';
@@ -11,14 +12,14 @@ export const dynamic = 'force-dynamic';
 export async function POST(req: NextRequest) {
   try {
     const body = await req.json().catch(() => null);
-    const { id, email } = await verifyCode(body?.email, body?.code, clientIp(req.headers));
+    const { id, email, role } = await verifyCode(body?.email, body?.code, clientIp(req.headers));
 
     const session = await getIronSession<SessionData>(await cookies(), sessionOptions);
     const now = Date.now();
     session.staff = { id, email, signedInAt: now, lastSeenAt: now };
     await session.save();
 
-    return NextResponse.json({ success: true });
+    return NextResponse.json({ success: true, home: homeFor(role) });
   } catch (error) {
     if (error instanceof LoginError) return NextResponse.json({ error: error.message }, { status: error.status });
     console.error('[admin/login/verify] Error:', error);

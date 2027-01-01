@@ -9,10 +9,11 @@ export const dynamic = 'force-dynamic';
 export async function GET() {
   try {
     // The dashboard polls this, so it must not reset the idle clock
-    return NextResponse.json({ isAdmin: (await getStaff({ touch: false })) !== null });
+    const staff = await getStaff({ touch: false });
+    return NextResponse.json({ isAdmin: staff?.role === 'super_admin', isStaff: staff !== null });
   } catch (error) {
     console.error('[admin/login GET] Error:', error);
-    return NextResponse.json({ isAdmin: false });
+    return NextResponse.json({ isAdmin: false, isStaff: false });
   }
 }
 

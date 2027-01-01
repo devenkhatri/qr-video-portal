@@ -28,8 +28,8 @@ export default function AdminLoginPage() {
     return () => clearTimeout(timer);
   }, [wait]);
 
-  /** True when the server accepted the request; otherwise its message is shown. */
-  async function post(url: string, body: unknown, fallback: string): Promise<boolean> {
+  /** The reply when the server accepted the request; otherwise null, and its message is shown. */
+  async function post(url: string, body: unknown, fallback: string): Promise<{ home?: string } | null> {
     setError('');
     setLoading(true);
     try {
@@ -38,7 +38,7 @@ export default function AdminLoginPage() {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(body),
       });
-      if (res.ok) return true;
+      if (res.ok) return (await res.json().catch(() => null)) ?? {};
       const data = await res.json().catch(() => null);
       setError(data?.error || fallback);
     } catch {
@@ -46,7 +46,7 @@ export default function AdminLoginPage() {
     } finally {
       setLoading(false);
     }
-    return false;
+    return null;
   }
 
   const sendCode = async () => {
@@ -60,7 +60,8 @@ export default function AdminLoginPage() {
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (step === 'email') return sendCode();
-    if (await post('/api/admin/login/verify', { email, code }, 'Sign in failed.')) router.push('/admin');
+    const data = await post('/api/admin/login/verify', { email, code }, 'Sign in failed.');
+    if (data) router.push(data.home === '/camp' ? '/camp' : '/admin');
   };
 
   const changeEmail = () => {
@@ -75,8 +76,8 @@ export default function AdminLoginPage() {
           <IconQr size={26} />
         </span>
         <p className={styles.eyebrow}>{siteName}</p>
-        <h1 className={styles.title}>Admin sign in</h1>
-        <p className={styles.subtitle}>Manage chapters and points, print QR codes and see how the guidebook is being read.</p>
+        <h1 className={styles.title}>Staff sign in</h1>
+        <p className={styles.subtitle}>Sign in to manage the guidebook or run health camps.</p>
 
         <form onSubmit={handleSubmit} className={styles.form}>
           {step === 'email' && (
@@ -101,7 +102,7 @@ export default function AdminLoginPage() {
 
           {step === 'code' && (
             <div className={styles.field}>
-              <p className={styles.note}>If {email.trim()} has admin access, a code is on its way.</p>
+              <p className={styles.note}>If {email.trim()} has a staff account, a code is on its way.</p>
               <label htmlFor="admin-code" className={styles.label}>Code from the email</label>
               <input
                 key="code"
