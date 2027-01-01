@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server';
 import { LogStoreError } from '@/lib/apiLog';
+import { isQuotaError, QUOTA_MESSAGE } from '@/lib/sheets';
 import { getStaff, type Role, type Staff } from '@/lib/staffAuth';
 import { StaffError } from '@/lib/staffManage';
 
@@ -18,6 +19,7 @@ export async function requireStaff(...roles: Role[]): Promise<Staff | NextRespon
 export function campFail(error: unknown, where: string) {
   if (error instanceof StaffError) return campReply({ error: error.message }, error.status);
   if (error instanceof LogStoreError) return campReply({ error: error.message }, 503);
+  if (isQuotaError(error)) return campReply({ error: QUOTA_MESSAGE }, 429);
   console.error(`[camp] ${where}:`, error);
   return campReply({ error: 'Something went wrong. Please try again.' }, 500);
 }

@@ -2,9 +2,12 @@ import { readdirSync } from 'node:fs';
 import { join, relative } from 'node:path';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { POST as verify } from '@/app/api/admin/login/verify/route';
+import { GET as getCamps, POST as postCamps } from '@/app/api/camp/camps/route';
+import { GET as getMe } from '@/app/api/camp/me/route';
 import { GET, POST } from '@/app/api/camp/staff/route';
 import type { Role } from '@/lib/staffAuth';
 import type { StaffRow } from '@/lib/staffManage';
+import { fakeSheet } from './helpers/fakeSheets';
 import { fakeSupabase } from './helpers/fakeSupabase';
 import { request } from './helpers/http';
 
@@ -91,5 +94,50 @@ describe('the staff API', () => {
     const res = await POST(request('/api/camp/staff', { body: NEW }));
     expect(res.status).toBe(503);
     expect(fakeSupabase.invited).toEqual([]);
+  });
+});
+
+const CAMP = {
+  id: '00000000-0000-4000-8000-000000000001', date: '2027-01-02', country: 'India', state: 'Gujarat',
+  district: 'Mehsana', taluka: 'Visnagar', phc: 'Jagudan', village: '', campType: 'all', organiser: '', supporter: '',
+};
+const saveCamp = () => postCamps(request('/api/camp/camps', { body: { camps: [CAMP] } }));
+
+describe('the camp API', () => {
+  it('says who is signed in and how long ago', async () => {
+    await signInAs('manager');
+    const res = await getMe();
+    expect(res.status).toBe(200);
+    expect(res.headers.get('cache-control')).toBe('no-store');
+    const me = await res.json();
+    expect(me).toMatchObject({ id: 'u1', email: 'a@x.in', role: 'manager', district: 'Mehsana' });
+    expect(me.signedInMsAgo).toBeGreaterThanOrEqual(0);
+    expect(me.signedInMsAgo).toBeLessThan(5000);
+  });
+
+  it('a camp creator saves a camp and gets it back', async () => {
+    await signInAs('camp_creator');
+    const saved = await saveCamp();
+    expect(saved.status).toBe(200);
+    expect((await saved.json()).results).toMatchObject([{ id: CAMP.id, ok: true }]);
+    const listed = await getCamps();
+    expect(listed.headers.get('cache-control')).toBe('no-store');
+    expect((await listed.json()).camps).toMatchObject([{ phc: 'Jagudan', createdBy: 'u1' }]);
+  });
+
+  it('answers 429 when Google Sheets is at its limit', async () => {
+    await signInAs('camp_creator');
+    const get = vi.spyOn(fakeSheet.client.spreadsheets.values, 'get').mockRejectedValue({ code: 429 });
+    const res = await saveCamp();
+    get.mockRestore();
+    expect(res.status).toBe(429);
+  });
+
+  it('answers 500 without detail when Sheets is down', async () => {
+    await signInAs('camp_creator');
+    fakeSheet.down = true;
+    const res = await getCamps();
+    expect(res.status).toBe(500);
+    expect((await res.json()).error).toBe('Something went wrong. Please try again.');
   });
 });
