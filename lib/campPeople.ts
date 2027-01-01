@@ -252,7 +252,12 @@ export async function savePeopleAndList(
     return { user_id: userId, copied_to: copiedTo };
   };
 
+  const seen = new Set<string>();
+
   const save = (person: PersonFields, sent: Sent): PersonResult => {
+    // A second copy would be judged against the Sheet as it was, and could leave a result behind
+    if (seen.has(person.id)) return refused(person.id, 'This person was sent twice.');
+    seen.add(person.id);
     const row: Row | undefined = tab.rows.get(person.id);
     const current = row?.values;
     // A person stays in their camp. The same answer for "not yours" and "not there"

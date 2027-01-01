@@ -111,6 +111,25 @@ describe('camp registrations', () => {
     expect(screening(0)).toEqual(own);
   });
 
+  it('checks the name again just before writing the copy', async () => {
+    seed(row('u-1', 'Test Person'));
+    const users = await open();
+    users.screen('u-1', person.mobile, person.name, copy);
+    await users.save();
+    seed(row('u-1', 'Renamed Meanwhile'));
+    await users.fill();
+    expect(screening(0)).toEqual(['', '', '', '']);
+  });
+
+  it('does not write a copy that was cleared after it was queued', async () => {
+    seed(row('u-1', 'Test Person'));
+    const users = await open();
+    users.screen('u-1', person.mobile, person.name, copy);
+    users.clear(person.mobile, copy);
+    await apply(users);
+    expect(screening(0)).toEqual(['', '', '', '']);
+  });
+
   it('replaces a copy by clearing it and screening again', async () => {
     seed(row('u-1', 'Test Person', '9000000001', stored(copy)));
     const users = await open();

@@ -102,7 +102,7 @@ export async function openRegistrations(now: number): Promise<Registrations> {
   const rows = await readRows();
   const existing = rows.length;
   const cleared = new Set<number>();
-  const copies: { userId: string; mobile: string; copy: ScreeningCopy }[] = [];
+  let copies: { userId: string; mobile: string; name: string; copy: ScreeningCopy }[] = [];
 
   return {
     link(person) {
@@ -121,11 +121,13 @@ export async function openRegistrations(now: number): Promise<Registrations> {
       if (i < 0 || !sameName(rows[i][NAME] ?? '', name) || !unscreened(rows[i])) return false;
       // Held here too, so a second entry for this user finds the row taken
       put(rows[i], cells(copy));
-      copies.push({ userId, mobile, copy });
+      copies.push({ userId, mobile, name, copy });
       return true;
     },
 
     clear(mobile, copy) {
+      const written = cells(copy).join();
+      copies = copies.filter(c => c.mobile !== mobile || cells(c.copy).join() !== written);
       rows.forEach((row, i) => {
         if (!i || normalizeMobile(row[MOBILE]) !== mobile || !holds(row, copy)) return;
         put(row, EMPTY);
@@ -157,9 +159,9 @@ export async function openRegistrations(now: number): Promise<Registrations> {
       // Read again: a reader may have screened themselves meanwhile, and new rows have numbers only now
       const fresh = await readRows();
       const at: number[] = [];
-      for (const { userId, mobile, copy } of copies) {
+      for (const { userId, mobile, name, copy } of copies) {
         const i = rowOf(fresh, userId, mobile);
-        if (i < 0 || !unscreened(fresh[i])) continue;
+        if (i < 0 || !sameName(fresh[i][NAME] ?? '', name) || !unscreened(fresh[i])) continue;
         put(fresh[i], cells(copy));
         at.push(i);
       }

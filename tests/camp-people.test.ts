@@ -463,6 +463,14 @@ describe('reader accounts for camp people', () => {
     expect(onNumber('9000000001').map(screening)).toEqual([NONE, NONE]);
   });
 
+  // The app keys entries by id; a request built by hand need not
+  it('takes a person once from a batch that sends them twice', async () => {
+    const results = await save(entry(1), entry(1, { mobile: '9000000002' }));
+    expect(results.map(r => r.ok)).toEqual([true, false]);
+    expect(registrations().map(r => r.mobile)).toEqual(['9000000001']);
+    expect(stored()).toHaveLength(1);
+  });
+
   it('makes no account for a refused person', async () => {
     await save(entry(1, { consentMsAgo: undefined }), entry(2, { campId: id(999) }));
     expect(registrations()).toEqual([]);
