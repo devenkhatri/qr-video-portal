@@ -10,6 +10,8 @@ import ContentPanel from './ContentPanel';
 import PartnersPanel from './PartnersPanel';
 import ScreeningPanel from './ScreeningPanel';
 import SessionWatch from './SessionWatch';
+import { openDeviceStore } from '@/lib/campDevice';
+import { fetchSend, signOut } from '@/lib/campSync';
 import SettingsPanel from './SettingsPanel';
 import UsersPanel from './UsersPanel';
 import WhatsAppPanel from './WhatsAppPanel';
@@ -53,7 +55,12 @@ export default function AdminDashboard() {
   );
 
   const onLogout = useCallback(async () => {
-    await fetch('/api/admin/login', { method: 'DELETE' });
+    try {
+      // Also makes the camp screens on this device forget who was signed in
+      await signOut(await openDeviceStore(), fetchSend, Date.now());
+    } catch {
+      await fetch('/api/admin/login', { method: 'DELETE' });
+    }
     window.location.href = '/';
   }, []);
 

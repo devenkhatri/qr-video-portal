@@ -90,8 +90,8 @@ export default function FloatingActions() {
     };
   }, [pathname]);
 
-  // The admin area is a desktop tool; don't clutter it
-  if (pathname.startsWith('/admin')) return null;
+  // The admin area is a desktop tool, and on camp screens these sit over the entries; don't clutter them
+  if (pathname.startsWith('/admin') || pathname === '/camp' || pathname.startsWith('/camp/')) return null;
 
   const t = TEXT[lang];
   const canAdd = !installed && (installEvt !== null || isIos);

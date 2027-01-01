@@ -101,7 +101,8 @@ const CAMP = {
   id: '00000000-0000-4000-8000-000000000001', date: '2027-01-02', country: 'India', state: 'Gujarat',
   district: 'Mehsana', taluka: 'Visnagar', phc: 'Jagudan', village: '', campType: 'all', organiser: '', supporter: '',
 };
-const saveCamp = () => postCamps(request('/api/camp/camps', { body: { camps: [CAMP] } }));
+const saveCamp = (as = 'u1') => postCamps(request('/api/camp/camps', { body: { as, camps: [CAMP] } }));
+const listCampsAs = (as = 'u1') => getCamps(request(`/api/camp/camps?as=${as}`));
 
 describe('the camp API', () => {
   it('says who is signed in and how long ago', async () => {
@@ -120,9 +121,17 @@ describe('the camp API', () => {
     const saved = await saveCamp();
     expect(saved.status).toBe(200);
     expect((await saved.json()).results).toMatchObject([{ id: CAMP.id, ok: true }]);
-    const listed = await getCamps();
+    const listed = await listCampsAs();
     expect(listed.headers.get('cache-control')).toBe('no-store');
     expect((await listed.json()).camps).toMatchObject([{ phc: 'Jagudan', createdBy: 'u1' }]);
+  });
+
+  it('refuses a device that thinks someone else is signed in', async () => {
+    await signInAs('camp_creator');
+    for (const res of [await saveCamp('u9'), await listCampsAs('u9'), await listCampsAs('')]) {
+      expect(res.status).toBe(409);
+    }
+    expect(fakeSheet.rows('camps')).toEqual([]);
   });
 
   it('answers 429 when Google Sheets is at its limit', async () => {
@@ -136,7 +145,7 @@ describe('the camp API', () => {
   it('answers 500 without detail when Sheets is down', async () => {
     await signInAs('camp_creator');
     fakeSheet.down = true;
-    const res = await getCamps();
+    const res = await listCampsAs();
     expect(res.status).toBe(500);
     expect((await res.json()).error).toBe('Something went wrong. Please try again.');
   });

@@ -29,10 +29,21 @@ export interface DeviceUser {
 
 type MetaKey = 'lastSyncAt' | 'signOutPending';
 
+export type SaveOutcome = 'saved' | 'signin' | 'theirs';
+
 export interface DeviceStore {
   user(): Promise<DeviceUser | null>;
-  /** Unless this is the same person as before, every synced camp is dropped: it was fetched for another. */
-  setUser(user: DeviceUser): Promise<void>;
+  /**
+   * Unless this is the same person as before, every synced camp is dropped: it was fetched for another.
+   * With `ifSignOuts`, does nothing and answers false if anyone has signed out since that was read.
+   */
+  setUser(user: DeviceUser, ifSignOuts?: number): Promise<boolean>;
+  /** Updates the person already signed in here; false if that is no longer them. */
+  refreshUser(user: DeviceUser): Promise<boolean>;
+  /** How many sign-outs this device has seen */
+  signOuts(): Promise<number>;
+  /** Saves what `userId` typed, unless they are no longer signed in or it would replace another's unsynced camp. */
+  saveCamp(userId: string, id: string, build: (before?: DeviceCamp) => DeviceCamp): Promise<SaveOutcome>;
   /** Signing out: drops the user and every synced camp. Unsynced entries are never dropped. */
   forgetUser(): Promise<void>;
   camps(): Promise<DeviceCamp[]>;
@@ -91,25 +102,63 @@ export async function openDeviceStore(factory?: IDBFactory): Promise<DeviceStore
     });
   }
 
+  const signOuts = async () => (await run<number>('readonly', (_, meta) => meta.get('signOuts'))) ?? 0;
+
   return {
+    signOuts,
+    refreshUser: async user => {
+      let done = false;
+      await run('readwrite', (_, meta) =>
+        whileSignedIn(user.id, meta, () => {
+          meta.put(user, 'user');
+          done = true;
+        })
+      );
+      return done;
+    },
+    saveCamp: async (userId, id, build) => {
+      let outcome: SaveOutcome = 'signin';
+      await run('readwrite', (camps, meta) =>
+        whileSignedIn(userId, meta, () => {
+          const current = camps.get(id);
+          current.onsuccess = () => {
+            const before: DeviceCamp | undefined = current.result;
+            if (before && before.state !== 'synced' && before.savedBy !== userId) outcome = 'theirs';
+            else {
+              camps.put(build(before));
+              outcome = 'saved';
+            }
+          };
+        })
+      );
+      return outcome;
+    },
     user: async () => (await run('readonly', (_, meta) => meta.get('user'))) ?? null,
-    setUser: user =>
-      run('readwrite', (camps, meta) => {
+    setUser: async (user, ifSignOuts) => {
+      let done = false;
+      await run('readwrite', (camps, meta) => {
+        const count = meta.get('signOuts');
         const before = meta.get('user');
         before.onsuccess = () => {
+          if (ifSignOuts !== undefined && (count.result ?? 0) !== ifSignOuts) return;
           // Also when nobody is recorded: a sync may have written after the sign-out
           if (before.result?.id !== user.id) {
             dropSynced(camps);
             meta.delete('lastSyncAt');
           }
           meta.put(user, 'user');
+          done = true;
         };
-      }),
+      });
+      return done;
+    },
     forgetUser: () =>
       run('readwrite', (camps, meta) => {
         dropSynced(camps);
         meta.delete('user');
         meta.delete('lastSyncAt');
+        const count = meta.get('signOuts');
+        count.onsuccess = () => void meta.put((count.result ?? 0) + 1, 'signOuts');
       }),
     camps: () => run('readonly', camps => camps.getAll()),
     camp: id => run('readonly', camps => camps.get(id)),

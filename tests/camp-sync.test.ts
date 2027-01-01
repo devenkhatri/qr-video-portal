@@ -2,7 +2,7 @@ import { IDBFactory } from 'fake-indexeddb';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { openDeviceStore, type DeviceCamp, type DeviceStore, type DeviceUser } from '@/lib/campDevice';
 import type { CampFields } from '@/lib/campFields';
-import { classify, loadAccess, saveOnDevice, signOut, syncCamps, type Send } from '@/lib/campSync';
+import { classify, loadAccess, saveOnDevice, signOut, syncCamps, type Send, type ServerBody } from '@/lib/campSync';
 
 const HOUR = 60 * 60 * 1000;
 const NOW = 100 * HOUR;
@@ -36,6 +36,7 @@ const allSaved = (camps: CampFields[]): Reply => ({
 function server(answers: Server = {}) {
   const calls: string[] = [];
   const posted: CampFields[][] = [];
+  const expected: string[] = [];
   const send: Send = async (path, init) => {
     const method = init?.method ?? 'GET';
     calls.push(`${method} ${path}`);
@@ -43,14 +44,15 @@ function server(answers: Server = {}) {
     if (path === '/api/camp/me') reply = answers.me ?? ME;
     else if (path === '/api/admin/login') reply = answers.signOut ?? { status: 200, body: {} };
     else if (method === 'POST') {
+      expected.push((init!.body as { as: string }).as);
       const camps = (init!.body as { camps: CampFields[] }).camps;
       posted.push(camps);
       reply = typeof answers.post === 'function' ? await answers.post(camps) : answers.post ?? allSaved(camps);
     } else reply = answers.list ?? { status: 200, body: { camps: posted.flat().map(c => onServer(0, c)) } };
     if (reply === 'unreachable') throw new TypeError('Failed to fetch');
-    return { status: reply.status, body: reply.body ?? null };
+    return { status: reply.status, body: (reply.body ?? null) as ServerBody | null };
   };
-  return { send, calls, posted };
+  return { send, calls, posted, expected };
 }
 
 let store: DeviceStore;
@@ -77,6 +79,9 @@ describe('syncing', () => {
     const api = server();
     expect(await sync(api.send)).toBe('done');
     expect(api.posted.map(b => b.length)).toEqual([2]);
+    // The server refuses these if the session is not this person's
+    expect(api.expected).toEqual(['u1']);
+    expect(api.calls).toContain('GET /api/camp/camps?as=u1');
     expect([await stateOf(1), await stateOf(2)]).toEqual(['synced', 'synced']);
   });
 
@@ -125,7 +130,7 @@ describe('syncing', () => {
   it('leaves a camp waiting when it was changed while being sent', async () => {
     await store.putCamp(stored(1));
     const post = async (camps: CampFields[]) => {
-      await saveOnDevice(store, fields(1, { village: 'Added while sending' }), NOW);
+      await saveOnDevice(store, 'u1', fields(1, { village: 'Added while sending' }), NOW);
       return allSaved(camps);
     };
     await sync(server({ post }).send);
@@ -146,6 +151,25 @@ describe('syncing', () => {
     expect(await sync(api.send)).toBe('signin');
     expect(api.posted).toEqual([]);
     expect(await stateOf(1)).toBe('waiting');
+  });
+
+  it('asks for sign-in when the server says the session is someone else, and keeps the camp', async () => {
+    await store.putCamp(stored(1));
+    expect(await sync(server({ post: { status: 409 } }).send)).toBe('signin');
+    expect(await sync(server({ list: { status: 409 } }).send)).toBe('signin');
+  });
+
+  it('does not sign the device back in when someone signs out during a sync', async () => {
+    await store.putCamp(stored(1));
+    const api = server();
+    const send: Send = async (path, init) => {
+      const reply = await api.send(path, init);
+      if (path === '/api/camp/me') await store.forgetUser();
+      return reply;
+    };
+    expect(await sync(send)).toBe('signin');
+    expect(await store.user()).toBeNull();
+    expect(api.posted).toEqual([]);
   });
 
   it('does not overwrite a waiting camp with the server copy, and drops synced camps that are gone', async () => {
@@ -187,6 +211,17 @@ describe('access', () => {
     expect(await loadAccess(store, server({ me: { status: 401 } }).send, later)).toEqual({ kind: 'signin', online: true });
   });
 
+  it('does not sign the device back in when someone signs out while access is being checked', async () => {
+    const api = server();
+    const send: Send = async (path, init) => {
+      const reply = await api.send(path, init);
+      if (path === '/api/camp/me') await store.forgetUser();
+      return reply;
+    };
+    expect(await loadAccess(store, send, NOW)).toEqual({ kind: 'signin', online: true });
+    expect(await store.user()).toBeNull();
+  });
+
   it('signs out at once and tells the server', async () => {
     await store.putCamp(stored(1));
     const api = server();
@@ -218,31 +253,45 @@ describe('access', () => {
 
 describe('saving on the device', () => {
   it('saves a checked camp as waiting', async () => {
-    expect(await saveOnDevice(store, fields(1, { district: ' Mehsana ' }), NOW)).toEqual({ ok: true });
+    expect(await saveOnDevice(store, 'u1', fields(1, { district: ' Mehsana ' }), NOW)).toEqual({ ok: true });
     expect(await store.camp(id(1))).toMatchObject({ state: 'waiting', savedBy: 'u1', camp: { district: 'Mehsana' } });
   });
 
   it('clears the refusal when a refused camp is corrected', async () => {
     await store.putCamp(stored(1, { state: 'refused', reason: 'Enter the district.' }));
-    await saveOnDevice(store, fields(1), NOW);
+    await saveOnDevice(store, 'u1', fields(1), NOW);
     expect(await store.camp(id(1))).toMatchObject({ state: 'waiting' });
     expect((await store.camp(id(1)))?.reason).toBeUndefined();
   });
 
+  it('does not save over another person\'s unsynced camp', async () => {
+    await store.putCamp(stored(1, { savedBy: 'u9', savedByEmail: 'ravi@x.in' }));
+    expect(await saveOnDevice(store, 'u1', fields(1, { village: 'Mine' }), NOW)).toEqual({
+      ok: false, error: 'Someone else has changes to this camp that have not synced.',
+    });
+    expect(await store.camp(id(1))).toMatchObject({ savedBy: 'u9', camp: { village: '' } });
+  });
+
+  it('does not save under a person who signed in after the screen was opened', async () => {
+    await store.setUser({ ...ASHA, id: 'u9', email: 'ravi@x.in' });
+    expect(await saveOnDevice(store, 'u1', fields(1), NOW)).toMatchObject({ ok: false });
+    expect(await store.camps()).toEqual([]);
+  });
+
   it('says what is wrong and saves nothing', async () => {
-    expect(await saveOnDevice(store, fields(1, { taluka: '' }), NOW)).toEqual({ ok: false, error: 'Enter the taluka.' });
+    expect(await saveOnDevice(store, 'u1', fields(1, { taluka: '' }), NOW)).toEqual({ ok: false, error: 'Enter the taluka.' });
     expect(await store.camps()).toEqual([]);
   });
 
   it('says so when the device cannot store', async () => {
-    const full = { ...store, putCamp: () => Promise.reject(new Error('QuotaExceededError')) };
-    expect(await saveOnDevice(full, fields(1), NOW)).toEqual({
+    const full = { ...store, saveCamp: () => Promise.reject(new Error('QuotaExceededError')) };
+    expect(await saveOnDevice(full, 'u1', fields(1), NOW)).toEqual({
       ok: false, error: 'This device could not save the entry. It is still on screen.',
     });
   });
 
   it('refuses to save after 72 hours', async () => {
-    expect(await saveOnDevice(store, fields(1), ASHA.signedInAt + 72 * HOUR)).toEqual({
+    expect(await saveOnDevice(store, 'u1', fields(1), ASHA.signedInAt + 72 * HOUR)).toEqual({
       ok: false, error: 'Sign in again to keep entering. Your saved entries are kept.',
     });
   });
