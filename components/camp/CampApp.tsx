@@ -5,16 +5,18 @@ import Link from 'next/link';
 import { openDeviceStore, type DeviceCamp, type DeviceFollowUp, type DevicePerson, type DeviceStore } from '@/lib/campDevice';
 import { newCamp, type CampFields } from '@/lib/campFields';
 import {
-  fetchAnswers, fetchCampPeople, fetchSend, followUpOf, loadAccess, offlineReady, retryDelay, saveFollowUpOnDevice,
-  saveOnDevice, saveOnDevicePerson, signOut, storedAccess, syncCamps, withFetched, type Access,
+  fetchAnswers, fetchCampPeople, fetchSend, findPeople, followUpOf, loadAccess, offlineReady, retryDelay, saveFollowUpOnDevice,
+  saveOnDevice, saveOnDevicePerson, signOut, storedAccess, syncCamps, withFetched, type Access, type Found,
 } from '@/lib/campSync';
 import { normalizeDistrict } from '@/lib/district';
+import type { PlaceChoice } from '@/lib/campReport';
 import type { FollowUp } from '@/lib/followUp';
 import type { DevicePersonData } from '@/lib/campPeople';
 import { DEFAULT_LANG, type Lang } from '@/lib/languages';
 import { newPerson, type PersonFields, type ScreeningSet } from '@/lib/personFields';
 import CampForm from './CampForm';
 import CampList from './CampList';
+import FindPerson from './FindPerson';
 import FollowUpForm from './FollowUpForm';
 import PeopleList from './PeopleList';
 import PersonForm from './PersonForm';
@@ -68,6 +70,10 @@ export default function CampApp() {
   const [fetched, setFetched] = useState<{ campId: string; userId: string; people: DevicePersonData[] | null }>();
   /** Which list is wanted, for a sync to fetch again */
   const wanted = useRef<{ campId: string; userId: string } | null>(null);
+  /** The filters and last search above the camp list, and who was opened from it */
+  const [choice, setChoice] = useState<PlaceChoice>({ district: '', taluka: '', phc: '' });
+  const [searched, setSearched] = useState<{ query: string; found: Found }>();
+  const [first, setFirst] = useState<string>();
   const [personForm, setPersonForm] = useState<PersonDraft | null>(null);
   /** Answers fetched for the person being corrected; null when they could not be */
   const [loaded, setLoaded] = useState<{ id: string; answers: Record<number, boolean> | null }>();
@@ -348,6 +354,8 @@ export default function CampApp() {
     setFollowing(null);
     setCampId(null);
     setFetched(undefined);
+    setSearched(undefined);
+    setFirst(undefined);
     await refresh();
     setUnfinished(true);
     setAccess({ kind: 'signin', online: false });
@@ -424,10 +432,14 @@ export default function CampApp() {
           userId={user.id}
           fetch={!othersCamp ? undefined : list?.people ? undefined : list || !online ? 'missing' : 'loading'}
           hasQuestions={Boolean(questions)}
+          first={first}
           onAdd={() => addPerson()}
           onOpen={entry => editPerson({ fields: formFields(entry), isNew: false, score: entry.person.score, known: entry.person, userId: user.id })}
           onFollowUp={entry => setFollowing({ person: entry, userId: user.id })}
-          onBack={() => setCampId(null)}
+          onBack={() => {
+            setCampId(null);
+            setFirst(undefined);
+          }}
         />
       ) : form && form.userId === user.id ? (
         <CampForm
@@ -447,7 +459,20 @@ export default function CampApp() {
           >
             New camp
           </button>
+          <FindPerson
+            camps={camps.filter(c => c.state === 'synced' || c.savedBy === user.id)}
+            choice={choice}
+            onChoice={setChoice}
+            onSearch={query => findPeople(fetchSend, user.id, query, people)}
+            onOpen={person => {
+              setCampId(person.campId);
+              setFirst(person.id);
+            }}
+            last={searched}
+            onSearched={setSearched}
+          />
           <CampList
+            choice={choice}
             camps={camps}
             userId={user.id}
             onOpen={entry => setForm({ fields: entry.camp, title: 'Edit camp', userId: user.id })}

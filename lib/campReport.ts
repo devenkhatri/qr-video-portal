@@ -2,7 +2,8 @@
  * The counts and files of a camp report. Each count keeps the ids of the people behind it, so the screen
  * can list them without asking again. No server imports: this is part of the browser bundle.
  */
-import type { Camp } from './campFields';
+import type { DeviceCamp } from './campDevice';
+import type { Camp, CampFields } from './campFields';
 import type { DevicePersonData } from './campPeople';
 import { normalizeDistrict } from './district';
 import { effective, needsFollowUp, OUTCOME_NAMES, outcomeOf, RESULT_NAMES, type FollowUp } from './followUp';
@@ -119,3 +120,31 @@ const cell = (value: string) => `"${(/^[=+\-@\t\r]/.test(value) ? `'${value}` : 
 
 /** With a byte order mark, or Excel shows Gujarati and Hindi names as nonsense. */
 export const toCsv = (rows: string[][]): string => `\uFEFF${rows.map(row => `${row.map(cell).join(',')}\r\n`).join('')}`;
+
+/** The places chosen above the camp list; blank is all of them. */
+export interface PlaceChoice {
+  district: string;
+  taluka: string;
+  phc: string;
+}
+
+const LEVELS = ['district', 'taluka', 'phc'] as const;
+
+const within = (camp: CampFields, choice: PlaceChoice, levels: readonly (keyof PlaceChoice)[]) =>
+  levels.every(level => !choice[level] || normalizeDistrict(camp[level]) === normalizeDistrict(choice[level]));
+
+export const filterCamps = (camps: DeviceCamp[], choice: PlaceChoice): DeviceCamp[] => camps.filter(c => within(c.camp, choice, LEVELS));
+
+/** What each filter offers: only places inside what is chosen above it. */
+export function placeOptions(camps: DeviceCamp[], choice: PlaceChoice) {
+  const names = (level: number) => {
+    const found = new Map<string, string>();
+    for (const { camp } of camps) {
+      const name = camp[LEVELS[level]].trim();
+      const key = normalizeDistrict(name);
+      if (within(camp, choice, LEVELS.slice(0, level)) && name && !found.has(key)) found.set(key, name);
+    }
+    return [...found.values()].sort((a, b) => a.localeCompare(b));
+  };
+  return { districts: names(0), talukas: names(1), phcs: names(2) };
+}

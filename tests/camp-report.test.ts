@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import type { Camp } from '@/lib/campFields';
 import type { DevicePersonData } from '@/lib/campPeople';
-import { byPlace, countRows, namedRows, summarise, toCsv, type Section } from '@/lib/campReport';
+import type { DeviceCamp } from '@/lib/campDevice';
+import { byPlace, countRows, filterCamps, namedRows, placeOptions, summarise, toCsv, type Section } from '@/lib/campReport';
 import { NO_FOLLOW_UP, type FollowUp } from '@/lib/followUp';
 import type { Sex } from '@/lib/personFields';
 
@@ -133,5 +134,34 @@ describe('the CSV file', () => {
     for (const value of ['=1+1', '+91', '-2', '@x', '\tx', '\rx']) {
       expect(toCsv([[value]])).toBe(`\uFEFF"'${value}"\r\n`);
     }
+  });
+});
+
+describe('filters on the camp list', () => {
+  const at = (id: string, district: string, taluka: string, phc: string): DeviceCamp => ({
+    id, state: 'synced', savedBy: 'u1', savedByEmail: 'a@x.in', changedAt: 0, camp: camp(id, { district, taluka, phc }),
+  });
+  const camps = [
+    at('c1', 'Mehsana', 'Visnagar', 'Jagudan'),
+    at('c2', ' mehsana ', 'VISNAGAR', 'Gozaria'),
+    at('c3', 'Mehsana', 'Kadi', 'Nandasan'),
+    at('c4', 'Patan', 'Sidhpur', 'Kakoshi'),
+  ];
+  const ids = (choice: { district?: string; taluka?: string; phc?: string }) =>
+    filterCamps(camps, { district: '', taluka: '', phc: '', ...choice }).map(c => c.id).join();
+
+  it('narrows camps by district, taluka and PHC, ignoring capitals', () => {
+    expect(ids({})).toBe('c1,c2,c3,c4');
+    expect(ids({ district: 'Mehsana' })).toBe('c1,c2,c3');
+    expect(ids({ district: 'Mehsana', taluka: 'visnagar' })).toBe('c1,c2');
+    expect(ids({ district: 'Mehsana', taluka: 'Visnagar', phc: 'jagudan' })).toBe('c1');
+  });
+
+  it('offers only places inside the one chosen', () => {
+    expect(placeOptions(camps, { district: '', taluka: '', phc: '' }).districts).toEqual(['Mehsana', 'Patan']);
+    expect(placeOptions(camps, { district: 'mehsana', taluka: '', phc: '' })).toMatchObject({
+      talukas: ['Kadi', 'Visnagar'], phcs: ['Gozaria', 'Jagudan', 'Nandasan'],
+    });
+    expect(placeOptions(camps, { district: 'Mehsana', taluka: 'Visnagar', phc: '' }).phcs).toEqual(['Gozaria', 'Jagudan']);
   });
 });

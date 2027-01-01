@@ -20,6 +20,17 @@
   font: inherit;
   font-weight: 400;
 }
+.search {
+  flex: 1 1 14rem;
+  min-width: 0;
+  min-height: 44px;
+  padding: 0.5rem 0.75rem;
+  border: 1px solid var(--color-border-hover);
+  border-radius: var(--radius-md);
+  background: var(--color-surface-2);
+  color: var(--color-text);
+  font: inherit;
+}
 .input:read-only, .input:disabled { color: var(--color-text-muted); }
 select.input:not(:disabled) { color: var(--color-text); }
 .row { display: flex; flex-wrap: wrap; gap: var(--space-2); }
@@ -53,6 +64,8 @@ select.input:not(:disabled) { color: var(--color-text); }
   padding: var(--space-3) var(--space-4);
 }
 .person + .person { border-top: 1px solid var(--color-border); }
+/* The person who was searched for, in their camp's list */
+.found { background: var(--color-surface-2); box-shadow: inset 3px 0 0 var(--color-primary-dark); }
 .who { flex: 1 1 18rem; min-width: 0; }
 .name { display: flex; flex-wrap: wrap; align-items: baseline; gap: var(--space-2); overflow-wrap: anywhere; }
 .actions { display: flex; flex-wrap: wrap; gap: var(--space-2); }

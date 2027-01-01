@@ -1,11 +1,11 @@
 import { IDBFactory } from 'fake-indexeddb';
 import { beforeEach, describe, expect, it } from 'vitest';
-import { openDeviceStore, type DeviceCamp, type DeviceStore, type DeviceUser } from '@/lib/campDevice';
+import { openDeviceStore, type DeviceCamp, type DevicePerson, type DeviceStore, type DeviceUser } from '@/lib/campDevice';
 import type { CampFields } from '@/lib/campFields';
 import type { DevicePersonData } from '@/lib/campPeople';
 import type { PersonFields, ScreeningSet } from '@/lib/personFields';
 import { NO_FOLLOW_UP, type FollowUp } from '@/lib/followUp';
-import { classify, loadAccess, retryDelay, fetchAnswers, offlineReady, saveOnDevice, saveOnDevicePerson, saveFollowUpOnDevice, followUpOf, signOut, storedAccess, syncCamps, fetchCampPeople, withFetched, type Send, type ServerBody } from '@/lib/campSync';
+import { classify, loadAccess, retryDelay, fetchAnswers, offlineReady, saveOnDevice, saveOnDevicePerson, saveFollowUpOnDevice, followUpOf, signOut, storedAccess, syncCamps, fetchCampPeople, withFetched, findPeople, type Send, type ServerBody } from '@/lib/campSync';
 
 const HOUR = 60 * 60 * 1000;
 const NOW = 100 * HOUR;
@@ -664,5 +664,47 @@ describe('another creator’s camp', () => {
     const [saved] = await store.people();
     expect(saved).toMatchObject({ state: 'waiting', person: { name: 'Corrected', score: 4, followUp: { via: 'normal' } } });
     expect(saved.consentAt).toBeUndefined();
+  });
+});
+
+describe('finding a person', () => {
+  const found = (n: number, name: string, mobile: string) =>
+    personData({ id: id(n), campId: id(1), screeningDate: '2027-01-02', name, age: 40, sex: 'female', mobile }) as DevicePersonData;
+  const here = (n: number, name: string, mobile: string, change: Partial<DevicePerson> = {}): DevicePerson => ({
+    id: id(n), person: found(n, name, mobile), state: 'synced', savedBy: 'u1', savedByEmail: 'asha@x.in', changedAt: 0, ...change,
+  });
+  const names = (r: { people: { name: string }[] }) => r.people.map(p => p.name);
+
+  it('searches the server, by post so the text is in no address', async () => {
+    const calls: [string, unknown][] = [];
+    const send: Send = async (path, init) => {
+      calls.push([path, init?.body]);
+      return { status: 200, body: { people: [found(101, 'Asha Example', '9000000011')] } };
+    };
+    const result = await findPeople(send, 'u1', 'asha', []);
+    expect([names(result), result.onlyDevice]).toEqual([['Asha Example'], false]);
+    expect(calls).toEqual([['/api/camp/people/search', { as: 'u1', q: 'asha' }]]);
+  });
+
+  it('puts what is still waiting on this device first, over the server’s copy', async () => {
+    const send: Send = async () => ({ status: 200, body: { people: [found(101, 'Asha Old', '9000000011')] } });
+    const result = await findPeople(send, 'u1', 'asha', [
+      here(101, 'Asha Corrected', '9000000011', { state: 'waiting' }),
+      here(102, 'Asha Unsent', '9000000012', { state: 'waiting' }),
+      here(103, 'Asha Synced', '9000000013'),
+    ]);
+    expect(names(result)).toEqual(['Asha Corrected', 'Asha Unsent']);
+  });
+
+  it('searches the device when offline, and says so', async () => {
+    const device = [
+      here(101, 'Asha Example', '9000000011'),
+      here(102, 'Bina Example', '9000000022'),
+      here(103, 'Asha Secret', '9000000033', { state: 'waiting', savedBy: 'u9' }),
+    ];
+    const result = await findPeople(async () => { throw new TypeError('Failed to fetch'); }, 'u1', 'asha', device);
+    expect([names(result), result.onlyDevice]).toEqual([['Asha Example'], true]);
+    const byMobile = await findPeople(async () => ({ status: 429, body: null }), 'u1', '+91 90000 00022', device);
+    expect([names(byMobile), byMobile.onlyDevice]).toEqual([['Bina Example'], true]);
   });
 });

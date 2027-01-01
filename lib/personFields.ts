@@ -105,3 +105,16 @@ export function sameMobile(others: { id: string; name: string; mobile: string }[
   const digits = tenDigits(mobile);
   return (digits && others.find(p => p.id !== id && p.mobile === digits)?.name) || null;
 }
+
+/**
+ * Matches part of a name or mobile; null for a search too short to make. The server and the device,
+ * when it is offline, search by the same rule.
+ */
+export function personMatcher(query: unknown): ((person: { name: string; mobile: string }) => boolean) | null {
+  const tidy = (text: string) => text.trim().replace(/\s+/g, ' ').toLowerCase();
+  const text = typeof query === 'string' ? tidy(query) : '';
+  if (text.length < 3) return null;
+  // A number written with spaces or +91 is still that number
+  const digits = /^[\d+\s-]+$/.test(text) ? text.replace(/[\s-]/g, '').replace(/^\+91/, '') : '';
+  return person => tidy(person.name).includes(text) || (digits.length >= 3 && person.mobile.includes(digits));
+}

@@ -15,6 +15,8 @@ interface Props {
   /** For a camp someone else created, whose list the device does not keep: how fetching it stands */
   fetch?: 'loading' | 'missing';
   hasQuestions: boolean;
+  /** Who was searched for: listed first, and marked */
+  first?: string;
   onAdd: () => void;
   onOpen: (entry: DevicePerson) => void;
   onFollowUp: (entry: DevicePerson) => void;
@@ -33,7 +35,7 @@ function standing(recorded: FollowUp, score: number) {
 }
 
 export default function PeopleList({
-  camp, people, followUps, userId, fetch, hasQuestions, onAdd, onOpen, onFollowUp, onBack,
+  camp, people, followUps, userId, fetch, hasQuestions, first, onAdd, onOpen, onFollowUp, onBack,
 }: Props) {
   const [onlyPending, setOnlyPending] = useState(false);
   // Another person's unsynced entries stay on the device, but are theirs to see and send
@@ -42,7 +44,7 @@ export default function PeopleList({
   for (const p of people) {
     if (!mine.includes(p)) others.set(p.savedByEmail, (others.get(p.savedByEmail) ?? 0) + 1);
   }
-  mine.sort((a, b) => b.person.screeningDate.localeCompare(a.person.screeningDate) || b.changedAt - a.changedAt);
+  mine.sort((a, b) => Number(b.id === first) - Number(a.id === first) || b.person.screeningDate.localeCompare(a.person.screeningDate) || b.changedAt - a.changedAt);
   const held = camp.state !== 'synced' && !camp.camp.createdAt && mine.some(p => p.state === 'waiting');
 
   const rows = mine.map(entry => {
@@ -83,7 +85,7 @@ export default function PeopleList({
       ) : (
         <ul className={styles.list}>
           {visible.map(({ entry, queued, words }) => (
-            <li key={entry.id} className={styles.person}>
+            <li key={entry.id} className={entry.id === first ? `${styles.person} ${styles.found}` : styles.person}>
               <div className={styles.who}>
                 <p className={styles.name}>
                   <strong>{entry.person.name}</strong>

@@ -6,6 +6,9 @@
 export const CAMP_TYPES = ['women', 'men', 'all'] as const;
 export type CampType = (typeof CAMP_TYPES)[number];
 
+/** The most people one search answers with */
+export const SEARCH_LIMIT = 50;
+
 export interface CampFields {
   /** Made on the device, so sending the same camp twice writes one row */
   id: string;

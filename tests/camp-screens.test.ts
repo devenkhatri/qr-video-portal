@@ -3,6 +3,7 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
 import CampPage from '@/app/camp/page';
 import CampList from '@/components/camp/CampList';
+import FindPerson, { SearchResults } from '@/components/camp/FindPerson';
 import FollowUpForm from '@/components/camp/FollowUpForm';
 import PeopleList from '@/components/camp/PeopleList';
 import PersonForm from '@/components/camp/PersonForm';
@@ -280,5 +281,54 @@ describe('follow-up in the people list', () => {
 
   it('marks a score that needs checking', () => {
     expect(people({ people: [at('p1', { checkScore: true })] })).toContain('Check score');
+  });
+});
+
+describe('find a person', () => {
+  const results = (change: Partial<Parameters<typeof SearchResults>[0]> = {}) =>
+    renderToStaticMarkup(
+      createElement(SearchResults, {
+        people: [personEntry('A', {}, { campId: 'Visnagar' }).person], camps: [entry('Visnagar')], onlyDevice: false, onOpen: () => {}, ...change,
+      })
+    );
+
+  it('lists results with their camp', () => {
+    const html = results();
+    for (const words of ['Person A', '9000000001', '2 Jan 2027', 'Jagudan', 'Open']) expect(html).toContain(words);
+  });
+
+  it('says when only this device was searched, and when nobody was found', () => {
+    expect(results({ onlyDevice: true })).toContain('only the people on this device');
+    expect(results()).not.toContain('only the people on this device');
+    expect(results({ people: [] })).toContain('Nobody found.');
+  });
+
+  it('cannot open a camp that is not on the device yet', () => {
+    const html = results({ camps: [] });
+    expect(html).toContain('Sync to load this camp');
+    expect(html).toMatch(/<button[^>]*disabled=""[^>]*>Open/);
+  });
+
+  it('has filters for district, taluka and PHC, and a search box', () => {
+    const html = renderToStaticMarkup(
+      createElement(FindPerson, {
+        camps: [entry('Visnagar')], choice: { district: '', taluka: '', phc: '' }, onChoice: () => {},
+        onSearch: async () => ({ people: [], onlyDevice: false }), onOpen: () => {},
+      })
+    );
+    for (const words of ['District', 'Taluka', 'PHC', 'Mehsana', 'Name or mobile', 'Search']) expect(html).toContain(words);
+  });
+
+  it('puts the person who was searched for first in their camp', () => {
+    const html = people({ first: 'B', people: [personEntry('A', { changedAt: 2 }), personEntry('B', { changedAt: 1 })] });
+    expect(html.indexOf('Person B')).toBeLessThan(html.indexOf('Person A'));
+  });
+
+  it('says when the filters leave no camp', () => {
+    const html = renderToStaticMarkup(createElement(CampList, {
+      camps: [entry('Visnagar')], userId: 'u1', onOpen: () => {}, onPeople: () => {}, choice: { district: 'Patan', taluka: '', phc: '' },
+    }));
+    expect(html).toContain('No camps in the chosen place.');
+    expect(html).not.toContain('Visnagar');
   });
 });

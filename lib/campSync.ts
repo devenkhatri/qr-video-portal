@@ -10,7 +10,7 @@ import type { DevicePersonData } from './campPeople';
 import {
   cleanChanges, FOLLOW_FIELDS, hasResult, NO_FOLLOW_UP, overrides, RESULT_FIELDS, type FollowField, type FollowUp,
 } from './followUp';
-import { cleanPerson, scoreOf, type PersonFields, type ScreeningSet } from './personFields';
+import { cleanPerson, personMatcher, scoreOf, type PersonFields, type ScreeningSet } from './personFields';
 import type { Role } from './staffAuth';
 
 /** Throws when the server cannot be reached. */
@@ -493,4 +493,28 @@ export const asEntry = (person: DevicePersonData): DevicePerson => ({
 export function withFetched(device: DevicePerson[], fetched: DevicePersonData[] | null): DevicePerson[] {
   const here = new Set(device.map(p => p.id));
   return [...device, ...(fetched ?? []).filter(p => !here.has(p.id)).map(asEntry)];
+}
+
+export interface Found {
+  people: DevicePerson['person'][];
+  /** The server could not be asked, so only what is on this device was searched */
+  onlyDevice: boolean;
+}
+
+/** Searches the server, with what is still waiting here over it; the device alone when it cannot. */
+export async function findPeople(send: Send, userId: string, query: string, device: DevicePerson[]): Promise<Found> {
+  const matches = personMatcher(query);
+  if (!matches) return { people: [], onlyDevice: false };
+  const here = device.filter(p => (p.state === 'synced' || p.savedBy === userId) && matches(p.person));
+  try {
+    const { status, body } = await send('/api/camp/people/search', { method: 'POST', body: { as: userId, q: query } });
+    if (status === 200 && Array.isArray(body?.people)) {
+      const waiting = here.filter(p => p.state !== 'synced').map(p => p.person);
+      const ids = new Set(waiting.map(p => p.id));
+      return { people: [...waiting, ...body.people.filter(p => !ids.has(p.id))], onlyDevice: false };
+    }
+  } catch {
+    // Offline: the device is searched below
+  }
+  return { people: here.map(p => p.person), onlyDevice: true };
 }

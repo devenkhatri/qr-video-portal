@@ -10,14 +10,14 @@
  *   field by field, so two devices recording different exams do not undo each other.
  */
 import { writeRequiredAudit } from './apiLog';
-import type { Camp } from './campFields';
+import { SEARCH_LIMIT, type Camp } from './campFields';
 import { openRegistrations, type ScreeningCopy } from './campRegistration';
 import { listCamps, MAX_BATCH } from './camps';
 import { readTab, readyTab, timeAgo, writeRows, type Change, type Row } from './campTab';
 import {
   cleanChanges, FIELD_NAMES, FOLLOW_FIELDS, hasResult, type FollowField, type FollowUp,
 } from './followUp';
-import { cleanPerson, scoreOf, type PersonFields, type ScreeningSet, type Sex } from './personFields';
+import { cleanPerson, personMatcher, scoreOf, type PersonFields, type ScreeningSet, type Sex } from './personFields';
 import { bandFor, type BandThresholds } from './screening';
 import { getLiveScreeningConfig } from './screeningConfig';
 import { RANGES } from './sheets';
@@ -124,17 +124,12 @@ export async function listCampPeople(actor: Staff, campId: string): Promise<Devi
   return peopleIn([camp]);
 }
 
-const SEARCH_LIMIT = 50;
-
 /** By part of a name or mobile, in the camps the actor may see. Newest screening date first. */
 export async function searchPeople(actor: Staff, query: unknown): Promise<DevicePersonData[]> {
-  const text = typeof query === 'string' ? query.trim().replace(/\s+/g, ' ').toLowerCase() : '';
-  if (text.length < 3) throw new StaffError('Type at least 3 letters or digits.', 400);
-  // A number written with spaces or +91 is still that number
-  const digits = /^[\d+\s-]+$/.test(text) ? text.replace(/[\s-]/g, '').replace(/^\+91/, '') : '';
+  const matches = personMatcher(query);
+  if (!matches) throw new StaffError('Type at least 3 letters or digits.', 400);
   const camps = campIds(await listCamps(actor));
-  const found = (await readRows()).filter(v =>
-    v.name.replace(/\s+/g, ' ').toLowerCase().includes(text) || (digits.length >= 3 && v.mobile.includes(digits)));
+  const found = (await readRows()).filter(v => matches({ name: v.name, mobile: v.mobile }));
   return listFrom(found, camps).slice(0, SEARCH_LIMIT);
 }
 
