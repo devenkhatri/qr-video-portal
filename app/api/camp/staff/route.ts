@@ -7,7 +7,7 @@ export const dynamic = 'force-dynamic';
 
 export async function GET() {
   try {
-    const actor = await requireStaff('super_admin', 'district_admin');
+    const actor = await requireStaff('super_admin', 'manager');
     if (actor instanceof NextResponse) return actor;
     return campReply(await listStaff(actor));
   } catch (error) {
@@ -18,7 +18,7 @@ export async function GET() {
 /** Invite someone. Body: { email, fullName, mobile?, role, district? } */
 export async function POST(req: NextRequest) {
   try {
-    const actor = await requireStaff('super_admin', 'district_admin');
+    const actor = await requireStaff('super_admin', 'manager');
     if (actor instanceof NextResponse) return actor;
     const body = await req.json().catch(() => null);
     return campReply({ staff: await inviteStaff(actor, body, clientIp(req.headers)) });

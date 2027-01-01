@@ -7,7 +7,7 @@ export const dynamic = 'force-dynamic';
 
 export async function POST(req: NextRequest, { params }: { params: { id: string } }) {
   try {
-    const actor = await requireStaff('super_admin', 'district_admin');
+    const actor = await requireStaff('super_admin', 'manager');
     if (actor instanceof NextResponse) return actor;
     await resendInvite(actor, params.id, clientIp(req.headers));
     return campReply({ ok: true });

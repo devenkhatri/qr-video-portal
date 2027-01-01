@@ -149,17 +149,17 @@ Staff sign in at `/admin/login` with a code emailed to them. A session lasts at 
 
 | Role | Can open | Can add |
 |---|---|---|
-| Super admin | `/admin` and `/camp` | district admins and camp creators |
-| District admin | `/camp` | camp creators in their own district |
+| Super admin | `/admin` and `/camp` | managers and camp creators |
+| Manager | `/camp`, all camps | camp creators |
 | Camp creator | `/camp` | nobody |
 
-Add, edit, disable and re-invite staff on the **Staff** screen (`/camp/staff`, also linked from the admin top bar). Disabling takes effect on the person's next click. Super admins cannot be added or promoted on that screen; add them by hand as below. A district is required for a district admin and optional for a camp creator; a creator without one is managed by super admins only. District names are typed: capitals and extra spaces are ignored, but spellings such as Mehsana and Mahesana count as two districts. One staff member can send 5 invite emails a minute and 30 a day.
+Add, edit, disable and re-invite staff on the **Staff** screen (`/camp/staff`, also linked from the admin top bar). Disabling takes effect on the person's next click. Super admins cannot be added or promoted on that screen; add them by hand as below. A camp creator may have a district; super admins and managers work in every district. District names are typed: capitals and extra spaces are ignored, but spellings such as Mehsana and Mahesana count as two districts. One staff member can send 5 invite emails a minute and 30 a day.
 
 There is no other way in: without Supabase (`SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY`) and working email, no staff can sign in. The reader pages are not affected.
 
 Setup, once per Supabase project. **Run the migrations before deploying the code that needs them.**
 
-1. Run [`supabase/migrations/0005_staff.sql`](./supabase/migrations/0005_staff.sql), [`0006_staff_management.sql`](./supabase/migrations/0006_staff_management.sql) and [`0007_optional_district.sql`](./supabase/migrations/0007_optional_district.sql), after the earlier migrations.
+1. Run [`supabase/migrations/0005_staff.sql`](./supabase/migrations/0005_staff.sql), [`0006_staff_management.sql`](./supabase/migrations/0006_staff_management.sql), [`0007_optional_district.sql`](./supabase/migrations/0007_optional_district.sql) and [`0008_manager_role.sql`](./supabase/migrations/0008_manager_role.sql), after the earlier migrations.
 2. Authentication → Emails → SMTP Settings: host `smtp.resend.com`, port `465`, user `resend`, password a Resend API key.
 3. Turn **Allow new users to sign up** off.
 4. **Magic Link** email template: show the code (`{{ .Token }}`) and the address `https://www.oncocare.co.in/admin/login`, with no sign-in link.

@@ -126,7 +126,7 @@ describe('entering the code', () => {
 
   it.each([
     ['super_admin', '/admin'],
-    ['district_admin', '/camp'],
+    ['manager', '/camp'],
     ['camp_creator', '/camp'],
   ])('signs a %s in and sends them to %s', async (role, home) => {
     fakeSupabase.profiles = [{ id: 'u1', role, district: 'Mehsana', disabled_at: null }];

@@ -79,10 +79,10 @@ describe('the staff API', () => {
   });
 
   it('passes on the reason for a refusal', async () => {
-    await signInAs('district_admin');
+    await signInAs('manager');
     const res = await POST(request('/api/camp/staff', { body: { ...NEW, role: 'super_admin' } }));
     expect(res.status).toBe(403);
-    expect((await res.json()).error).toBe('You can only add and manage camp creators in your own district.');
+    expect((await res.json()).error).toBe('You can only add and manage camp creators.');
   });
 
   it('says so when the change cannot be recorded', async () => {

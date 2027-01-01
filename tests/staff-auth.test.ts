@@ -60,7 +60,7 @@ describe('who counts as an admin', () => {
   });
 
   it.each([
-    ['a district admin', { role: 'district_admin' }],
+    ['a manager', { role: 'manager' }],
     ['a camp creator', { role: 'camp_creator' }],
     ['a disabled super admin', { disabled_at: '2026-12-31T00:00:00Z' }],
     ['an account with no profile', { id: 'someone-else' }],
@@ -94,7 +94,7 @@ describe('who counts as an admin', () => {
 
 describe('who counts as staff', () => {
   it.each([
-    ['district_admin', 'Mehsana'],
+    ['manager', null],
     ['camp_creator', 'Mehsana'],
   ] as const)('a %s is staff but not an admin', async (role, district) => {
     profile({ role, district });

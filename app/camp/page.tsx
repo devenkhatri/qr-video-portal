@@ -11,7 +11,7 @@ export const metadata: Metadata = {
   robots: { index: false, follow: false },
 };
 
-const ROLE_NAMES = { super_admin: 'Super admin', district_admin: 'District admin', camp_creator: 'Camp creator' };
+const ROLE_NAMES = { super_admin: 'Super admin', manager: 'Manager', camp_creator: 'Camp creator' };
 
 export default async function CampPage() {
   const staff = await getStaff();

@@ -3,7 +3,7 @@ import { getIronSession } from 'iron-session';
 import { sessionOptions, staffSessionLive, type SessionData, type StaffSession } from '@/lib/session';
 import { getSupabase } from '@/lib/supabase';
 
-export const ROLES = ['super_admin', 'district_admin', 'camp_creator'] as const;
+export const ROLES = ['super_admin', 'manager', 'camp_creator'] as const;
 export type Role = (typeof ROLES)[number];
 
 /** Who is signed in to the staff screens. */

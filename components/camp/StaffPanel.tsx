@@ -5,7 +5,7 @@ import type { Role } from '@/lib/staffAuth';
 import type { StaffRow } from '@/lib/staffManage';
 import styles from './StaffPanel.module.css';
 
-const ROLE_NAMES: Record<Role, string> = { super_admin: 'Super admin', district_admin: 'District admin', camp_creator: 'Camp creator' };
+const ROLE_NAMES: Record<Role, string> = { super_admin: 'Super admin', manager: 'Manager', camp_creator: 'Camp creator' };
 
 interface Me {
   id: string;
@@ -13,23 +13,23 @@ interface Me {
   district: string | null;
 }
 
-const blank = (me: Me) => ({
+const blank = () => ({
   fullName: '',
   email: '',
   mobile: '',
   role: 'camp_creator' as Role,
-  district: me.role === 'district_admin' ? me.district ?? '' : '',
+  district: '',
 });
 
 export default function StaffPanel({ me }: { me: Me }) {
   const [staff, setStaff] = useState<StaffRow[] | null>(null);
   const [districts, setDistricts] = useState<string[]>([]);
-  const [form, setForm] = useState(() => blank(me));
+  const [form, setForm] = useState(blank);
   const [editing, setEditing] = useState<StaffRow | null>(null);
   const [disabling, setDisabling] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState<{ text: string; error: boolean } | null>(null);
-  const districtAdmin = me.role === 'district_admin';
+  const manager = me.role === 'manager';
   const own = editing?.id === me.id;
   // Super admins are added by hand in Supabase; the role is listed only for one who already is
   const roles = (Object.keys(ROLE_NAMES) as Role[]).filter(role => role !== 'super_admin' || editing?.role === role);
@@ -74,7 +74,7 @@ export default function StaffPanel({ me }: { me: Me }) {
 
   const close = () => {
     setEditing(null);
-    setForm(blank(me));
+    setForm(blank());
   };
 
   const edit = (person: StaffRow) => {
@@ -139,7 +139,7 @@ export default function StaffPanel({ me }: { me: Me }) {
             <select
               className={styles.input}
               value={form.role}
-              disabled={districtAdmin || own}
+              disabled={manager || own}
               onChange={e => setForm({ ...form, role: e.target.value as Role })}
             >
               {roles.map(role => (
@@ -147,10 +147,10 @@ export default function StaffPanel({ me }: { me: Me }) {
               ))}
             </select>
           </label>
-          {form.role !== 'super_admin' && (
+          {form.role === 'camp_creator' && (
             <label className={styles.field}>
-              {form.role === 'camp_creator' && !districtAdmin ? 'District (optional)' : 'District'}
-              <input {...field('district')} list="staff-districts" required={form.role === 'district_admin'} maxLength={60} readOnly={districtAdmin} />
+              District (optional)
+              <input {...field('district')} list="staff-districts" maxLength={60} />
               <datalist id="staff-districts">
                 {districts.map(d => <option key={d} value={d} />)}
               </datalist>

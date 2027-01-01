@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { normalizeDistrict, sameDistrict } from '@/lib/district';
+import { normalizeDistrict } from '@/lib/district';
 import type { Staff } from '@/lib/staffAuth';
 import { inviteStaff, listStaff, resendInvite, updateStaff } from '@/lib/staffManage';
 import { fakeSupabase } from './helpers/fakeSupabase';
@@ -12,7 +12,7 @@ vi.mock('@/lib/supabase', async () => {
 });
 
 const SUPER: Staff = { id: 's1', email: 'super@x.in', role: 'super_admin', district: null };
-const DA: Staff = { id: 'd1', email: 'da@x.in', role: 'district_admin', district: 'Mehsana' };
+const MANAGER: Staff = { id: 'm1', email: 'manager@x.in', role: 'manager', district: null };
 const CC: Staff = { id: 'c1', email: 'cc@x.in', role: 'camp_creator', district: 'Mehsana' };
 const NEW = { email: ' New@Example.com ', fullName: 'New Person', role: 'camp_creator', district: 'Mehsana' };
 const profile = (id: string, email: string, role: string, district: string | null) => ({
@@ -23,17 +23,10 @@ beforeEach(() => {
   fakeSupabase.reset();
   fakeSupabase.profiles = [
     profile('s1', 'super@x.in', 'super_admin', null),
-    profile('d1', 'da@x.in', 'district_admin', 'Mehsana'),
+    profile('m1', 'manager@x.in', 'manager', null),
     profile('c1', 'cc@x.in', 'camp_creator', 'Mehsana'),
     profile('c2', 'cc2@x.in', 'camp_creator', 'Patan'),
   ];
-});
-
-it('treats district spellings that differ in case and spaces as one', () => {
-  expect(sameDistrict(' MEHSANA ', 'mehsana')).toBe(true);
-  expect(sameDistrict('North  Gujarat', 'north gujarat')).toBe(true);
-  expect(sameDistrict('Mehsana', 'Mahesana')).toBe(false);
-  expect(sameDistrict(null, null)).toBe(false);
 });
 
 it('invites: confirmed account, profile with a lowercased email, audit entry', async () => {
@@ -45,9 +38,12 @@ it('invites: confirmed account, profile with a lowercased email, audit entry', a
   expect(fakeSupabase.audit).toMatchObject([{ action: 'staff.invite', target_id: 'new@example.com' }]);
 });
 
-it('a district admin invites only camp creators, in their own district', async () => {
-  await expect(inviteStaff(DA, { ...NEW, role: 'district_admin' }, null)).rejects.toMatchObject({ status: 403 });
-  expect((await inviteStaff(DA, { ...NEW, district: 'Patan' }, null)).district).toBe('Mehsana');
+it('a manager invites camp creators, in any district or none, and nobody else', async () => {
+  for (const role of ['manager', 'super_admin']) {
+    await expect(inviteStaff(MANAGER, { ...NEW, role }, null)).rejects.toMatchObject({ status: 403 });
+  }
+  expect((await inviteStaff(MANAGER, { ...NEW, district: 'Patan' }, null)).district).toBe('Patan');
+  expect((await inviteStaff(MANAGER, { ...NEW, email: 'two@x.in', district: '' }, null)).district).toBeNull();
 });
 
 it('a camp creator can do none of it', async () => {
@@ -56,13 +52,15 @@ it('a camp creator can do none of it', async () => {
   }
 });
 
-it('a district admin sees and changes only camp creators in their district', async () => {
-  expect((await listStaff(DA)).staff.map(s => s.id)).toEqual(['c1']);
-  await expect(updateStaff(DA, 'c2', { disabled: true }, null)).rejects.toMatchObject({ status: 404 });
-  await expect(updateStaff(DA, 's1', { disabled: true }, null)).rejects.toMatchObject({ status: 404 });
-  await expect(updateStaff(DA, 'c1', { role: 'super_admin' }, null)).rejects.toMatchObject({ status: 403 });
-  await expect(updateStaff(DA, 'c1', { district: 'Patan' }, null)).rejects.toMatchObject({ status: 403 });
-  expect((await updateStaff(DA, 'c1', { disabled: true }, null)).disabled).toBe(true);
+it('a manager sees and changes camp creators in every district, and no one else', async () => {
+  expect((await listStaff(MANAGER)).staff.map(s => s.id).sort()).toEqual(['c1', 'c2']);
+  await expect(updateStaff(MANAGER, 's1', { disabled: true }, null)).rejects.toMatchObject({ status: 404 });
+  await expect(updateStaff(MANAGER, 'm1', { fullName: 'Me' }, null)).rejects.toMatchObject({ status: 404 });
+  for (const role of ['manager', 'super_admin']) {
+    await expect(updateStaff(MANAGER, 'c1', { role }, null)).rejects.toMatchObject({ status: 403 });
+  }
+  expect((await updateStaff(MANAGER, 'c2', { district: 'Mehsana' }, null)).district).toBe('Mehsana');
+  expect((await updateStaff(MANAGER, 'c1', { disabled: true }, null)).disabled).toBe(true);
 });
 
 it.each([{ disabled: true }, { role: 'camp_creator', district: 'Mehsana' }])('nobody locks themselves out: %j', async change => {
@@ -102,7 +100,6 @@ it.each([
   ['no name', { fullName: '  ' }],
   ['a name over 100 characters', { fullName: 'x'.repeat(101) }],
   ['an unknown role', { role: 'reader' }],
-  ['no district for a district admin', { role: 'district_admin', district: ' ' }],
   ['a district over 60 characters', { district: 'x'.repeat(61) }],
   ['a short mobile', { mobile: '12345' }],
 ])('refuses %s', async (_, bad) => {
@@ -115,9 +112,13 @@ it.each([undefined, '', '  '])('adds a camp creator without a district (%j)', as
   expect(fakeSupabase.profiles.at(-1)).toMatchObject({ role: 'camp_creator', district: null });
 });
 
-it('lets the district of a camp creator be cleared, but not that of a district admin', async () => {
+it('lets the district of a camp creator be cleared', async () => {
   expect((await updateStaff(SUPER, 'c1', { district: '' }, null)).district).toBeNull();
-  await expect(updateStaff(SUPER, 'd1', { district: '' }, null)).rejects.toMatchObject({ status: 400 });
+});
+
+it('gives a manager no district', async () => {
+  const row = await inviteStaff(SUPER, { ...NEW, role: 'manager', district: 'Mehsana' }, null);
+  expect(row).toMatchObject({ role: 'manager', district: null });
 });
 
 it('does not add a super admin', async () => {
@@ -129,11 +130,11 @@ it('does not add a super admin', async () => {
 });
 
 it('does not promote anyone to super admin', async () => {
-  await expect(updateStaff(SUPER, 'd1', { role: 'super_admin' }, null)).rejects.toMatchObject({
+  await expect(updateStaff(SUPER, 'm1', { role: 'super_admin' }, null)).rejects.toMatchObject({
     status: 403,
     message: "Super admins can't be added here.",
   });
-  expect(fakeSupabase.profiles.find(p => p.id === 'd1')).toMatchObject({ role: 'district_admin' });
+  expect(fakeSupabase.profiles.find(p => p.id === 'm1')).toMatchObject({ role: 'manager' });
 });
 
 it('still edits an existing super admin', async () => {
@@ -192,9 +193,9 @@ describe('two changes at the same moment', () => {
   });
 
   it('writes only what was asked, so a change made by hand is not undone', async () => {
-    fakeSupabase.beforeProfileUpdate = () => Object.assign(row('c1'), { disabled_at: 'by-hand', role: 'district_admin' });
+    fakeSupabase.beforeProfileUpdate = () => Object.assign(row('c1'), { disabled_at: 'by-hand', role: 'manager' });
     await updateStaff(SUPER, 'c1', { fullName: 'Renamed' }, null);
-    expect(row('c1')).toMatchObject({ disabled_at: 'by-hand', role: 'district_admin', full_name: 'Renamed' });
+    expect(row('c1')).toMatchObject({ disabled_at: 'by-hand', role: 'manager', full_name: 'Renamed' });
   });
 });
 

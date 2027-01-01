@@ -40,12 +40,12 @@ camp photos, and the Supabase move (DRNT-40).
 
 ## Roles and access (DRNT-64)
 
-| | Super admin | District admin | Camp creator |
+| | Super admin | Manager | Camp creator |
 |---|---|---|---|
-| Invite staff | district admins and camp creators | camp creators in own district | nobody |
-| Create camps | yes | own district | yes |
-| See and follow up people | all | own district | own camps |
-| Reports | all districts | own district | own camps **(assumed)** |
+| Invite staff | managers and camp creators | camp creators | nobody |
+| Create camps | yes | yes | yes |
+| See and follow up people | all | all | own camps |
+| Reports | all districts | all districts | own camps **(assumed)** |
 | Guidebook admin, partners, analytics | yes | no | no |
 
 - Sign-in is the existing emailed code. Invited staff get the sign-in page address, not a link.
@@ -54,8 +54,8 @@ camp photos, and the Supabase move (DRNT-40).
   while typing.
 - Nobody can disable or demote themselves, and one active super admin must always remain.
 - Super admins are not added or promoted on the Staff screen; they are added by hand in Supabase.
-- A district is required for a district admin and optional for a camp creator. A creator without one
-  is managed by super admins only.
+- The Manager role replaced District admin on 2027-01-01. Managers manage all camps and camp
+  creators in every district, and have no district. A camp creator's district is optional.
 - Where a camp creator has a district, it is filled into new camps, editable **(assumed)**;
   otherwise they type it.
 
@@ -162,7 +162,7 @@ and the VIA, breast and oral results, under a heading with the camp type, date, 
 supporter. Age, sex and mobile are not on it.
 
 Tapping a number lists those people, within the viewer's access. Both the counts and the named list
-download as CSV and print. A district admin and super admin can produce the named list for camps
+download as CSV and print. A manager and super admin can produce the named list for camps
 they can see. Each download of names is recorded. Reports need internet and can be about a minute
 old, because of the Google Sheets read limit.
 
