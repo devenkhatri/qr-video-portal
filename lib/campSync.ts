@@ -2,9 +2,14 @@
  * Getting the device's entries to the server, and deciding whether the device may be used.
  * No server imports: this is part of the browser bundle.
  */
-import { withinOfflineWindow, type DeviceCamp, type DevicePerson, type DeviceStore, type DeviceUser, type Entry } from './campDevice';
+import {
+  withinOfflineWindow, type DeviceCamp, type DeviceFollowUp, type DevicePerson, type DeviceStore, type DeviceUser, type Entry,
+} from './campDevice';
 import { cleanCamp, type Camp, type CampFields } from './campFields';
 import type { DevicePersonData } from './campPeople';
+import {
+  cleanChanges, FOLLOW_FIELDS, hasResult, NO_FOLLOW_UP, overrides, RESULT_FIELDS, type FollowField, type FollowUp,
+} from './followUp';
 import { cleanPerson, scoreOf, type PersonFields, type ScreeningSet } from './personFields';
 import type { Role } from './staffAuth';
 
@@ -130,6 +135,9 @@ async function sync(store: DeviceStore, send: Send, now: () => number): Promise<
     });
     if (typeof people === 'string') return people;
     await store.replaceSyncedPeople(user.id, people.map(person => ({ id: person.id, person, ...fromServer(user) })));
+
+    const followed = await sendFollowUps(store, send, user, now);
+    if (followed !== 'done') return followed;
   } catch (error) {
     // fetch throws a TypeError, and a timeout is a DOMException; anything else is the device failing
     if (error instanceof TypeError || (error as Error)?.name === 'TimeoutError') return 'offline';
@@ -154,9 +162,36 @@ async function keepQuestions(store: DeviceStore, send: Send) {
   }
 }
 
+/** After the people: a follow-up cannot be saved before its person has reached the server. */
+async function sendFollowUps(store: DeviceStore, send: Send, user: DeviceUser, now: () => number): Promise<SyncOutcome> {
+  // Someone not on this device at all is sent: the server knows whether they are there
+  const unsent = new Set((await store.people()).filter(p => !p.person.updatedAt).map(p => p.id));
+  const waiting = (await store.followUps()).filter(f => f.state === 'waiting' && f.savedBy === user.id && !unsent.has(f.id));
+  if (!waiting.length) return 'done';
+  const people = await sendWaiting<DeviceFollowUp, DevicePersonData>(store, send, user, now, {
+    path: '/api/camp/follow-ups',
+    field: 'followUps',
+    listField: 'people',
+    waiting,
+    body: f => ({
+      id: f.id,
+      campId: f.campId,
+      changes: Object.fromEntries(Object.entries(f.changes).map(([field, c]) => [field, { value: c.value, msAgo: ago(c.at, now) }])),
+    }),
+    synced: (sent, result) => (result.person ? { ...sent, state: 'synced', reason: undefined } : null),
+    swap: store.swapFollowUp,
+  });
+  if (typeof people === 'string') return people;
+  await store.replaceSyncedPeople(user.id, people.map(person => ({ id: person.id, person, ...fromServer(user) })));
+  await store.dropSyncedFollowUps(user.id);
+  return 'done';
+}
+
 interface Kind<E extends Entry> {
   path: string;
-  field: 'camps' | 'people';
+  field: 'camps' | 'people' | 'followUps';
+  /** Where the reply holds the server's list, if not under `field` */
+  listField?: 'camps' | 'people';
   waiting: E[];
   body: (entry: E) => object;
   synced: (sent: E, result: Result) => E | null;
@@ -172,6 +207,7 @@ async function sendWaiting<E extends Entry, T>(
   kind: Kind<E>
 ): Promise<T[] | Exclude<SyncOutcome, 'done' | 'offline'>> {
   let list: T[] | undefined;
+  const listField = kind.listField ?? (kind.field as 'camps' | 'people');
   for (let i = 0; i < kind.waiting.length; i += BATCH) {
     const batch = kind.waiting.slice(i, i + BATCH);
     // `as`: the server refuses if the session has become someone else's since we asked
@@ -188,14 +224,14 @@ async function sendWaiting<E extends Entry, T>(
         await kind.swap(user.id, { ...sent, state: 'refused', reason: result.error }, sent.changedAt);
       }
     }
-    list = reply.body[kind.field] as T[] | undefined;
+    list = reply.body[listField] as T[] | undefined;
   }
 
   // The reply to a post carries the list, so the Sheet is not read twice
   if (list) return list;
   const reply = await send(`${kind.path}?as=${encodeURIComponent(user.id)}`);
   if (reply.status === 401 || reply.status === 409) return 'signin';
-  const listed = reply.body?.[kind.field] as T[] | undefined;
+  const listed = reply.body?.[listField] as T[] | undefined;
   return reply.status === 200 && Array.isArray(listed) ? listed : 'retry';
 }
 
@@ -339,6 +375,64 @@ export async function saveOnDevicePerson(
       changedAt: Math.max(now, (before?.changedAt ?? 0) + 1),
       consentAt: before ? before.consentAt : isNew ? now : undefined,
     }));
+    if (outcome === 'saved') return { ok: true };
+    return { ok: false, error: outcome === 'theirs' ? 'Someone else has changes to this person that have not synced.' : TOO_OLD };
+  } catch (error) {
+    console.error('[campSync] Could not save on the device:', error);
+    return { ok: false, error: STORAGE_FAILED };
+  }
+}
+
+/** What to show for a person: what the server has, with what is still waiting here over it. */
+export function followUpOf(person: DevicePerson, waiting?: DeviceFollowUp): FollowUp {
+  const here = Object.fromEntries(Object.entries(waiting?.changes ?? {}).map(([field, c]) => [field, c.value]));
+  return { ...NO_FOLLOW_UP, ...person.person.followUp, ...here };
+}
+
+export async function saveFollowUpOnDevice(
+  store: DeviceStore,
+  /** Who the screen was showing when this was recorded */
+  userId: string,
+  personId: string,
+  chosen: FollowUp,
+  /** What the screen opened with: only what differs from it is sent */
+  shown: FollowUp,
+  now: number
+): Promise<{ ok: true } | { ok: false; error: string }> {
+  const checked = cleanChanges(chosen);
+  if ('error' in checked) return { ok: false, error: checked.error };
+  const next = checked.changes as FollowUp;
+  if (next.followUp === 'no' && hasResult(next)) {
+    return { ok: false, error: 'Set the exams, tests and opinion back to Pending to choose no follow-up.' };
+  }
+  try {
+    const user = await store.user();
+    if (!withinOfflineWindow(user, now) || user!.id !== userId) return { ok: false, error: TOO_OLD };
+    const person = (await store.people()).find(p => p.id === personId);
+    if (!person) return { ok: false, error: 'This person is no longer on this device.' };
+    const stored = overrides(next, person.person.score ?? 0);
+    const changed: FollowField[] = FOLLOW_FIELDS.filter(f => next[f] !== shown[f] && stored[f] !== shown[f]);
+    // A result recorded now keeps them in follow-up even if their answers are corrected later
+    if (RESULT_FIELDS.some(f => changed.includes(f)) && hasResult(next) && shown.followUp !== 'yes' && !changed.includes('followUp')) {
+      changed.push('followUp');
+    }
+    const before = (await store.followUps()).find(f => f.id === personId);
+    // Saving a refused one again, even untouched, says it is right: all of it is stamped afresh
+    const again = before?.state === 'refused';
+    if (!changed.length && !again) return { ok: true };
+
+    const outcome = await store.saveFollowUp(userId, personId, current => {
+      const kept = Object.entries(current?.changes ?? {}).map(([f, c]) => [f, again ? { ...c, at: now } : c]);
+      return {
+        id: personId,
+        campId: person.person.campId,
+        changes: { ...Object.fromEntries(kept), ...Object.fromEntries(changed.map(f => [f, { value: stored[f], at: now }])) },
+        state: 'waiting',
+        savedBy: userId,
+        savedByEmail: user!.email,
+        changedAt: Math.max(now, (current?.changedAt ?? 0) + 1),
+      };
+    });
     if (outcome === 'saved') return { ok: true };
     return { ok: false, error: outcome === 'theirs' ? 'Someone else has changes to this person that have not synced.' : TOO_OLD };
   } catch (error) {

@@ -3,7 +3,8 @@ import { beforeEach, describe, expect, it } from 'vitest';
 import { openDeviceStore, type DeviceCamp, type DeviceStore, type DeviceUser } from '@/lib/campDevice';
 import type { CampFields } from '@/lib/campFields';
 import type { PersonFields, ScreeningSet } from '@/lib/personFields';
-import { classify, loadAccess, retryDelay, fetchAnswers, offlineReady, saveOnDevice, saveOnDevicePerson, signOut, storedAccess, syncCamps, type Send, type ServerBody } from '@/lib/campSync';
+import { NO_FOLLOW_UP, type FollowUp } from '@/lib/followUp';
+import { classify, loadAccess, retryDelay, fetchAnswers, offlineReady, saveOnDevice, saveOnDevicePerson, saveFollowUpOnDevice, followUpOf, signOut, storedAccess, syncCamps, type Send, type ServerBody } from '@/lib/campSync';
 
 const HOUR = 60 * 60 * 1000;
 const NOW = 100 * HOUR;
@@ -30,6 +31,7 @@ interface Server {
   postPeople?: Reply | ((people: PersonFields[]) => Reply);
   people?: Reply;
   screening?: Reply;
+  postFollowUps?: Reply;
 }
 const QUESTIONS: ScreeningSet = { questions: [{ id: 1, weight: 4, text: { gu: 'પ્ર', hi: 'प्र', en: 'Q' } }] };
 const personData = ({ answers: _, ...p }: PersonFields) => ({ ...p, score: 4, checkScore: false, updatedAt: '2027-01-01T00:00:00.000Z' });
@@ -38,12 +40,15 @@ const allSaved = (camps: CampFields[]): Reply => ({
   status: 200, body: { results: camps.map(c => ({ id: c.id, ok: true, camp: { ...onServer(0), ...c } })) },
 });
 
+type SentFollowUp = { id: string; campId: string; changes: Record<string, { value: string; msAgo: number }> };
+
 /** A server that answers as told, and remembers what it was asked. */
 function server(answers: Server = {}) {
   const calls: string[] = [];
   const posted: CampFields[][] = [];
   const expected: string[] = [];
   const postedPeople: PersonFields[][] = [];
+  const postedFollowUps: SentFollowUp[][] = [];
   const send: Send = async (path, init) => {
     const method = init?.method ?? 'GET';
     calls.push(`${method} ${path}`);
@@ -51,7 +56,17 @@ function server(answers: Server = {}) {
     if (path === '/api/camp/me') reply = answers.me ?? ME;
     else if (path === '/api/admin/login') reply = answers.signOut ?? { status: 200, body: {} };
     else if (path === '/api/camp/screening') reply = answers.screening ?? { status: 200, body: QUESTIONS };
-    else if (method === 'POST' && path === '/api/camp/people') {
+    else if (path === '/api/camp/follow-ups') {
+      const sent = (init!.body as { followUps: SentFollowUp[] }).followUps;
+      postedFollowUps.push(sent);
+      const people = postedPeople.flat().map(p => ({
+        ...personData(p),
+        followUp: { ...NO_FOLLOW_UP, ...Object.fromEntries(sent.flatMap(f => Object.entries(f.changes).map(([k, c]) => [k, c.value]))) },
+      }));
+      reply = answers.postFollowUps ?? {
+        status: 200, body: { results: sent.map((f, i) => ({ id: f.id, ok: true, person: people[i] })), people },
+      };
+    } else if (method === 'POST' && path === '/api/camp/people') {
       const people = (init!.body as { people: PersonFields[] }).people;
       postedPeople.push(people);
       reply = typeof answers.postPeople === 'function' ? answers.postPeople(people) : answers.postPeople ?? {
@@ -69,7 +84,7 @@ function server(answers: Server = {}) {
     if (reply === 'unreachable') throw new TypeError('Failed to fetch');
     return { status: reply.status, body: (reply.body ?? null) as ServerBody | null };
   };
-  return { send, calls, posted, expected, postedPeople };
+  return { send, calls, posted, expected, postedPeople, postedFollowUps };
 }
 
 let store: DeviceStore;
@@ -508,5 +523,95 @@ describe('what the screens rely on', () => {
     await store.forgetUser();
     await store.saveDraft('u1', { userId: 'u1' });
     expect(await store.get('draft')).toBeUndefined();
+  });
+});
+
+describe('follow-up', () => {
+  beforeEach(async () => {
+    await store.putCamp(stored(1, { state: 'synced', camp: onServer(1) }));
+    await save(1);
+  });
+  const listing = { list: { status: 200, body: { camps: [onServer(1)] } } };
+  const PERSON_ID = id(101);
+  const chosen = (x: Partial<FollowUp>): FollowUp => ({ ...NO_FOLLOW_UP, ...x });
+  const record = (next: FollowUp, shown = NO_FOLLOW_UP, now = NOW) =>
+    saveFollowUpOnDevice(store, 'u1', PERSON_ID, next, shown, now);
+  const queued = async () => (await store.followUps())[0];
+  const shownNow = async () => followUpOf((await personAt(1))!, await queued());
+
+  it('queues only the fields that were changed', async () => {
+    expect(await record(chosen({ via: 'normal' }))).toEqual({ ok: true });
+    expect(await queued()).toMatchObject({ id: PERSON_ID, campId: id(1), state: 'waiting', savedBy: 'u1' });
+    // The person has a score of 4, so follow-up is already what the score suggests, but a result pins it
+    expect((await queued()).changes).toEqual({ via: { value: 'normal', at: NOW }, followUp: { value: 'yes', at: NOW } });
+  });
+
+  it('queues nothing when what is chosen is what the score suggests', async () => {
+    expect(await record(chosen({ followUp: 'yes', outcome: 'pending' }))).toEqual({ ok: true });
+    expect(await store.followUps()).toEqual([]);
+  });
+
+  it('a second change before syncing keeps the first', async () => {
+    await record(chosen({ via: 'normal' }));
+    await record(chosen({ ...(await shownNow()), breast: 'abnormal' }), await shownNow(), NOW + 1000);
+    expect((await queued()).changes).toMatchObject({ via: { value: 'normal', at: NOW }, breast: { value: 'abnormal', at: NOW + 1000 } });
+    expect(await shownNow()).toMatchObject({ via: 'normal', breast: 'abnormal', followUp: 'yes' });
+  });
+
+  it('will not record no follow-up beside a result', async () => {
+    expect(await record(chosen({ followUp: 'no', via: 'normal' }))).toEqual({
+      ok: false, error: 'Set the exams, tests and opinion back to Pending to choose no follow-up.',
+    });
+  });
+
+  it('holds a follow-up until its person has reached the server, then sends both in one sync', async () => {
+    await record(chosen({ via: 'normal' }));
+    const refusing = server({ ...listing, postPeople: { status: 503 } });
+    await sync(refusing.send);
+    expect(refusing.postedFollowUps).toEqual([]);
+    const api = server(listing);
+    expect(await sync(api.send)).toBe('done');
+    expect(api.calls.indexOf('POST /api/camp/people')).toBeLessThan(api.calls.indexOf('POST /api/camp/follow-ups'));
+    expect(await store.followUps()).toEqual([]);
+  });
+
+  it('sends how long ago each field was changed, and shows the server\u2019s values once synced', async () => {
+    await record(chosen({ oral: 'not_done' }), NO_FOLLOW_UP, NOW - 60_000);
+    const api = server(listing);
+    await sync(api.send);
+    expect(api.postedFollowUps[0][0]).toMatchObject({
+      id: PERSON_ID, campId: id(1), changes: { oral: { value: 'not_done', msAgo: 60_000 } },
+    });
+    expect(await store.followUps()).toEqual([]);
+    expect((await personAt(1))!.person.followUp).toMatchObject({ oral: 'not_done' });
+  });
+
+  it('asks nothing about follow-ups when none are waiting', async () => {
+    const api = server(listing);
+    await sync(api.send);
+    expect(api.calls).not.toContain('POST /api/camp/follow-ups');
+  });
+
+  it('keeps a refused follow-up with its reason, and sends it all afresh when saved again', async () => {
+    await record(chosen({ via: 'normal' }));
+    const people = [personData(personFields(1))];
+    const refused = { status: 200, body: { results: [{ id: PERSON_ID, ok: false, status: 409, error: 'Newer.' }], people } };
+    await sync(server({ ...listing, postFollowUps: refused }).send);
+    expect(await queued()).toMatchObject({ state: 'refused', reason: 'Newer.' });
+    // Saving without changing anything says "mine is right"
+    expect(await record(await shownNow(), await shownNow(), NOW + 5000)).toEqual({ ok: true });
+    expect(await queued()).toMatchObject({ state: 'waiting', changes: { via: { value: 'normal', at: NOW + 5000 } } });
+    expect((await queued()).reason).toBeUndefined();
+  });
+
+  it('offline leaves it waiting', async () => {
+    await record(chosen({ via: 'normal' }));
+    expect(await sync(server({ me: 'unreachable' }).send)).toBe('offline');
+    expect(await queued()).toMatchObject({ state: 'waiting' });
+  });
+
+  it('refuses after the 72 hours, as person entry does', async () => {
+    expect(await record(chosen({ via: 'normal' }), NO_FOLLOW_UP, NOW + 72 * HOUR)).toMatchObject({ ok: false });
+    expect(await store.followUps()).toEqual([]);
   });
 });
