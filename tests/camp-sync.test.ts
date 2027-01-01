@@ -2,9 +2,10 @@ import { IDBFactory } from 'fake-indexeddb';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { openDeviceStore, type DeviceCamp, type DeviceStore, type DeviceUser } from '@/lib/campDevice';
 import type { CampFields } from '@/lib/campFields';
+import type { DevicePersonData } from '@/lib/campPeople';
 import type { PersonFields, ScreeningSet } from '@/lib/personFields';
 import { NO_FOLLOW_UP, type FollowUp } from '@/lib/followUp';
-import { classify, loadAccess, retryDelay, fetchAnswers, offlineReady, saveOnDevice, saveOnDevicePerson, saveFollowUpOnDevice, followUpOf, signOut, storedAccess, syncCamps, type Send, type ServerBody } from '@/lib/campSync';
+import { classify, loadAccess, retryDelay, fetchAnswers, offlineReady, saveOnDevice, saveOnDevicePerson, saveFollowUpOnDevice, followUpOf, signOut, storedAccess, syncCamps, fetchCampPeople, withFetched, type Send, type ServerBody } from '@/lib/campSync';
 
 const HOUR = 60 * 60 * 1000;
 const NOW = 100 * HOUR;
@@ -629,5 +630,39 @@ describe('follow-up for someone who has left the device', () => {
     const api = server({ list: { status: 200, body: { camps: [onServer(1)] } } });
     await sync(api.send);
     expect(api.postedFollowUps[0][0]).toMatchObject({ id: id(101), campId: id(1) });
+  });
+});
+
+describe('another creator’s camp', () => {
+  const theirs = personData({ id: id(101), campId: id(1), screeningDate: '2027-01-02', name: 'Fetched Person', age: 40, sex: 'female', mobile: '9000000001' }) as DevicePersonData;
+
+  it('fetches a camp’s people without storing them', async () => {
+    const api = server({ people: { status: 200, body: { people: [theirs] } } });
+    expect(await fetchCampPeople(api.send, 'u1', id(1))).toEqual([theirs]);
+    expect(api.calls).toEqual([`GET /api/camp/people?as=u1&camp=${id(1)}`]);
+    expect(await store.people()).toEqual([]);
+  });
+
+  it('answers null when offline or refused', async () => {
+    for (const people of ['unreachable', { status: 409 }, { status: 200, body: {} }] as const) {
+      expect(await fetchCampPeople(server({ people }).send, 'u1', id(1))).toBeNull();
+    }
+  });
+
+  it('lets an unsent entry on the device win over the fetched one', () => {
+    const here = { id: id(101), person: { ...theirs, name: 'Corrected Here' }, state: 'waiting' as const, savedBy: 'u1', savedByEmail: 'asha@x.in', changedAt: 5 };
+    const other = { ...theirs, id: id(102), name: 'Second Person' };
+    const list = withFetched([here], [theirs, other]);
+    expect(list.map(p => [p.id, p.person.name, p.state])).toEqual([[id(101), 'Corrected Here', 'waiting'], [id(102), 'Second Person', 'synced']]);
+    expect(withFetched([here], null)).toEqual([here]);
+  });
+
+  it('keeps what is known of a fetched person when their details are corrected offline', async () => {
+    const { score: _, checkScore: __, updatedAt: ___, ...bare } = theirs;
+    const known = { ...theirs, followUp: { ...NO_FOLLOW_UP, via: 'normal' } };
+    expect(await saveOnDevicePerson(store, 'u1', { ...bare, name: 'Corrected' }, QUESTIONS, false, false, NOW, known)).toEqual({ ok: true });
+    const [saved] = await store.people();
+    expect(saved).toMatchObject({ state: 'waiting', person: { name: 'Corrected', score: 4, followUp: { via: 'normal' } } });
+    expect(saved.consentAt).toBeUndefined();
   });
 });

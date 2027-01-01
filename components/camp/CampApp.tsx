@@ -5,11 +5,12 @@ import Link from 'next/link';
 import { openDeviceStore, type DeviceCamp, type DeviceFollowUp, type DevicePerson, type DeviceStore } from '@/lib/campDevice';
 import { newCamp, type CampFields } from '@/lib/campFields';
 import {
-  fetchAnswers, fetchSend, followUpOf, loadAccess, offlineReady, retryDelay, saveFollowUpOnDevice, saveOnDevice,
-  saveOnDevicePerson, signOut, storedAccess, syncCamps, type Access,
+  fetchAnswers, fetchCampPeople, fetchSend, followUpOf, loadAccess, offlineReady, retryDelay, saveFollowUpOnDevice,
+  saveOnDevice, saveOnDevicePerson, signOut, storedAccess, syncCamps, withFetched, type Access,
 } from '@/lib/campSync';
 import { normalizeDistrict } from '@/lib/district';
 import type { FollowUp } from '@/lib/followUp';
+import type { DevicePersonData } from '@/lib/campPeople';
 import { DEFAULT_LANG, type Lang } from '@/lib/languages';
 import { newPerson, type PersonFields, type ScreeningSet } from '@/lib/personFields';
 import CampForm from './CampForm';
@@ -30,6 +31,8 @@ interface PersonDraft {
   isNew: boolean;
   /** As stored, for when the answers are not here */
   score?: number;
+  /** The person as opened: one from another's camp is not kept on the device */
+  known?: DevicePerson['person'];
   userId: string;
 }
 
@@ -61,6 +64,10 @@ export default function CampApp() {
   const [ready, setReady] = useState(false);
   /** The camp whose people are on screen */
   const [campId, setCampId] = useState<string | null>(null);
+  /** The list of a camp someone else created, held for the screen only; null when it could not be fetched */
+  const [fetched, setFetched] = useState<{ campId: string; userId: string; people: DevicePersonData[] | null }>();
+  /** Which list is wanted, for a sync to fetch again */
+  const wanted = useRef<{ campId: string; userId: string } | null>(null);
   const [personForm, setPersonForm] = useState<PersonDraft | null>(null);
   /** Answers fetched for the person being corrected; null when they could not be */
   const [loaded, setLoaded] = useState<{ id: string; answers: Record<number, boolean> | null }>();
@@ -102,6 +109,14 @@ export default function CampApp() {
     setLastSyncAt((await store.current!.get<number>('lastSyncAt')) ?? null);
   }, []);
 
+  const asked = useRef(0);
+  const fetchList = useCallback(async ({ campId, userId }: { campId: string; userId: string }) => {
+    const ask = ++asked.current;
+    const people = await fetchCampPeople(fetchSend, userId, campId);
+    // Only the latest asked for: a slower, older answer must not replace it, nor one for a camp since left
+    if (ask === asked.current && wanted.current?.campId === campId) setFetched({ campId, userId, people });
+  }, []);
+
   const sync = useCallback(async () => {
     if (!store.current) return;
     clearTimeout(retry.current);
@@ -118,13 +133,15 @@ export default function CampApp() {
       if (waiting) retry.current = setTimeout(() => void sync(), retryDelay(failures.current));
       // The session ended, or became someone else's: look again at who may use the device
       if (outcome === 'signin') await show(await loadAccess(store.current, fetchSend, Date.now()));
+      // Before the screen drops what was just sent, or the older values would show through
+      if (outcome === 'done' && wanted.current) await fetchList(wanted.current);
     } catch (error) {
       console.error('[camp] Sync failed:', error);
     } finally {
       await refresh();
       setSyncing(false);
     }
-  }, [refresh, show]);
+  }, [refresh, show, fetchList]);
 
   // So that this screen opens without internet, and installs to the home screen as the camp screen
   useEffect(() => {
@@ -218,6 +235,16 @@ export default function CampApp() {
     };
   }, [personForm, online, loaded]);
 
+  const user = access?.kind === 'ready' ? access.user : undefined;
+  const openCamp = camps.find(c => c.id === campId);
+  const own = openCamp && (openCamp.camp.createdBy ? openCamp.camp.createdBy === user?.id : openCamp.savedBy === user?.id);
+  const othersCamp = openCamp && user && !own ? openCamp.id : null;
+  // A list already held stays on screen offline, with what is waiting here shown over it
+  useEffect(() => {
+    wanted.current = othersCamp && user ? { campId: othersCamp, userId: user.id } : null;
+    if (wanted.current && online) void fetchList(wanted.current);
+  }, [othersCamp, user?.id, online, fetchList]); // eslint-disable-line react-hooks/exhaustive-deps
+
   if (startError) {
     return (
       <Screen>
@@ -246,8 +273,8 @@ export default function CampApp() {
     );
   }
 
-  const { user } = access;
-  const own = camps.filter(c => c.savedBy === user.id);
+  if (!user) return null;
+  const ownCamps = camps.filter(c => c.savedBy === user.id);
   const districts = new Map<string, string>();
   for (const name of [user.district, ...camps.map(c => c.camp.district)]) {
     if (name && !districts.has(normalizeDistrict(name))) districts.set(normalizeDistrict(name), name);
@@ -262,9 +289,11 @@ export default function CampApp() {
     return null;
   };
 
-  const openCamp = camps.find(c => c.id === campId);
+  const list = fetched && fetched.campId === othersCamp && fetched.userId === user.id ? fetched : undefined;
+  // With another's camp open, what the server has of it besides what is here
+  const listed = withFetched(people, list?.people ?? null);
   // Another person's unsynced entries are not this one's to see, even as a duplicate-mobile warning
-  const visiblePeople = people.filter(p => p.state === 'synced' || p.savedBy === user.id);
+  const visiblePeople = listed.filter(p => p.state === 'synced' || p.savedBy === user.id);
 
   const editPerson = (next: PersonDraft | null) => {
     setPersonForm(next);
@@ -278,7 +307,7 @@ export default function CampApp() {
   };
 
   const savePerson = async (fields: PersonFields, consent: boolean, addNext: boolean) => {
-    const saved = await saveOnDevicePerson(store.current!, personForm!.userId, fields, questions!, consent, personForm!.isNew, Date.now());
+    const saved = await saveOnDevicePerson(store.current!, personForm!.userId, fields, questions!, consent, personForm!.isNew, Date.now(), personForm!.known);
     if (!saved.ok) return saved.error;
     if (addNext) addPerson(fields.screeningDate);
     else editPerson(null);
@@ -289,7 +318,7 @@ export default function CampApp() {
 
   // A sync can take someone off the device: the screen then keeps what it opened, not losing what is typed
   const opened = following?.userId === user.id ? following.person : undefined;
-  const onDevice = people.find(p => p.id === opened?.id);
+  const onDevice = listed.find(p => p.id === opened?.id);
   const followed = onDevice ?? opened;
   const followedQueue = followUps.find(f => f.id === followed?.id && f.savedBy === user.id);
 
@@ -318,6 +347,7 @@ export default function CampApp() {
     setPersonForm(null);
     setFollowing(null);
     setCampId(null);
+    setFetched(undefined);
     await refresh();
     setUnfinished(true);
     setAccess({ kind: 'signin', online: false });
@@ -346,8 +376,8 @@ export default function CampApp() {
         online={online}
         syncing={syncing}
         failed={failed}
-        waiting={[...own, ...[...people, ...followUps].filter(p => p.savedBy === user.id)].filter(c => c.state === 'waiting').length}
-        refused={[...own, ...[...people, ...followUps].filter(p => p.savedBy === user.id)].filter(c => c.state === 'refused').length}
+        waiting={[...ownCamps, ...[...people, ...followUps].filter(p => p.savedBy === user.id)].filter(c => c.state === 'waiting').length}
+        refused={[...ownCamps, ...[...people, ...followUps].filter(p => p.savedBy === user.id)].filter(c => c.state === 'refused').length}
         ready={ready}
         lastSyncAt={lastSyncAt}
         signInNeeded={signInNeeded}
@@ -389,13 +419,13 @@ export default function CampApp() {
       ) : openCamp ? (
         <PeopleList
           camp={openCamp}
-          people={people.filter(p => p.person.campId === openCamp.id)}
+          people={listed.filter(p => p.person.campId === openCamp.id)}
           followUps={followUps}
           userId={user.id}
-          own={openCamp.camp.createdBy ? openCamp.camp.createdBy === user.id : openCamp.savedBy === user.id}
+          fetch={!othersCamp ? undefined : list?.people ? undefined : list || !online ? 'missing' : 'loading'}
           hasQuestions={Boolean(questions)}
           onAdd={() => addPerson()}
-          onOpen={entry => editPerson({ fields: formFields(entry), isNew: false, score: entry.person.score, userId: user.id })}
+          onOpen={entry => editPerson({ fields: formFields(entry), isNew: false, score: entry.person.score, known: entry.person, userId: user.id })}
           onFollowUp={entry => setFollowing({ person: entry, userId: user.id })}
           onBack={() => setCampId(null)}
         />

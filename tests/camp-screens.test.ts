@@ -101,7 +101,7 @@ const personEntry = (id: string, change: Partial<DevicePerson> = {}, person: Par
 const people = (change: Partial<Parameters<typeof PeopleList>[0]> = {}) =>
   renderToStaticMarkup(
     createElement(PeopleList, {
-      camp: entry('Visnagar'), people: [], userId: 'u1', own: true, hasQuestions: true,
+      camp: entry('Visnagar'), people: [], userId: 'u1', hasQuestions: true,
       followUps: [], onAdd: () => {}, onOpen: () => {}, onFollowUp: () => {}, onBack: () => {}, ...change,
     })
   );
@@ -140,9 +140,16 @@ describe('the people in a camp', () => {
     expect(html).toMatch(/<button[^>]*disabled=""[^>]*>Add person/);
   });
 
-  it('says the list is partial in a camp someone else created', () => {
-    expect(people({ own: false })).toContain('Only entries still waiting on this device are listed');
-    expect(people()).not.toContain('Only entries still waiting');
+  it('says the list needs internet when it could not be fetched', () => {
+    const html = people({ fetch: 'missing' });
+    expect(html).toContain('The full list of this camp needs internet. Only entries still waiting on this device are listed.');
+    expect(people()).not.toContain('needs internet');
+  });
+
+  it('says it is fetching, not that nobody is there', () => {
+    const html = people({ fetch: 'loading' });
+    expect(html).toContain('Fetching the list');
+    expect(html).not.toContain('No people here yet.');
   });
 
   it('says when people are waiting for their camp', () => {

@@ -355,7 +355,9 @@ export async function saveOnDevicePerson(
   consent: boolean,
   /** The form was for someone not yet saved; only then is consent asked */
   isNew: boolean,
-  now: number
+  now: number,
+  /** What the screen knew of someone who may not be on this device: a person fetched from another's camp */
+  known?: DevicePerson['person']
 ): Promise<{ ok: true } | { ok: false; error: string }> {
   const checked = cleanPerson(fields);
   if ('error' in checked) return { ok: false, error: checked.error };
@@ -375,7 +377,7 @@ export async function saveOnDevicePerson(
     const id = taken ? crypto.randomUUID() : person.id;
     const outcome = await store.savePerson(userId, id, before => ({
       id,
-      person: { ...before?.person, ...person, id, ...(score === null ? {} : { score }) },
+      person: { ...(before?.person ?? (id === known?.id ? known : undefined)), ...person, id, ...(score === null ? {} : { score }) },
       state: 'waiting',
       savedBy: userId,
       savedByEmail: user!.email,
@@ -470,4 +472,25 @@ export async function offlineReady(store: DeviceStore, storedPage: () => Promise
   } catch {
     return false;
   }
+}
+
+/** The people of one camp, to show and not to keep; null when they cannot be fetched now. */
+export async function fetchCampPeople(send: Send, userId: string, campId: string): Promise<DevicePersonData[] | null> {
+  try {
+    const { status, body } = await send(`/api/camp/people?as=${encodeURIComponent(userId)}&camp=${encodeURIComponent(campId)}`);
+    return status === 200 && Array.isArray(body?.people) ? body.people : null;
+  } catch {
+    return null;
+  }
+}
+
+/** A fetched person, in the shape of one kept on the device. */
+export const asEntry = (person: DevicePersonData): DevicePerson => ({
+  id: person.id, person, state: 'synced', savedBy: '', savedByEmail: '', changedAt: 0,
+});
+
+/** What is on this device, and then those only the server has. The device's entry is the later word. */
+export function withFetched(device: DevicePerson[], fetched: DevicePersonData[] | null): DevicePerson[] {
+  const here = new Set(device.map(p => p.id));
+  return [...device, ...(fetched ?? []).filter(p => !here.has(p.id)).map(asEntry)];
 }

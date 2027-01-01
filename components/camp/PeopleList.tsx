@@ -8,12 +8,12 @@ import styles from './StaffPanel.module.css';
 
 interface Props {
   camp: DeviceCamp;
-  /** The people of this camp on this device */
+  /** The people of this camp: on this device, and any fetched for the screen */
   people: DevicePerson[];
   followUps: DeviceFollowUp[];
   userId: string;
-  /** The signed-in person created this camp, so the device keeps its whole list */
-  own: boolean;
+  /** For a camp someone else created, whose list the device does not keep: how fetching it stands */
+  fetch?: 'loading' | 'missing';
   hasQuestions: boolean;
   onAdd: () => void;
   onOpen: (entry: DevicePerson) => void;
@@ -33,7 +33,7 @@ function standing(recorded: FollowUp, score: number) {
 }
 
 export default function PeopleList({
-  camp, people, followUps, userId, own, hasQuestions, onAdd, onOpen, onFollowUp, onBack,
+  camp, people, followUps, userId, fetch, hasQuestions, onAdd, onOpen, onFollowUp, onBack,
 }: Props) {
   const [onlyPending, setOnlyPending] = useState(false);
   // Another person's unsynced entries stay on the device, but are theirs to see and send
@@ -60,7 +60,10 @@ export default function PeopleList({
       </div>
       <h2 className={styles.heading}>{day(camp.camp.date)} · {camp.camp.phc}</h2>
       {!hasQuestions && <p className={styles.off}>Connect to the internet once to load the screening questions.</p>}
-      {!own && <p className={styles.meta}>Only entries still waiting on this device are listed for a camp someone else created.</p>}
+      {fetch === 'loading' && <p className={styles.meta}>Fetching the list…</p>}
+      {fetch === 'missing' && (
+        <p className={styles.off}>The full list of this camp needs internet. Only entries still waiting on this device are listed.</p>
+      )}
       {held && <p className={styles.off}>These people are sent after the camp itself is saved on the server.</p>}
       {[...others].map(([email, count]) => (
         <p key={email} className={styles.off}>
@@ -75,7 +78,7 @@ export default function PeopleList({
           </button>
         </div>
       )}
-      {visible.length === 0 ? (
+      {visible.length === 0 ? fetch !== 'loading' && (
         <p className={styles.meta}>{onlyPending ? 'Nobody here is waiting for follow-up.' : 'No people here yet.'}</p>
       ) : (
         <ul className={styles.list}>
