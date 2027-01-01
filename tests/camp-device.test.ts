@@ -1,6 +1,6 @@
 import { IDBFactory } from 'fake-indexeddb';
 import { describe, expect, it } from 'vitest';
-import { openDeviceStore, withinOfflineWindow, type DeviceCamp, type DeviceUser, type EntryState } from '@/lib/campDevice';
+import { openDeviceStore, withinOfflineWindow, type DeviceCamp, type DevicePerson, type DeviceUser, type EntryState } from '@/lib/campDevice';
 
 const HOUR = 60 * 60 * 1000;
 const ASHA: DeviceUser = { id: 'u1', email: 'asha@x.in', role: 'camp_creator', district: 'Mehsana', signedInAt: 1000 };
@@ -107,5 +107,62 @@ describe('the device store', () => {
     expect(withinOfflineWindow(ASHA, 1000 + 72 * HOUR - 1)).toBe(true);
     expect(withinOfflineWindow(ASHA, 1000 + 72 * HOUR)).toBe(false);
     expect(withinOfflineWindow(null, 1000)).toBe(false);
+  });
+});
+
+const person = (id: string, state: EntryState): DevicePerson => ({
+  id, state, savedBy: 'u1', savedByEmail: 'asha@x.in', changedAt: 1,
+  person: { id, campId: 'c1', screeningDate: '2027-01-02', name: 'Test Person', age: 40, sex: 'female', mobile: '9000000001' },
+});
+async function withPeople() {
+  const store = await filled();
+  for (const state of ['waiting', 'synced', 'refused'] as const) await store.putPerson(person(state, state));
+  await store.set('draft', { userId: 'u1' });
+  await store.set('screening', { questions: [] });
+  return store;
+}
+const peopleIds = async (store: Awaited<ReturnType<typeof openDeviceStore>>) => (await store.people()).map(p => p.id).sort();
+
+describe('people on the device', () => {
+  it('upgrades a version 1 database without losing waiting camps', async () => {
+    const factory = new IDBFactory();
+    await new Promise<void>((resolve, reject) => {
+      const request = factory.open('camp', 1);
+      request.onupgradeneeded = () => {
+        request.result.createObjectStore('camps', { keyPath: 'id' }).put(entry('waiting', 'waiting'));
+        request.result.createObjectStore('meta').put(ASHA, 'user');
+      };
+      request.onsuccess = () => {
+        request.result.close();
+        resolve();
+      };
+      request.onerror = () => reject(request.error);
+    });
+    const store = await openDeviceStore(factory);
+    expect(await ids(store)).toEqual(['waiting']);
+    expect(await store.user()).toEqual(ASHA);
+    expect(await store.people()).toEqual([]);
+  });
+
+  it('drops synced people and the draft at sign-out, keeping unsynced people', async () => {
+    const store = await withPeople();
+    await store.forgetUser();
+    expect(await peopleIds(store)).toEqual(['refused', 'waiting']);
+    expect(await store.get('draft')).toBeUndefined();
+    expect(await store.get('screening')).toEqual({ questions: [] });
+  });
+
+  it('does the same when another person signs in', async () => {
+    const store = await withPeople();
+    await store.setUser(RAVI);
+    expect(await peopleIds(store)).toEqual(['refused', 'waiting']);
+    expect(await store.get('draft')).toBeUndefined();
+  });
+
+  it('keeps synced people and the draft when the same person signs in again', async () => {
+    const store = await withPeople();
+    await store.setUser({ ...ASHA, signedInAt: 2000 });
+    expect(await peopleIds(store)).toEqual(['refused', 'synced', 'waiting']);
+    expect(await store.get('draft')).toEqual({ userId: 'u1' });
   });
 });

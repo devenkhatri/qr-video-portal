@@ -2,12 +2,23 @@
  * Getting the device's entries to the server, and deciding whether the device may be used.
  * No server imports: this is part of the browser bundle.
  */
-import { withinOfflineWindow, type DeviceCamp, type DeviceStore, type DeviceUser } from './campDevice';
+import { withinOfflineWindow, type DeviceCamp, type DevicePerson, type DeviceStore, type DeviceUser, type Entry } from './campDevice';
 import { cleanCamp, type Camp, type CampFields } from './campFields';
+import type { DevicePersonData } from './campPeople';
+import { cleanPerson, scoreOf, type PersonFields, type ScreeningSet } from './personFields';
 import type { Role } from './staffAuth';
 
 /** Throws when the server cannot be reached. */
 export type Send = (path: string, init?: { method?: string; body?: unknown }) => Promise<{ status: number; body: ServerBody | null }>;
+
+interface Result {
+  id: string;
+  ok: boolean;
+  camp?: Camp;
+  person?: DevicePersonData;
+  status?: number;
+  error?: string;
+}
 
 /** Anything the camp APIs answer with; each field is checked where it is used */
 export interface ServerBody {
@@ -16,8 +27,11 @@ export interface ServerBody {
   role?: Role;
   district?: string | null;
   signedInMsAgo?: number;
-  results?: { id: string; ok: boolean; camp?: Camp; status?: number; error?: string }[];
+  results?: Result[];
   camps?: Camp[];
+  people?: DevicePersonData[];
+  person?: PersonFields;
+  questions?: ScreeningSet['questions'];
 }
 
 const TIMEOUT_MS = 20_000;
@@ -85,33 +99,37 @@ async function sync(store: DeviceStore, send: Send, now: () => number): Promise<
   if (!(await store.refreshUser(me.user))) return 'signin';
 
   try {
-    const waiting = (await store.camps()).filter(c => c.state === 'waiting' && c.savedBy === user.id);
-    for (let i = 0; i < waiting.length; i += BATCH) {
-      const batch = waiting.slice(i, i + BATCH);
-      // `as`: the server refuses if the session has become someone else's since we asked
-      const camps = batch.map(c => ({ ...c.camp, editedMsAgo: Math.max(0, now() - c.changedAt) }));
-      const reply = await send('/api/camp/camps', { method: 'POST', body: { as: user.id, camps } });
-      if (reply.status === 401 || reply.status === 409) return 'signin';
-      // A failure of the whole request says nothing about any one entry, so all stay waiting
-      if (reply.status !== 200 || !Array.isArray(reply.body?.results)) return 'retry';
-      for (const result of reply.body.results) {
-        const sent = batch.find(c => c.id === result.id);
-        if (!sent) continue;
-        if (result.ok && result.camp) {
-          await store.swapCamp(user.id, { ...sent, camp: result.camp, state: 'synced', reason: undefined }, sent.changedAt);
-        } else if (classify(result.status ?? 0) === 'refused') {
-          await store.swapCamp(user.id, { ...sent, state: 'refused', reason: result.error }, sent.changedAt);
-        }
-      }
-    }
+    await keepQuestions(store, send);
 
-    const list = await send(`/api/camp/camps?as=${encodeURIComponent(user.id)}`);
-    if (list.status === 401 || list.status === 409) return 'signin';
-    if (list.status !== 200 || !Array.isArray(list.body?.camps)) return 'retry';
-    const entries: DeviceCamp[] = list.body.camps.map(camp => ({
-      id: camp.id, camp, state: 'synced', savedBy: user.id, savedByEmail: user.email, changedAt: 0,
-    }));
-    await store.replaceSynced(user.id, entries);
+    const camps = await sendWaiting<DeviceCamp, Camp>(store, send, user, now, {
+      path: '/api/camp/camps',
+      field: 'camps',
+      waiting: (await store.camps()).filter(c => c.state === 'waiting' && c.savedBy === user.id),
+      body: c => ({ ...c.camp, editedMsAgo: ago(c.changedAt, now) }),
+      synced: (sent, result) => (result.camp ? { ...sent, camp: result.camp, state: 'synced', reason: undefined } : null),
+      swap: store.swapCamp,
+    });
+    if (typeof camps === 'string') return camps;
+    await store.replaceSynced(user.id, camps.map(camp => ({ id: camp.id, camp, ...fromServer(user) })));
+
+    // A person cannot be saved before their camp has reached the server, so they wait for it
+    const unsent = new Set((await store.camps()).filter(c => c.state !== 'synced' && !c.camp.createdAt).map(c => c.id));
+    const people = await sendWaiting<DevicePerson, DevicePersonData>(store, send, user, now, {
+      path: '/api/camp/people',
+      field: 'people',
+      waiting: (await store.people()).filter(p => p.state === 'waiting' && p.savedBy === user.id && !unsent.has(p.person.campId)),
+      body: p => ({
+        ...p.person,
+        editedMsAgo: ago(p.changedAt, now),
+        ...(p.consentAt === undefined ? {} : { consentMsAgo: ago(p.consentAt, now) }),
+        deviceScore: p.person.score,
+      }),
+      // The server's copy has no answers, so none stay on the device
+      synced: (sent, result) => (result.person ? { ...sent, person: result.person, state: 'synced', reason: undefined } : null),
+      swap: store.swapPerson,
+    });
+    if (typeof people === 'string') return people;
+    await store.replaceSyncedPeople(user.id, people.map(person => ({ id: person.id, person, ...fromServer(user) })));
   } catch (error) {
     // fetch throws a TypeError, and a timeout is a DOMException; anything else is the device failing
     if (error instanceof TypeError || (error as Error)?.name === 'TimeoutError') return 'offline';
@@ -120,6 +138,65 @@ async function sync(store: DeviceStore, send: Send, now: () => number): Promise<
 
   await store.set('lastSyncAt', now());
   return 'done';
+}
+
+const ago = (time: number, now: () => number) => Math.max(0, now() - time);
+
+const fromServer = (user: DeviceUser) => ({ state: 'synced' as const, savedBy: user.id, savedByEmail: user.email, changedAt: 0 });
+
+/** Keeps the latest questions for use without internet; on any failure the copy already here stays. */
+async function keepQuestions(store: DeviceStore, send: Send) {
+  try {
+    const { status, body } = await send('/api/camp/screening');
+    if (status === 200 && body?.questions?.length) await store.set('screening', { questions: body.questions });
+  } catch {
+    // The rest of the sync will find out whether the server can be reached
+  }
+}
+
+interface Kind<E extends Entry, T> {
+  path: string;
+  field: 'camps' | 'people';
+  waiting: E[];
+  body: (entry: E) => object;
+  synced: (sent: E, result: Result) => E | null;
+  swap: (userId: string, entry: E, ifChangedAt: number) => Promise<void>;
+}
+
+/** Sends what is waiting and answers with the server's list, or with why it could not. */
+async function sendWaiting<E extends Entry, T>(
+  store: DeviceStore,
+  send: Send,
+  user: DeviceUser,
+  now: () => number,
+  kind: Kind<E, T>
+): Promise<T[] | Exclude<SyncOutcome, 'done' | 'offline'>> {
+  let list: T[] | undefined;
+  for (let i = 0; i < kind.waiting.length; i += BATCH) {
+    const batch = kind.waiting.slice(i, i + BATCH);
+    // `as`: the server refuses if the session has become someone else's since we asked
+    const reply = await send(kind.path, { method: 'POST', body: { as: user.id, [kind.field]: batch.map(kind.body) } });
+    if (reply.status === 401 || reply.status === 409) return 'signin';
+    // A failure of the whole request says nothing about any one entry, so all stay waiting
+    if (reply.status !== 200 || !Array.isArray(reply.body?.results)) return 'retry';
+    for (const result of reply.body.results) {
+      const sent = batch.find(e => e.id === result.id);
+      if (!sent) continue;
+      const saved = result.ok ? kind.synced(sent, result) : null;
+      if (saved) await kind.swap(user.id, saved, sent.changedAt);
+      else if (!result.ok && classify(result.status ?? 0) === 'refused') {
+        await kind.swap(user.id, { ...sent, state: 'refused', reason: result.error }, sent.changedAt);
+      }
+    }
+    list = reply.body[kind.field] as T[] | undefined;
+  }
+
+  // The reply to a post carries the list, so the Sheet is not read twice
+  if (list) return list;
+  const reply = await send(`${kind.path}?as=${encodeURIComponent(user.id)}`);
+  if (reply.status === 401 || reply.status === 409) return 'signin';
+  const listed = reply.body?.[kind.field] as T[] | undefined;
+  return reply.status === 200 && Array.isArray(listed) ? listed : 'retry';
 }
 
 export type Access =
@@ -220,4 +297,45 @@ export async function signOut(store: DeviceStore, send: Send, now: number): Prom
   await store.set('signOutPending', now);
   await store.forgetUser();
   return tellServer(store, send, now);
+}
+
+const NO_CONSENT = 'Tick the consent box.';
+const NO_ANSWERS = 'Answer the questions.';
+
+export async function saveOnDevicePerson(
+  store: DeviceStore,
+  /** Who the screen was showing when this was typed */
+  userId: string,
+  fields: PersonFields,
+  /** The questions the form was showing, to score what was answered */
+  set: ScreeningSet,
+  consent: boolean,
+  now: number
+): Promise<{ ok: true } | { ok: false; error: string }> {
+  const checked = cleanPerson(fields);
+  if ('error' in checked) return { ok: false, error: checked.error };
+  const { person } = checked;
+  try {
+    const user = await store.user();
+    if (!withinOfflineWindow(user, now) || user!.id !== userId) return { ok: false, error: TOO_OLD };
+    const existing = (await store.people()).find(p => p.id === person.id);
+    if (!existing && !consent) return { ok: false, error: NO_CONSENT };
+    const score = person.answers ? scoreOf(set, person.answers) : null;
+    // A new person must answer everything; a correction may leave the answers as they are
+    if (score === null && (!existing || person.answers)) return { ok: false, error: NO_ANSWERS };
+    const outcome = await store.savePerson(userId, person.id, before => ({
+      id: person.id,
+      person: { ...before?.person, ...person, ...(score === null ? {} : { score }) },
+      state: 'waiting',
+      savedBy: userId,
+      savedByEmail: user!.email,
+      changedAt: Math.max(now, (before?.changedAt ?? 0) + 1),
+      consentAt: before ? before.consentAt : now,
+    }));
+    if (outcome === 'saved') return { ok: true };
+    return { ok: false, error: outcome === 'theirs' ? 'Someone else has changes to this person that have not synced.' : TOO_OLD };
+  } catch (error) {
+    console.error('[campSync] Could not save on the device:', error);
+    return { ok: false, error: STORAGE_FAILED };
+  }
 }

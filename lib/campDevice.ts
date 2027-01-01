@@ -3,13 +3,15 @@
  * No server imports: this is part of the browser bundle.
  */
 import type { Camp, CampFields } from './campFields';
+import type { DevicePersonData } from './campPeople';
+import type { PersonFields } from './personFields';
 import type { Role } from './staffAuth';
 
 export type EntryState = 'waiting' | 'synced' | 'refused';
 
-export interface DeviceCamp {
+/** What camps and people share: where an entry stands, and who saved it. */
+export interface Entry {
   id: string;
-  camp: CampFields & Partial<Camp>;
   state: EntryState;
   /** Who saved it here, and so the only person it may be sent as */
   savedBy: string;
@@ -17,6 +19,17 @@ export interface DeviceCamp {
   changedAt: number;
   /** Why the server refused it */
   reason?: string;
+}
+
+export interface DeviceCamp extends Entry {
+  camp: CampFields & Partial<Camp>;
+}
+
+export interface DevicePerson extends Entry {
+  /** Holds the answers only until it has synced */
+  person: PersonFields & Partial<DevicePersonData>;
+  /** When the consent box was ticked, for someone entered on this device */
+  consentAt?: number;
 }
 
 export interface DeviceUser {
@@ -27,14 +40,15 @@ export interface DeviceUser {
   signedInAt: number;
 }
 
-type MetaKey = 'lastSyncAt' | 'signOutPending';
+/** `screening`: the questions. `draft`: a person half typed, which holds health details. */
+type MetaKey = 'lastSyncAt' | 'signOutPending' | 'screening' | 'draft';
 
 export type SaveOutcome = 'saved' | 'signin' | 'theirs';
 
 export interface DeviceStore {
   user(): Promise<DeviceUser | null>;
   /**
-   * Unless this is the same person as before, every synced camp is dropped: it was fetched for another.
+   * Unless this is the same person as before, synced entries and the draft are dropped: they were another's.
    * With `ifSignOuts`, does nothing and answers false if anyone has signed out since that was read.
    */
   setUser(user: DeviceUser, ifSignOuts?: number): Promise<boolean>;
@@ -44,7 +58,7 @@ export interface DeviceStore {
   signOuts(): Promise<number>;
   /** Saves what `userId` typed, unless they are no longer signed in or it would replace another's unsynced camp. */
   saveCamp(userId: string, id: string, build: (before?: DeviceCamp) => DeviceCamp): Promise<SaveOutcome>;
-  /** Signing out: drops the user and every synced camp. Unsynced entries are never dropped. */
+  /** Signing out: drops the user, the draft and every synced entry. Unsynced entries are never dropped. */
   forgetUser(): Promise<void>;
   camps(): Promise<DeviceCamp[]>;
   camp(id: string): Promise<DeviceCamp | undefined>;
@@ -53,6 +67,12 @@ export interface DeviceStore {
   swapCamp(userId: string, entry: DeviceCamp, ifChangedAt: number): Promise<void>;
   /** Replaces the synced camps with the server's list, leaving unsynced ones, if `userId` is still signed in. */
   replaceSynced(userId: string, entries: DeviceCamp[]): Promise<void>;
+  people(): Promise<DevicePerson[]>;
+  putPerson(entry: DevicePerson): Promise<void>;
+  /** As `saveCamp`, `swapCamp` and `replaceSynced`, for people. */
+  savePerson(userId: string, id: string, build: (before?: DevicePerson) => DevicePerson): Promise<SaveOutcome>;
+  swapPerson(userId: string, entry: DevicePerson, ifChangedAt: number): Promise<void>;
+  replaceSyncedPeople(userId: string, entries: DevicePerson[]): Promise<void>;
   /** Marks the sign-out made at `at` as finished, unless a newer one has been made since. */
   clearSignOut(at: number): Promise<void>;
   get<T>(key: MetaKey): Promise<T | undefined>;
@@ -66,10 +86,14 @@ export const withinOfflineWindow = (user: DeviceUser | null, now: number): boole
 
 function open(factory: IDBFactory): Promise<IDBDatabase> {
   return new Promise((resolve, reject) => {
-    const request = factory.open('camp', 1);
-    request.onupgradeneeded = () => {
-      request.result.createObjectStore('camps', { keyPath: 'id' });
-      request.result.createObjectStore('meta');
+    const request = factory.open('camp', 2);
+    request.onupgradeneeded = event => {
+      // Only what this device does not have yet: waiting entries must survive an upgrade
+      if (event.oldVersion < 1) {
+        request.result.createObjectStore('camps', { keyPath: 'id' });
+        request.result.createObjectStore('meta');
+      }
+      request.result.createObjectStore('people', { keyPath: 'id' });
     };
     request.onsuccess = () => {
       const db = request.result;
@@ -85,11 +109,17 @@ function open(factory: IDBFactory): Promise<IDBDatabase> {
   });
 }
 
-function dropSynced(camps: IDBObjectStore) {
-  const all = camps.getAll();
+function dropSynced(entries: IDBObjectStore) {
+  const all = entries.getAll();
   all.onsuccess = () => {
-    for (const entry of all.result as DeviceCamp[]) if (entry.state === 'synced') camps.delete(entry.id);
+    for (const entry of all.result as Entry[]) if (entry.state === 'synced') entries.delete(entry.id);
   };
+}
+
+interface Stores {
+  camps: IDBObjectStore;
+  people: IDBObjectStore;
+  meta: IDBObjectStore;
 }
 
 export async function openDeviceStore(factory?: IDBFactory): Promise<DeviceStore> {
@@ -104,22 +134,69 @@ export async function openDeviceStore(factory?: IDBFactory): Promise<DeviceStore
   };
 
   /** Resolves when the transaction has committed, so "saved" means on disk. */
-  function run<T>(mode: IDBTransactionMode, work: (camps: IDBObjectStore, meta: IDBObjectStore) => IDBRequest<T> | void): Promise<T> {
+  function run<T>(mode: IDBTransactionMode, work: (stores: Stores) => IDBRequest<T> | void): Promise<T> {
     return new Promise((resolve, reject) => {
-      const transaction = db.transaction(['camps', 'meta'], mode);
-      const request = work(transaction.objectStore('camps'), transaction.objectStore('meta'));
+      const transaction = db.transaction(['camps', 'people', 'meta'], mode);
+      const request = work({
+        camps: transaction.objectStore('camps'),
+        people: transaction.objectStore('people'),
+        meta: transaction.objectStore('meta'),
+      });
       transaction.oncomplete = () => resolve(request ? request.result : (undefined as T));
       transaction.onerror = transaction.onabort = () => reject(transaction.error);
     });
   }
 
-  const signOuts = async () => (await run<number>('readonly', (_, meta) => meta.get('signOuts'))) ?? 0;
+  type Kind = 'camps' | 'people';
+
+  async function save<E extends Entry>(kind: Kind, userId: string, id: string, build: (before?: E) => E): Promise<SaveOutcome> {
+    let outcome: SaveOutcome = 'signin';
+    await run('readwrite', stores =>
+      whileSignedIn(userId, stores.meta, () => {
+        const current = stores[kind].get(id);
+        current.onsuccess = () => {
+          const before: E | undefined = current.result;
+          if (before && before.state !== 'synced' && before.savedBy !== userId) outcome = 'theirs';
+          else {
+            stores[kind].put(build(before));
+            outcome = 'saved';
+          }
+        };
+      })
+    );
+    return outcome;
+  }
+
+  const swap = (kind: Kind, userId: string, entry: Entry, ifChangedAt: number): Promise<void> =>
+    run('readwrite', stores =>
+      whileSignedIn(userId, stores.meta, () => {
+        const current = stores[kind].get(entry.id);
+        current.onsuccess = () => {
+          if (current.result?.changedAt === ifChangedAt) stores[kind].put(entry);
+        };
+      })
+    );
+
+  const replace = (kind: Kind, userId: string, entries: Entry[]): Promise<void> =>
+    run('readwrite', stores =>
+      whileSignedIn(userId, stores.meta, () => {
+        const all = stores[kind].getAll();
+        all.onsuccess = () => {
+          const local = new Map((all.result as Entry[]).map(e => [e.id, e]));
+          const listed = new Set(entries.map(e => e.id));
+          for (const e of local.values()) if (e.state === 'synced' && !listed.has(e.id)) stores[kind].delete(e.id);
+          for (const e of entries) if ((local.get(e.id)?.state ?? 'synced') === 'synced') stores[kind].put(e);
+        };
+      })
+    );
+
+  const signOuts = async () => (await run<number>('readonly', ({ meta }) => meta.get('signOuts'))) ?? 0;
 
   return {
     signOuts,
     refreshUser: async user => {
       let done = false;
-      await run('readwrite', (_, meta) =>
+      await run('readwrite', ({ meta }) =>
         whileSignedIn(user.id, meta, () => {
           meta.put(user, 'user');
           done = true;
@@ -127,27 +204,12 @@ export async function openDeviceStore(factory?: IDBFactory): Promise<DeviceStore
       );
       return done;
     },
-    saveCamp: async (userId, id, build) => {
-      let outcome: SaveOutcome = 'signin';
-      await run('readwrite', (camps, meta) =>
-        whileSignedIn(userId, meta, () => {
-          const current = camps.get(id);
-          current.onsuccess = () => {
-            const before: DeviceCamp | undefined = current.result;
-            if (before && before.state !== 'synced' && before.savedBy !== userId) outcome = 'theirs';
-            else {
-              camps.put(build(before));
-              outcome = 'saved';
-            }
-          };
-        })
-      );
-      return outcome;
-    },
-    user: async () => (await run('readonly', (_, meta) => meta.get('user'))) ?? null,
+    saveCamp: (userId, id, build) => save('camps', userId, id, build),
+    savePerson: (userId, id, build) => save('people', userId, id, build),
+    user: async () => (await run('readonly', ({ meta }) => meta.get('user'))) ?? null,
     setUser: async (user, ifSignOuts) => {
       let done = false;
-      await run('readwrite', (camps, meta) => {
+      await run('readwrite', ({ camps, people, meta }) => {
         const count = meta.get('signOuts');
         const before = meta.get('user');
         before.onsuccess = () => {
@@ -155,7 +217,13 @@ export async function openDeviceStore(factory?: IDBFactory): Promise<DeviceStore
           // Also when nobody is recorded: a sync may have written after the sign-out
           if (before.result?.id !== user.id) {
             dropSynced(camps);
+            dropSynced(people);
             meta.delete('lastSyncAt');
+            // Nobody recorded is also how an ended sign-in looks; their own draft is kept for them
+            const draft = meta.get('draft');
+            draft.onsuccess = () => {
+              if (draft.result && draft.result.userId !== user.id) meta.delete('draft');
+            };
           }
           meta.put(user, 'user');
           done = true;
@@ -164,45 +232,32 @@ export async function openDeviceStore(factory?: IDBFactory): Promise<DeviceStore
       return done;
     },
     forgetUser: () =>
-      run('readwrite', (camps, meta) => {
+      run('readwrite', ({ camps, people, meta }) => {
         dropSynced(camps);
+        dropSynced(people);
         meta.delete('user');
         meta.delete('lastSyncAt');
+        meta.delete('draft');
         const count = meta.get('signOuts');
         count.onsuccess = () => void meta.put((count.result ?? 0) + 1, 'signOuts');
       }),
-    camps: () => run('readonly', camps => camps.getAll()),
-    camp: id => run('readonly', camps => camps.get(id)),
-    putCamp: async entry => void (await run('readwrite', camps => camps.put(entry))),
-    swapCamp: (userId, entry, ifChangedAt) =>
-      run('readwrite', (camps, meta) =>
-        whileSignedIn(userId, meta, () => {
-          const current = camps.get(entry.id);
-          current.onsuccess = () => {
-            if (current.result?.changedAt === ifChangedAt) camps.put(entry);
-          };
-        })
-      ),
-    replaceSynced: (userId, entries) =>
-      run('readwrite', (camps, meta) =>
-        whileSignedIn(userId, meta, () => {
-          const all = camps.getAll();
-          all.onsuccess = () => {
-            const local = new Map((all.result as DeviceCamp[]).map(c => [c.id, c]));
-            const listed = new Set(entries.map(c => c.id));
-            for (const c of local.values()) if (c.state === 'synced' && !listed.has(c.id)) camps.delete(c.id);
-            for (const c of entries) if ((local.get(c.id)?.state ?? 'synced') === 'synced') camps.put(c);
-          };
-        })
-      ),
+    camps: () => run('readonly', ({ camps }) => camps.getAll()),
+    camp: id => run('readonly', ({ camps }) => camps.get(id)),
+    putCamp: async entry => void (await run('readwrite', ({ camps }) => camps.put(entry))),
+    people: () => run('readonly', ({ people }) => people.getAll()),
+    putPerson: async entry => void (await run('readwrite', ({ people }) => people.put(entry))),
+    swapCamp: (userId, entry, ifChangedAt) => swap('camps', userId, entry, ifChangedAt),
+    swapPerson: (userId, entry, ifChangedAt) => swap('people', userId, entry, ifChangedAt),
+    replaceSynced: (userId, entries) => replace('camps', userId, entries),
+    replaceSyncedPeople: (userId, entries) => replace('people', userId, entries),
     clearSignOut: at =>
-      run('readwrite', (_, meta) => {
+      run('readwrite', ({ meta }) => {
         const pending = meta.get('signOutPending');
         pending.onsuccess = () => {
           if (pending.result === at) meta.put(0, 'signOutPending');
         };
       }),
-    get: <T,>(key: MetaKey) => run<T>('readonly', (_, meta) => meta.get(key)),
-    set: async (key, value) => void (await run('readwrite', (_, meta) => meta.put(value, key))),
+    get: <T,>(key: MetaKey) => run<T>('readonly', ({ meta }) => meta.get(key)),
+    set: async (key, value) => void (await run('readwrite', ({ meta }) => meta.put(value, key))),
   };
 }

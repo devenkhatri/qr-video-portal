@@ -2,7 +2,8 @@ import { IDBFactory } from 'fake-indexeddb';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { openDeviceStore, type DeviceCamp, type DeviceStore, type DeviceUser } from '@/lib/campDevice';
 import type { CampFields } from '@/lib/campFields';
-import { classify, loadAccess, retryDelay, saveOnDevice, signOut, storedAccess, syncCamps, type Send, type ServerBody } from '@/lib/campSync';
+import type { PersonFields, ScreeningSet } from '@/lib/personFields';
+import { classify, loadAccess, retryDelay, saveOnDevice, saveOnDevicePerson, signOut, storedAccess, syncCamps, type Send, type ServerBody } from '@/lib/campSync';
 
 const HOUR = 60 * 60 * 1000;
 const NOW = 100 * HOUR;
@@ -26,7 +27,12 @@ interface Server {
   post?: Reply | ((camps: CampFields[]) => Reply | Promise<Reply>);
   list?: Reply;
   signOut?: Reply;
+  postPeople?: Reply | ((people: PersonFields[]) => Reply);
+  people?: Reply;
+  screening?: Reply;
 }
+const QUESTIONS: ScreeningSet = { questions: [{ id: 1, weight: 4, text: { gu: 'પ્ર', hi: 'प्र', en: 'Q' } }] };
+const personData = ({ answers: _, ...p }: PersonFields) => ({ ...p, score: 4, checkScore: false, updatedAt: '2027-01-01T00:00:00.000Z' });
 const ME: Reply = { status: 200, body: { id: 'u1', email: 'asha@x.in', role: 'camp_creator', district: 'Mehsana', signedInMsAgo: HOUR } };
 const allSaved = (camps: CampFields[]): Reply => ({
   status: 200, body: { results: camps.map(c => ({ id: c.id, ok: true, camp: { ...onServer(0), ...c } })) },
@@ -37,13 +43,24 @@ function server(answers: Server = {}) {
   const calls: string[] = [];
   const posted: CampFields[][] = [];
   const expected: string[] = [];
+  const postedPeople: PersonFields[][] = [];
   const send: Send = async (path, init) => {
     const method = init?.method ?? 'GET';
     calls.push(`${method} ${path}`);
     let reply: Reply;
     if (path === '/api/camp/me') reply = answers.me ?? ME;
     else if (path === '/api/admin/login') reply = answers.signOut ?? { status: 200, body: {} };
-    else if (method === 'POST') {
+    else if (path === '/api/camp/screening') reply = answers.screening ?? { status: 200, body: QUESTIONS };
+    else if (method === 'POST' && path === '/api/camp/people') {
+      const people = (init!.body as { people: PersonFields[] }).people;
+      postedPeople.push(people);
+      reply = typeof answers.postPeople === 'function' ? answers.postPeople(people) : answers.postPeople ?? {
+        status: 200,
+        body: { results: people.map(p => ({ id: p.id, ok: true, person: personData(p) })), people: people.map(personData) },
+      };
+    } else if (path.startsWith('/api/camp/people')) {
+      reply = answers.people ?? { status: 200, body: { people: postedPeople.flat().map(personData) } };
+    } else if (method === 'POST') {
       expected.push((init!.body as { as: string }).as);
       const camps = (init!.body as { camps: CampFields[] }).camps;
       posted.push(camps);
@@ -52,7 +69,7 @@ function server(answers: Server = {}) {
     if (reply === 'unreachable') throw new TypeError('Failed to fetch');
     return { status: reply.status, body: (reply.body ?? null) as ServerBody | null };
   };
-  return { send, calls, posted, expected };
+  return { send, calls, posted, expected, postedPeople };
 }
 
 let store: DeviceStore;
@@ -354,5 +371,92 @@ describe('saving on the device', () => {
     expect(await saveOnDevice(store, 'u1', fields(1), ASHA.signedInAt + 72 * HOUR)).toEqual({
       ok: false, error: 'Sign in again to keep entering. Your saved entries are kept.',
     });
+  });
+});
+
+const personFields = (n: number, change: Partial<PersonFields> = {}): PersonFields => ({
+  id: id(100 + n), campId: id(1), screeningDate: '2027-01-02', name: 'Test Person', age: 40, sex: 'female',
+  mobile: '9000000001', answers: { 1: true }, ...change,
+});
+const personAt = async (n: number) => (await store.people()).find(p => p.id === id(100 + n));
+const save = (n: number, change: Partial<PersonFields> = {}, consent = true, now = NOW) =>
+  saveOnDevicePerson(store, 'u1', personFields(n, change), QUESTIONS, consent, now);
+
+describe('people', () => {
+  beforeEach(async () => {
+    await store.putCamp(stored(1, { state: 'synced', camp: onServer(1) }));
+  });
+  const listing = { list: { status: 200, body: { camps: [onServer(1)] } } };
+
+  it('needs consent for a new person, and scores them on the device', async () => {
+    expect(await save(1, {}, false)).toEqual({ ok: false, error: 'Tick the consent box.' });
+    expect(await save(1, { answers: {} })).toEqual({ ok: false, error: 'Answer the questions.' });
+    expect(await save(1)).toEqual({ ok: true });
+    expect(await personAt(1)).toMatchObject({ state: 'waiting', savedBy: 'u1', consentAt: NOW, person: { score: 4 } });
+    // Correcting someone already here does not ask again
+    expect(await save(1, { age: 41 }, false)).toEqual({ ok: true });
+    expect(await personAt(1)).toMatchObject({ consentAt: NOW, person: { age: 41 } });
+  });
+
+  it('sends camps before people, with how long ago and the score the device showed', async () => {
+    await store.putCamp(stored(1));
+    await save(1, {}, true, NOW - 5000);
+    const api = server();
+    expect(await sync(api.send)).toBe('done');
+    const posts = api.calls.filter(c => c.startsWith('POST'));
+    expect(posts).toEqual(['POST /api/camp/camps', 'POST /api/camp/people']);
+    expect(api.postedPeople[0][0]).toMatchObject({ editedMsAgo: 5000, consentMsAgo: 5000, deviceScore: 4, answers: { 1: true } });
+  });
+
+  it('holds people whose camp has not reached the server', async () => {
+    await store.putCamp(stored(1));
+    await save(1);
+    const post: Reply = { status: 200, body: { results: [{ id: id(1), ok: false, status: 400, error: 'Enter the district.' }] } };
+    const api = server({ post, list: { status: 200, body: { camps: [] } } });
+    await sync(api.send);
+    expect(api.postedPeople).toEqual([]);
+    expect((await personAt(1))?.state).toBe('waiting');
+  });
+
+  it('keeps no answers once a person has synced', async () => {
+    await save(1);
+    await sync(server(listing).send);
+    expect(await personAt(1)).toMatchObject({ state: 'synced', person: { score: 4 } });
+    expect((await personAt(1))!.person).not.toHaveProperty('answers');
+  });
+
+  it('keeps answers on a refused person', async () => {
+    await save(1);
+    const postPeople: Reply = { status: 200, body: { results: [{ id: id(101), ok: false, status: 409, error: 'Newer.' }], people: [] } };
+    await sync(server({ ...listing, postPeople }).send);
+    expect(await personAt(1)).toMatchObject({ state: 'refused', reason: 'Newer.', person: { answers: { 1: true } } });
+  });
+
+  it('asks for a list only when nothing was posted', async () => {
+    await save(1);
+    const posting = server(listing);
+    await sync(posting.send);
+    expect(posting.calls).toContain('GET /api/camp/camps?as=u1');
+    expect(posting.calls).not.toContain('GET /api/camp/people?as=u1');
+    const idle = server(listing);
+    await sync(idle.send);
+    expect(idle.calls).toContain('GET /api/camp/people?as=u1');
+
+    await store.putCamp(stored(2));
+    const post = (camps: CampFields[]): Reply => ({
+      status: 200, body: { results: camps.map(c => ({ id: c.id, ok: true, camp: onServer(2) })), camps: [onServer(1), onServer(2)] },
+    });
+    const withList = server({ post });
+    await sync(withList.send);
+    expect(withList.calls).not.toContain('GET /api/camp/camps?as=u1');
+  });
+
+  it('stores the screening questions, and keeps the old copy when the fetch fails', async () => {
+    await sync(server(listing).send);
+    expect(await store.get('screening')).toEqual(QUESTIONS);
+    for (const screening of ['unreachable', { status: 500 }, { status: 200, body: { questions: [] } }] as Reply[]) {
+      expect(await sync(server({ ...listing, screening }).send)).toBe('done');
+      expect(await store.get('screening')).toEqual(QUESTIONS);
+    }
   });
 });
