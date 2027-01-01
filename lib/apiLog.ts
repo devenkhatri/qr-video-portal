@@ -73,7 +73,7 @@ interface AuditEntry {
   action: string;
   targetType:
     | 'partner' | 'token' | 'screening_question' | 'screening_tests' | 'screening_settings'
-    | 'chapter' | 'point' | 'quiz' | 'settings' | 'whatsapp_plan' | 'whatsapp' | 'staff';
+    | 'chapter' | 'point' | 'quiz' | 'settings' | 'whatsapp_plan' | 'whatsapp' | 'staff' | 'camp';
   targetId: string;
   details?: Record<string, unknown>;
   ip: string | null;

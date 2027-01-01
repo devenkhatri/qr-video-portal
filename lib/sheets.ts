@@ -34,6 +34,7 @@ export const RANGES = {
   screeningBands: 'screening_bands!A:Z',
   screeningTests: 'screening_tests!A:Z',
   screeningSettings: 'screening_settings!A:C',
+  camps: 'camps!A:Z',
 } as const;
 
 /** Google allows about 60 reads a minute; past that every call fails with 429 until the minute is over. */
