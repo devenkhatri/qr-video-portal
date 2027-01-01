@@ -182,11 +182,11 @@ Limits: from one network address, 3 code requests a minute and 20 a day for an e
 
 `/camp` lists camps and creates or corrects them, on a phone or computer, with or without internet. There is no delete. A manager or super admin sees every camp; a camp creator sees and changes only their own.
 
-Camps are saved on the device first, then synced to the `camps` tab of the Google Sheet, which the app creates on the first save. The status line shows online or offline, what is waiting and the last sync. **From this feature on, the Sheet holds camp data, and later steps add people's health details: share it with as few people as possible.**
+Camps are saved on the device first, then synced to the `camps` tab of the Google Sheet, which the app creates on the first save. The status line shows online or offline, what is waiting and the last sync. **The Sheet holds camp data and people's names, mobile numbers and screening answers: share it with as few people as possible.**
 
 Offline use:
 
-- Open `/camp` once on the device while online and signed in, before going to a camp. Add it to the home screen from Chrome's menu.
+- Open `/camp` once on the device while online and signed in, before going to a camp, and wait for **Ready for offline use**. Add it to the home screen from Chrome's menu.
 - The screen opens from the stored copy at once. After a deployment, a device shows the new version the next time it is opened.
 - What could not be sent is tried again by itself, after 15 seconds and then less often, and when the screen is looked at again.
 - If two people change the same camp, the later change wins, however late it syncs. The older one is marked as refused on its device, with the newer values, to be checked and saved again.
@@ -195,6 +195,18 @@ Offline use:
 - Disabling an account stops it syncing or fetching at once, but what is already on the device stays readable there for up to 72 hours.
 - Supported: Chrome on Android and on computers. iPhone is not tested.
 - The offline copy is set up by [`public/camp-sw.js`](./public/camp-sw.js), in production builds only.
+
+#### People in a camp
+
+**People** on a camp lists who has been screened there; **Add person** asks every screening question on one screen, each preset to No, and shows the score. Entries go to the `camp_people` tab, which the app creates on the first save.
+
+- The questions and weights are the live ones from the Sheet. A device keeps a copy from its last sync, so it can ask and score without internet.
+- The server scores the answers again. If the questions changed while the device was offline and it cannot, it keeps the device's score and sets `check_score` to TRUE.
+- A person needs a consent tick to be saved. A mobile number already used by someone on the device gives a warning, not a block.
+- After syncing, the device keeps no answers, and only people in camps the signed-in person created. Name, age, sex, mobile and date can be corrected offline; answers only online.
+- A half-typed person is kept on the device until saved or cancelled, so a reload or a new sign-in does not lose it.
+- The follow-up columns stay blank until follow-up is built (DRNT-63). The audit log records who saved a person, never their details.
+- There is no delete.
 
 ### Checks
 

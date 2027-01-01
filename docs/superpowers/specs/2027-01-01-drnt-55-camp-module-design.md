@@ -1,6 +1,6 @@
 # Camp module (DRNT-55): design
 
-Status: approved. Steps 1 and 2 are built.
+Status: approved. Steps 1 to 3 are built.
 
 Where this differs from the Jira text, this document is newer.
 Items marked **(assumed)** were filled in without a decision. Check those first.
@@ -192,6 +192,15 @@ and when.
 
 Each step ships with its tests. Sheets stays faked in tests, and new `lib/` and `app/api/` files are
 added to the coverage map. Offline behaviour also gets a manual check on a real phone.
+
+**Settled while building step 3:**
+
+- A synced person's name, age, sex, mobile and date can be corrected offline; their answers only online.
+- Follow-up columns are left blank until someone sets them, so step 4 applies the DRNT-63 rule to the score.
+- A manager adding to a camp someone else created sees only entries waiting on that device, until step 5.
+- The shared-mobile warning checks the people on the device, not the whole Sheet.
+- A half-typed person is kept as a draft for the same user, and removed on save, cancel, sign-out or a change of user.
+- The questions start in Gujarati; the consent line is English until its translations are reviewed.
 
 ## Left to the builder
 
