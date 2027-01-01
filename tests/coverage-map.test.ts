@@ -57,6 +57,8 @@ const COVERAGE: Record<string, string> = {
   'lib/district.ts': 'staff-manage.test.ts',
   'lib/staffManage.ts': 'staff-manage.test.ts',
   'lib/campAuth.ts': 'camp-api.test.ts',
+  'app/api/camp/people/route.ts': 'camp-api.test.ts',
+  'app/api/camp/screening/route.ts': 'camp-api.test.ts',
   'lib/campFields.ts': 'camps.test.ts',
   'lib/personFields.ts': 'camp-people.test.ts',
   'lib/campPeople.ts': 'camp-people.test.ts',

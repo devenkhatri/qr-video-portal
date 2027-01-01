@@ -8,6 +8,9 @@ const NO_STORE = { 'Cache-Control': 'no-store' };
 
 export const campReply = (body: unknown, status = 200) => NextResponse.json(body, { status, headers: NO_STORE });
 
+/** For a device whose idea of who is signed in no longer holds. */
+export const SOMEONE_ELSE = { error: 'Someone else is signed in on this device now.' };
+
 /** The permission check for camp routes: the staff member, or the reply that refuses them. */
 export async function requireStaff(...roles: Role[]): Promise<Staff | NextResponse> {
   const staff = await getStaff();

@@ -4,9 +4,12 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { POST as verify } from '@/app/api/admin/login/verify/route';
 import { GET as getCamps, POST as postCamps } from '@/app/api/camp/camps/route';
 import { GET as getMe } from '@/app/api/camp/me/route';
+import { GET as getPeople, POST as postPeople } from '@/app/api/camp/people/route';
+import { GET as getQuestions } from '@/app/api/camp/screening/route';
 import { GET, POST } from '@/app/api/camp/staff/route';
 import type { Role } from '@/lib/staffAuth';
 import type { StaffRow } from '@/lib/staffManage';
+import { invalidateScreeningConfigCache } from '@/lib/screeningConfig';
 import { fakeSheet } from './helpers/fakeSheets';
 import { fakeSupabase } from './helpers/fakeSupabase';
 import { request } from './helpers/http';
@@ -148,5 +151,77 @@ describe('the camp API', () => {
     const res = await listCampsAs();
     expect(res.status).toBe(500);
     expect((await res.json()).error).toBe('Something went wrong. Please try again.');
+  });
+});
+
+const PERSON = {
+  id: '00000000-0000-4000-8000-000000000101', campId: CAMP.id, screeningDate: '2027-01-02', name: 'Test Person',
+  age: 40, sex: 'female', mobile: '9000000001', editedMsAgo: 0, consentMsAgo: 0, deviceScore: 0,
+  answers: Object.fromEntries(Array.from({ length: 13 }, (_, i) => [i + 1, i === 3])),
+};
+const savePerson = (as = 'u1') => postPeople(request('/api/camp/people', { body: { as, people: [PERSON] } }));
+const peopleAs = (query = 'as=u1') => getPeople(request(`/api/camp/people?${query}`));
+
+describe('the camp people API', () => {
+  it('saves a person and answers with the list, without their answers', async () => {
+    await signInAs('camp_creator');
+    await saveCamp();
+    const res = await savePerson();
+    expect(res.headers.get('cache-control')).toBe('no-store');
+    const body = await res.json();
+    expect(body.results).toMatchObject([{ id: PERSON.id, ok: true }]);
+    expect(body.people).toMatchObject([{ id: PERSON.id, score: 4 }]);
+    expect(body.people[0]).not.toHaveProperty('answers');
+    expect((await (await peopleAs()).json()).people).toHaveLength(1);
+  });
+
+  it('gives one person with their answers', async () => {
+    await signInAs('camp_creator');
+    await saveCamp();
+    await savePerson();
+    const { person } = await (await peopleAs(`as=u1&id=${PERSON.id}`)).json();
+    expect(person.answers[4]).toBe(true);
+    expect((await peopleAs('as=u1&id=none')).status).toBe(404);
+  });
+
+  it('refuses a device that thinks someone else is signed in', async () => {
+    await signInAs('camp_creator');
+    for (const res of [await savePerson('u9'), await peopleAs('as=u9'), await peopleAs('')]) expect(res.status).toBe(409);
+    expect(fakeSheet.rows('camp_people')).toEqual([]);
+  });
+
+  it('reads each tab once for a post', async () => {
+    await signInAs('camp_creator');
+    await saveCamp();
+    await savePerson();
+    const get = vi.spyOn(fakeSheet.client.spreadsheets.values, 'get');
+    await savePerson();
+    const ranges = get.mock.calls.map(c => c[0].range).filter(r => r.startsWith('camp'));
+    get.mockRestore();
+    expect(ranges.sort()).toEqual(['camp_people!A:AZ', 'camps!A:Z']);
+  });
+
+  it('answers a camp post with the camps, from one read', async () => {
+    await signInAs('camp_creator');
+    await saveCamp();
+    const get = vi.spyOn(fakeSheet.client.spreadsheets.values, 'get');
+    const body = await (await saveCamp()).json();
+    expect(get).toHaveBeenCalledTimes(1);
+    get.mockRestore();
+    expect(body.camps).toMatchObject([{ id: CAMP.id }]);
+  });
+
+  it('gives the questions in use, with their weights only', async () => {
+    await signInAs('camp_creator');
+    fakeSheet.seed('screening_questions', [
+      ['id', 'weight', 'text_en', 'active', 'point_id'],
+      [1, 1, 'One', '', 'p1'],
+      [2, 4, 'Two', 'FALSE', ''],
+    ]);
+    invalidateScreeningConfigCache();
+    const res = await getQuestions();
+    invalidateScreeningConfigCache();
+    expect(res.headers.get('cache-control')).toBe('no-store');
+    expect(await res.json()).toEqual({ questions: [{ id: 1, weight: 1, text: { en: 'One', gu: 'One', hi: 'One' } }] });
   });
 });
