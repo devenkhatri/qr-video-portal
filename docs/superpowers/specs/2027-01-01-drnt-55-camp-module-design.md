@@ -1,0 +1,192 @@
+# Camp module (DRNT-55): design
+
+Status: draft, waiting for approval.
+
+Where this differs from the Jira text, this document is newer.
+Items marked **(assumed)** were filled in without a decision. Check those first.
+
+## Intent
+
+The Mehsana district government runs camps with us. The module is a pilot to test that model:
+create a camp, enter people with a self-screening score, follow up those who need it, and report
+per camp and per district.
+
+## Goals
+
+- Staff create camps and enter people on a mobile or computer, with or without internet.
+- Nothing entered offline is lost, and staff can always see what has not yet synced.
+- Everyone needing follow-up can be found again and followed to a final outcome.
+- Camp and district reports that can be given to officials.
+
+## Not in this pilot
+
+AI/OMR scanning (DRNT-61), WhatsApp verification or messages to camp people, geography master
+data, printable screening forms (DRNT-21), linking camp people to reader accounts,
+camp photos, and the Supabase move (DRNT-40).
+
+## Would count as failure
+
+- A saved entry disappears, or appears twice.
+- A staff member sees people outside their access.
+- The reader site behaves differently.
+
+## Approaches
+
+| Approach | Trade-off |
+|---|---|
+| **Installable web app (chosen)** | One build for mobile and computer. Needs a service worker and an on-device store. |
+| Queue only while the page stays open | Much less work, but a reload offline loses access to the screens. |
+| Native app | A second codebase. Computers still need the web version. |
+
+## Roles and access (DRNT-64)
+
+| | Super admin | District admin | Camp creator |
+|---|---|---|---|
+| Invite staff | any role | camp creators in own district | nobody |
+| Create camps | yes | own district | yes |
+| See and follow up people | all | own district | own camps |
+| Reports | all districts | own district | own camps **(assumed)** |
+| Guidebook admin, partners, analytics | yes | no | no |
+
+- Sign-in is the existing emailed code. Invited staff get the sign-in page address, not a link.
+- The server checks access on every request.
+- District matching ignores capitals and extra spaces. District names already in use are suggested
+  while typing.
+- Nobody can disable or demote themselves, and one active super admin must always remain.
+- A camp creator's district comes from their profile and is filled into new camps, editable
+  **(assumed)**.
+
+## Data
+
+Camp data goes in the existing Google Sheet. Staff accounts and the audit log stay in Supabase.
+
+- `camps` tab: camp id, date, country, state, district, taluka, PHC, village, camp type,
+  organiser, supporter, created by, created at, updated at.
+- `camp_people` tab: person id, camp id, screening date, name, age, sex, mobile, consent time,
+  answers, score, follow-up needed, VIA exam, breast exam, oral exam, tests status, tests done,
+  oncologist opinion, final outcome, suspected site, remarks, created by, created at, updated at.
+- Ids are made on the device. The server writes by id, so a retried sync updates the same row.
+  Reads collapse any repeated id to the newest, because a Sheet cannot enforce uniqueness.
+- Geography is taken from the camp, not copied onto each person **(assumed)**.
+- Camp people are not added to `registrations`.
+- Sheet access must be limited to very few people: it holds health details.
+
+## Screens
+
+Under `/camp`, separate from the reader site and the guidebook admin. Screen text is in English;
+screening questions can be shown in English, Hindi or Gujarati **(assumed)**.
+
+**Create camp:** date, country (India), state (Gujarat), district, taluka, PHC, all required.
+Also, **(assumed)** from the sample reports:
+
+- Village, optional.
+- Camp type: women, men or all.
+- Organiser and supporter, optional, printed in report headings.
+
+**Add person:**
+
+- Screening date, filled with today's date and editable, because a camp's entries can span days
+  **(assumed)**.
+- Name, age (1 to 120), sex (Male, Female, Other), 10-digit mobile. All required **(assumed)**.
+- A repeated mobile number shows a warning but saves, because families share phones **(assumed)**.
+- A consent tick is required to save. Draft wording **(assumed, needs review in all languages)**:
+  "I agree that my details and answers are recorded for this health camp and used to contact me
+  about follow-up."
+- All questions on one screen, each preset to No. The questions and weights are the current ones,
+  and every question is shown to everyone. They match the paper form used at recent camps.
+- The score is shown and cannot be edited.
+- Details and answers can be corrected later, which recalculates the score **(assumed)**.
+- No delete in the app **(assumed)**.
+- **Save and add next** keeps the camp open for quick typing from paper forms **(assumed)**.
+
+**Follow-up:**
+
+The rule in DRNT-63 is unchanged. The score pre-selects the result, and the camp person can
+change it.
+
+| Score | Pre-selected | Can change to |
+|---|---|---|
+| 0 | No follow-up, final outcome Normal | Follow-up needed, or another outcome |
+| 1 or more | Follow-up needed, final outcome Pending | No follow-up, or another outcome |
+
+- When follow-up is needed, the screen shows the exams, tests and oncologist opinion, each
+  Pending (default), Not done, Abnormal or Normal. This is how a person with score 0 and a
+  finding at the camp gets recorded.
+- The clinical exam is three exams: VIA (cervix, women only), breast and oral **(assumed, from
+  the camp report)**. Reports show Abnormal as Positive and Normal as Negative.
+- Final outcome is Pending, Normal, Pre-Cancer or Cancer. After saving the actions, the screen
+  asks for it. It can be left Pending.
+- A result the camp person changed is kept if the answers are corrected later. The screen says
+  that the score now suggests something else **(assumed)**.
+- Suspected site and remarks are optional free text **(assumed)**.
+- Tests have one status, plus a text field for which tests were done. A picking list replaces the
+  text field once Dr. Nirav supplies it **(assumed, medical decision)**.
+
+**Find a person:** District, Taluka, PHC, Camp, Person, limited by role, with search by name or
+mobile.
+
+## Offline and sync
+
+- Camp creation, person entry and follow-up all work offline.
+- A status line is always visible: online or offline, number waiting, last sync time, Sync now.
+- Sync runs when the connection returns, after each save while online, and on Sync now.
+- An entry the server refuses stays on the device, marked with the reason.
+- The server calculates the score from the answers. If the questions changed while the device was
+  offline and it cannot, it keeps the device's score and marks the person "check score".
+- If two devices edit the same person, the later save wins **(assumed)**.
+- Unsynced entries are never deleted, including at sign-out, which warns first.
+- After sync, the device keeps only what follow-up needs: name, mobile, age, sex, score,
+  statuses, suspected site and remarks, for camps the signed-in person created.
+- **Sign-in offline (assumed, please check):** the usual limits (8 hours, 2 hours idle) still apply
+  to the server. A device that is offline keeps working for up to 72 hours after its last
+  sign-in. After that, entry is blocked until sign-in, and waiting entries are kept.
+- Sign-in itself needs internet. Each device is opened online once before a camp.
+- Supported: Chrome on Android and on computers. iPhone is not tested **(assumed)**.
+- The service worker covers `/camp` only and does not cache patient data from the server.
+
+## Reports **(all assumed)**
+
+Per camp, and per district for a date range with totals by taluka and PHC:
+
+- Registered, by sex and by age group (under 30, 30-44, 45-59, 60 and over).
+- Score 0, 1-3, and 4 and above, following the band limits already set in the Sheet.
+- VIA, breast and oral exams: number examined, positive and negative, plus pending and not done.
+- Tests and oncologist opinion by status, for those needing follow-up.
+- Final outcomes, including Pending.
+
+**Named list**, matching the report used now: serial number, screening date, taluka, village, name,
+and the VIA, breast and oral results, under a heading with the camp type, date, organiser and
+supporter. Age, sex and mobile are not on it.
+
+Tapping a number lists those people, within the viewer's access. Both the counts and the named list
+download as CSV and print. A district admin and super admin can produce the named list for camps
+they can see. Each download of names is recorded. Reports need internet and can be about a minute
+old, because of the Google Sheets read limit.
+
+## Audit
+
+Invites, role changes, camp creation, person changes and report downloads are recorded with who
+and when.
+
+## Delivery order
+
+1. Staff invites and role access (DRNT-64).
+2. Camps, with the offline store, sync and status line (DRNT-56).
+3. Person entry and screening (DRNT-57).
+4. Follow-up and final outcome (DRNT-63, 58, 59, 60).
+5. Find a person and reports.
+
+Each step ships with its tests. Sheets stays faked in tests, and new `lib/` and `app/api/` files are
+added to the coverage map. Offline behaviour also gets a manual check on a real phone.
+
+## Left to the builder
+
+Libraries for the service worker and on-device store, route and file layout, and visual design in
+keeping with the current admin.
+
+## Open, not blocking steps 1 to 3
+
+- Tests list and whether each test needs its own result (Dr. Nirav).
+- Whether the district government needs anything beyond the sample report's format.
+- For Dr. Nirav, unchanged until he says otherwise: recent camps examined most women whatever
+  their score, and the form's sex-specific questions are shown to everyone.
