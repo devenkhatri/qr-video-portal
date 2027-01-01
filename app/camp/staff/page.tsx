@@ -1,0 +1,31 @@
+import { Metadata } from 'next';
+import Link from 'next/link';
+import { redirect } from 'next/navigation';
+import SessionWatch from '@/components/admin/SessionWatch';
+import StaffPanel from '@/components/camp/StaffPanel';
+import { getStaff } from '@/lib/staffAuth';
+import styles from '../camp.module.css';
+
+export const metadata: Metadata = {
+  title: 'Staff',
+  robots: { index: false, follow: false },
+};
+
+export default async function StaffPage() {
+  const staff = await getStaff();
+  if (!staff) redirect('/admin/login');
+  if (staff.role === 'camp_creator') redirect('/camp');
+
+  return (
+    <main className={styles.main}>
+      <SessionWatch need="isStaff" />
+      <div className={styles.wrap}>
+        <header className={styles.bar}>
+          <h1 className={styles.title}>Staff</h1>
+          <Link href={staff.role === 'super_admin' ? '/admin' : '/camp'} className={styles.btn}>Back</Link>
+        </header>
+        <StaffPanel me={{ id: staff.id, role: staff.role, district: staff.district }} />
+      </div>
+    </main>
+  );
+}

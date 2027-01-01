@@ -82,6 +82,10 @@ export default function AdminShell({ active, onTabChange, onRefresh, refreshing,
             >
               <IconRefresh size={18} className={refreshing ? styles.spin : undefined} />
             </button>
+            <Link href="/camp/staff" className={styles.action} aria-label="Staff accounts" title="Staff accounts">
+              <IconUsers size={18} />
+              <span className={styles.signOutText}>Staff</span>
+            </Link>
             <Link href="/" className={`${styles.action} ${styles.viewSite}`} target="_blank" rel="noreferrer" aria-label="View the guidebook" title="View the guidebook">
               <IconExternal size={18} />
             </Link>

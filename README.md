@@ -21,7 +21,7 @@ All pages take `?lang=gu|hi|en`. Gujarati is the default.
 - **Reader comforts** (all stored on the reader's own device, nothing is sent anywhere): a language switch in the header that keeps the same page, a text-size control on point pages, tap-to-zoom images, "Continue reading" on the home page, check marks and per-chapter progress. Every page ends with a medical disclaimer.
 - **Registration gate**: on the first chapter or point page a visitor opens, a one-time form (mobile number, name, age, gender, location) is shown. After that every page stays open. State is kept in cookies and `localStorage`.
 - **QR codes**: the public chapter cards and point pages have a QR button, and the admin dashboard can generate print-ready cards for the whole guidebook, every chapter and every point.
-- **Admin** (`/admin`, super admins only, [emailed code](#admin-sign-in)): registration charts, a Chapters tab (reading stats and QR codes for every chapter and point) and a **Content** tab for editing everything below without opening the Google Sheet.
+- **Admin** (`/admin`, super admins only, [emailed code](#staff-sign-in-and-accounts)): registration charts, a Chapters tab (reading stats and QR codes for every chapter and point) and a **Content** tab for editing everything below without opening the Google Sheet.
 
 ---
 
@@ -143,26 +143,34 @@ Environment variables:
 
 **Demo mode.** Without the Google variables the app runs on the sample content in [`data/guide.json`](./data/guide.json) and simulates registration and tracking, so it can be previewed without a sheet. Content is cached for 60 seconds, so Sheet edits show up within a minute.
 
-### Admin sign-in
+### Staff sign-in and accounts
 
-Super admins sign in at `/admin` with a code emailed to them. A session lasts at most 8 hours and ends after 2 hours idle. Sign-ins and admin changes are recorded in the Supabase `admin_audit` table with the person's email.
+Staff sign in at `/admin/login` with a code emailed to them. A session lasts at most 8 hours and ends after 2 hours idle. Sign-ins, staff changes and admin changes are recorded in the Supabase `admin_audit` table with the person's email.
 
-There is no other way in: without Supabase (`SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY`) and working email, nobody can open `/admin`. The reader pages are not affected.
+| Role | Can open | Can add |
+|---|---|---|
+| Super admin | `/admin` and `/camp` | any role |
+| District admin | `/camp` | camp creators in their own district |
+| Camp creator | `/camp` | nobody |
 
-Setup, once per Supabase project:
+Add, edit, disable and re-invite staff on the **Staff** screen (`/camp/staff`, also linked from the admin top bar). Disabling takes effect on the person's next click. District names are typed: capitals and extra spaces are ignored, but spellings such as Mehsana and Mahesana count as two districts. One staff member can send 5 invite emails a minute and 30 a day.
 
-1. Run [`supabase/migrations/0005_staff.sql`](./supabase/migrations/0005_staff.sql) after the earlier migrations.
+There is no other way in: without Supabase (`SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY`) and working email, no staff can sign in. The reader pages are not affected.
+
+Setup, once per Supabase project. **Run the migrations before deploying the code that needs them.**
+
+1. Run [`supabase/migrations/0005_staff.sql`](./supabase/migrations/0005_staff.sql), then [`0006_staff_management.sql`](./supabase/migrations/0006_staff_management.sql), after the earlier migrations.
 2. Authentication → Emails → SMTP Settings: host `smtp.resend.com`, port `465`, user `resend`, password a Resend API key.
-3. Turn **Allow new users to sign up** off, and make the Magic Link email template show the code (`{{ .Token }}`) with no link.
+3. Turn **Allow new users to sign up** off.
+4. **Magic Link** email template: show the code (`{{ .Token }}`) and the address `https://www.oncocare.co.in/admin/login`, with no sign-in link.
+5. **Invite user** email template: say they have been added, and give the address `https://www.oncocare.co.in/admin/login`. Remove `{{ .ConfirmationURL }}`.
 
-**Add a super admin:** Authentication → Users → Add user (email marked confirmed), then:
+**The first super admin** is added by hand: Authentication → Users → Add user (email marked confirmed), then:
 
 ```sql
-insert into profiles (id, role, full_name)
-select id, 'super_admin', 'Their name' from auth.users where email = 'them@example.com';
+insert into profiles (id, role, full_name, email)
+select id, 'super_admin', 'Their name', lower(email) from auth.users where email = 'them@example.com';
 ```
-
-**Disable one** (takes effect on their next click): `update profiles set disabled_at = now() where id = '<user id>';`
 
 Limits: from one network address, 3 code requests a minute and 20 a day for an email, and 5 code tries a minute. Higher limits apply to each email and each address overall (`lib/staffLogin.ts`). Resend's free plan sends 100 emails a day, and Supabase allows 30 an hour.
 
