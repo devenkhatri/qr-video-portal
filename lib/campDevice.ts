@@ -113,7 +113,7 @@ function open(factory: IDBFactory): Promise<IDBDatabase> {
         request.result.createObjectStore('meta');
       }
       if (event.oldVersion < 2) request.result.createObjectStore('people', { keyPath: 'id' });
-      request.result.createObjectStore('followUps', { keyPath: 'id' });
+      if (event.oldVersion < 3) request.result.createObjectStore('followUps', { keyPath: 'id' });
     };
     request.onsuccess = () => {
       const db = request.result;

@@ -226,6 +226,12 @@ describe('the follow-up form', () => {
     expect(followForm({ score: 0, initial: set({ followUp: 'no', breast: 'normal' }) })).toContain('Breast exam');
   });
 
+  it('keeps Tests done on screen while it has text', () => {
+    const html = followForm({ score: 0, initial: set({ testsDone: 'Biopsy' }) });
+    expect([html.includes('Tests done'), html.includes('value="Biopsy"'), html.includes('Breast exam')]).toEqual([true, true, false]);
+    expect(followForm({ score: 0 })).not.toContain('Tests done');
+  });
+
   it('says when the score suggests something else', () => {
     expect(followForm({ score: 0, initial: set({ followUp: 'yes' }) })).toContain('The score suggests no follow-up.');
     expect(followForm({ initial: set({ followUp: 'no' }) })).toContain('The score suggests follow-up.');

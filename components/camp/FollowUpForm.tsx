@@ -140,10 +140,11 @@ export default function FollowUpForm(props: Props) {
             {result('breast')}
             {result('oral')}
             {result('tests')}
-            {text('testsDone')}
-            {result('opinion')}
           </>
         )}
+        {/* Also whenever it holds text, which must not be out of sight while it is still saved */}
+        {(showExams || chosen.testsDone || initial.testsDone) && text('testsDone')}
+        {showExams && result('opinion')}
         <Choices label="Final outcome" value={outcomeOf(current, score)} options={Object.entries(OUTCOME_NAMES)} onPick={v => change('outcome', v)} />
         {text('site')}
         {text('remarks')}
