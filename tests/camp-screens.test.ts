@@ -3,12 +3,14 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
 import CampPage from '@/app/camp/page';
 import CampList from '@/components/camp/CampList';
-import FindPerson, { SearchResults } from '@/components/camp/FindPerson';
+import FindPerson, { searchOf, SearchResults } from '@/components/camp/FindPerson';
 import FollowUpForm from '@/components/camp/FollowUpForm';
 import PeopleList from '@/components/camp/PeopleList';
 import PersonForm from '@/components/camp/PersonForm';
+import ReportView, { countsFile, namesFile, PeopleBehind } from '@/components/camp/ReportView';
 import SyncStatus, { type SyncStatusProps } from '@/components/camp/SyncStatus';
 import type { DeviceCamp, DevicePerson } from '@/lib/campDevice';
+import type { DevicePersonData } from '@/lib/campPeople';
 import { NO_FOLLOW_UP, type FollowUp } from '@/lib/followUp';
 import type { PersonFields, ScreeningSet } from '@/lib/personFields';
 
@@ -319,6 +321,13 @@ describe('find a person', () => {
     for (const words of ['District', 'Taluka', 'PHC', 'Mehsana', 'Name or mobile', 'Search']) expect(html).toContain(words);
   });
 
+  it('gives a remembered search back only to whoever made it', () => {
+    const searched = { userId: 'u1', query: 'asha', found: { people: [], onlyDevice: false } };
+    expect(searchOf(searched, 'u1')).toBe(searched);
+    expect(searchOf(searched, 'u2')).toBeUndefined();
+    expect(searchOf(undefined, 'u1')).toBeUndefined();
+  });
+
   it('puts the person who was searched for first in their camp', () => {
     const html = people({ first: 'B', people: [personEntry('A', { changedAt: 2 }), personEntry('B', { changedAt: 1 })] });
     expect(html.indexOf('Person B')).toBeLessThan(html.indexOf('Person A'));
@@ -330,5 +339,83 @@ describe('find a person', () => {
     }));
     expect(html).toContain('No camps in the chosen place.');
     expect(html).not.toContain('Visnagar');
+  });
+});
+
+const reportCamp = { ...entry('Visnagar').camp, createdBy: 'u1', createdAt: '2027-01-02T00:00:00.000Z', updatedAt: '', organiser: 'Example Trust', supporter: 'Example Club', village: 'Example Village', campType: 'women' as const };
+const reportPeople = [
+  { ...personEntry('A').person, campId: 'Visnagar', score: 5, checkScore: false, updatedAt: '', followUp: set({ via: 'abnormal' }) },
+  { ...personEntry('B').person, campId: 'Visnagar', score: 0, checkScore: false, updatedAt: '', followUp: set({}) },
+] as DevicePersonData[];
+const BANDS = { screen: 1, doctor: 4 };
+const CAMP_SCOPE = { campId: 'Visnagar' };
+const DISTRICT_SCOPE = { district: 'Mehsana', from: '2027-01-01', to: '2027-01-31' };
+const view = (change: Partial<Parameters<typeof ReportView>[0]> = {}) =>
+  renderToStaticMarkup(
+    createElement(ReportView, { scope: CAMP_SCOPE, camps: [reportCamp], people: reportPeople, bands: BANDS, onRecord: async () => null, ...change })
+  );
+
+describe('the camp report', () => {
+  it('shows each section with its numbers', () => {
+    const html = view();
+    for (const words of ['Registered', 'Sex', 'Age', 'Score', 'VIA exam', 'Breast exam', 'Oral exam', 'Tests', 'Oncologist opinion', 'Final outcome']) {
+      expect(html).toContain(words);
+    }
+    expect(html).toMatch(/Positive \(Abnormal\)<\/span><strong>1<\/strong>/);
+    expect(html).toMatch(/4 and above<\/span><strong>1<\/strong>/);
+  });
+
+  it('heads the named list with camp type, date, organiser and supporter', () => {
+    const html = view();
+    for (const words of ['Women', '2 Jan 2027', 'Example Trust', 'Example Club', 'Serial no.', 'Example Village', 'Person A', 'Abnormal']) {
+      expect(html).toContain(words);
+    }
+    // No mobile, age or sex in the list given to officials
+    expect(html).not.toContain('9000000001');
+  });
+
+  it('shows zeros for a camp with nobody', () => {
+    const html = view({ people: [] });
+    expect(html).toMatch(/Registered<\/span><strong>0<\/strong>/);
+    expect(html).toContain('No people in this camp.');
+    expect(namesFile(reportCamp, [])).toContain('Serial no.');
+  });
+
+  it('offers the named list for a camp only, with totals by place for a district', () => {
+    expect(view()).toContain('Download names');
+    const district = view({ scope: DISTRICT_SCOPE });
+    expect(district).not.toContain('Download names');
+    expect(district).not.toContain('Serial no.');
+    for (const words of ['Mehsana', '1 Jan 2027', '31 Jan 2027', 'By taluka and PHC', 'Jagudan', 'Download counts', 'Print']) {
+      expect(district).toContain(words);
+    }
+  });
+
+  it('keeps names off paper until a print is recorded', () => {
+    expect(view()).toContain('Use the Print button to print the names.');
+  });
+
+  it('lists the people behind a number', () => {
+    const html = renderToStaticMarkup(createElement(PeopleBehind, { ids: ['B'], camps: [reportCamp], people: reportPeople }));
+    for (const words of ['Person B', '9000000001', '2 Jan 2027', 'Jagudan']) expect(html).toContain(words);
+    expect(html).not.toContain('Person A');
+  });
+
+  it('puts the heading and counts in the counts file, and no names', () => {
+    const file = countsFile(DISTRICT_SCOPE, [reportCamp], reportPeople, BANDS);
+    for (const words of ['"District","Mehsana"', '"Registered","Registered","2"', '"Taluka","PHC","Registered"', '"Visnagar","Jagudan","2"']) {
+      expect(file).toContain(words);
+    }
+    expect(file).not.toMatch(/Person|9000000001/);
+    expect(countsFile(CAMP_SCOPE, [reportCamp], reportPeople, BANDS)).toContain('"Organiser","Example Trust"');
+  });
+
+  it('is reached from each saved camp, only with internet', () => {
+    const at = (online: boolean, camp = entry('Visnagar', { camp: reportCamp })) =>
+      renderToStaticMarkup(createElement(CampList, { camps: [camp], userId: 'u1', onOpen: () => {}, onPeople: () => {}, online }));
+    expect(at(true)).toContain('href="/camp/reports?camp=Visnagar"');
+    expect(at(false)).not.toContain('Report');
+    // Not yet on the server, so there is nothing to report
+    expect(at(true, entry('Visnagar', { state: 'waiting' }))).not.toContain('Report');
   });
 });

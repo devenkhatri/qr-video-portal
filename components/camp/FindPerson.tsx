@@ -44,6 +44,10 @@ export function SearchResults({ people, onlyDevice, camps, onOpen }: ResultsProp
   );
 }
 
+/** A remembered search, only for whoever made it: someone else may have signed in on the device since. */
+export const searchOf = <T extends { userId: string }>(searched: T | undefined, userId: string): T | undefined =>
+  searched?.userId === userId ? searched : undefined;
+
 interface Props {
   camps: DeviceCamp[];
   choice: PlaceChoice;

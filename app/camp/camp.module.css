@@ -2,6 +2,22 @@
 .main { min-height: 100dvh; padding: var(--space-4); background: var(--color-bg); }
 .wrap { max-width: 880px; margin: 0 auto; display: grid; gap: var(--space-4); }
 .bar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-3); }
+@media print {
+  .bar, .wrap form[data-print='no'] { display: none; }
+  body:has(.main) { background: #fff; }
+  /* The theme is dark, and printers leave backgrounds out: without this the text is pale on white */
+  .main {
+    padding: 0;
+    background: #fff;
+    color: #000;
+    --color-bg: #fff;
+    --color-surface: #fff;
+    --color-surface-2: #fff;
+    --color-text: #000;
+    --color-text-muted: #333;
+    --color-border: #999;
+  }
+}
 .title { font-size: 1.5rem; font-weight: 800; letter-spacing: -0.02em; }
 .muted { color: var(--color-text-muted); font-size: 0.9rem; overflow-wrap: anywhere; }
 .actions { display: flex; flex-wrap: wrap; gap: var(--space-2); }

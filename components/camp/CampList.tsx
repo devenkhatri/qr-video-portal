@@ -1,3 +1,4 @@
+import Link from 'next/link';
 import type { DeviceCamp } from '@/lib/campDevice';
 import type { CampType } from '@/lib/campFields';
 import { filterCamps, type PlaceChoice } from '@/lib/campReport';
@@ -15,9 +16,11 @@ interface Props {
   onPeople: (entry: DeviceCamp) => void;
   /** The places chosen above the list */
   choice?: PlaceChoice;
+  /** Reports are made on the server */
+  online?: boolean;
 }
 
-export default function CampList({ camps, userId, onOpen, onPeople, choice }: Props) {
+export default function CampList({ camps, userId, onOpen, onPeople, choice, online }: Props) {
   // Another person's unsynced entries stay on the device, but are theirs to see and send
   const mine = camps.filter(c => c.state === 'synced' || c.savedBy === userId);
   const others = new Map<string, number>();
@@ -53,6 +56,9 @@ export default function CampList({ camps, userId, onOpen, onPeople, choice }: Pr
               <div className={styles.actions}>
                 <button type="button" className={styles.btn} onClick={() => onPeople(entry)}>People</button>
                 <button type="button" className={styles.btn} onClick={() => onOpen(entry)}>Edit</button>
+                {online && entry.camp.createdAt && (
+                  <Link href={`/camp/reports?camp=${entry.id}`} className={styles.btn}>Report</Link>
+                )}
               </div>
             </li>
           ))}

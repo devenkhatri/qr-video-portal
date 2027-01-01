@@ -16,7 +16,7 @@ import { DEFAULT_LANG, type Lang } from '@/lib/languages';
 import { newPerson, type PersonFields, type ScreeningSet } from '@/lib/personFields';
 import CampForm from './CampForm';
 import CampList from './CampList';
-import FindPerson from './FindPerson';
+import FindPerson, { searchOf } from './FindPerson';
 import FollowUpForm from './FollowUpForm';
 import PeopleList from './PeopleList';
 import PersonForm from './PersonForm';
@@ -72,7 +72,7 @@ export default function CampApp() {
   const wanted = useRef<{ campId: string; userId: string } | null>(null);
   /** The filters and last search above the camp list, and who was opened from it */
   const [choice, setChoice] = useState<PlaceChoice>({ district: '', taluka: '', phc: '' });
-  const [searched, setSearched] = useState<{ query: string; found: Found }>();
+  const [searched, setSearched] = useState<{ userId: string; query: string; found: Found }>();
   const [first, setFirst] = useState<string>();
   const [personForm, setPersonForm] = useState<PersonDraft | null>(null);
   /** Answers fetched for the person being corrected; null when they could not be */
@@ -245,6 +245,13 @@ export default function CampApp() {
   const openCamp = camps.find(c => c.id === campId);
   const own = openCamp && (openCamp.camp.createdBy ? openCamp.camp.createdBy === user?.id : openCamp.savedBy === user?.id);
   const othersCamp = openCamp && user && !own ? openCamp.id : null;
+  // Where someone else was looking is not for the next person to sign in
+  useEffect(() => {
+    setChoice({ district: '', taluka: '', phc: '' });
+    setFirst(undefined);
+    setSearched(s => searchOf(s, user?.id ?? ''));
+  }, [user?.id]);
+
   // A list already held stays on screen offline, with what is waiting here shown over it
   useEffect(() => {
     wanted.current = othersCamp && user ? { campId: othersCamp, userId: user.id } : null;
@@ -373,6 +380,7 @@ export default function CampApp() {
           </p>
         </div>
         <div className={styles.actions}>
+          {online && <Link href="/camp/reports" className={styles.btn}>Reports</Link>}
           {user.role !== 'camp_creator' && online && <Link href="/camp/staff" className={styles.btn}>Staff</Link>}
           <button type="button" className={styles.btn} onClick={leave} disabled={leaving}>
             {leaving ? 'Signing out…' : 'Sign out'}
@@ -460,6 +468,8 @@ export default function CampApp() {
             New camp
           </button>
           <FindPerson
+            // Nothing typed or found is carried over to someone else who signs in
+            key={user.id}
             camps={camps.filter(c => c.state === 'synced' || c.savedBy === user.id)}
             choice={choice}
             onChoice={setChoice}
@@ -468,10 +478,12 @@ export default function CampApp() {
               setCampId(person.campId);
               setFirst(person.id);
             }}
-            last={searched}
-            onSearched={setSearched}
+            last={searchOf(searched, user.id)}
+            // Under the id of whoever asked, so that a late answer is never taken for someone else's
+            onSearched={last => setSearched(last && { ...last, userId: user.id })}
           />
           <CampList
+            online={online}
             choice={choice}
             camps={camps}
             userId={user.id}
