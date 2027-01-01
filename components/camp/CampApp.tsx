@@ -272,7 +272,7 @@ export default function CampApp() {
   };
 
   const savePerson = async (fields: PersonFields, consent: boolean, addNext: boolean) => {
-    const saved = await saveOnDevicePerson(store.current!, personForm!.userId, fields, questions!, consent, Date.now());
+    const saved = await saveOnDevicePerson(store.current!, personForm!.userId, fields, questions!, consent, personForm!.isNew, Date.now());
     if (!saved.ok) return saved.error;
     if (addNext) addPerson(fields.screeningDate);
     else editPerson(null);

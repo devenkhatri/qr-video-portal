@@ -172,7 +172,15 @@ export function parseRoles(settings: Record<string, string>): string[] {
   return roles.length ? roles : [...DEFAULT_SCREENING_CONFIG.roles];
 }
 
-export async function getScreeningConfig(): Promise<ScreeningConfig> {
+export const getScreeningConfig = (): Promise<ScreeningConfig> => load(false);
+
+/**
+ * For camps, which keep the questions on a device and write scores: with no good copy to fall back on,
+ * a failed read is thrown, never answered with the built-in questions and weights.
+ */
+export const getLiveScreeningConfig = (): Promise<ScreeningConfig> => load(true);
+
+async function load(strict: boolean): Promise<ScreeningConfig> {
   const now = Date.now();
   if (cache && now - cache.at < CACHE_TTL_MS) return cache.config;
   // No Google credentials (local demo, build): nothing to read
@@ -201,6 +209,8 @@ export async function getScreeningConfig(): Promise<ScreeningConfig> {
     return config;
   } catch (err) {
     console.error('[screening] Could not read the screening tabs:', err);
-    return cache?.config ?? DEFAULT_SCREENING_CONFIG;
+    if (cache) return cache.config;
+    if (strict) throw err;
+    return DEFAULT_SCREENING_CONFIG;
   }
 }

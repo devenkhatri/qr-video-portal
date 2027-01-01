@@ -310,6 +310,8 @@ export async function saveOnDevicePerson(
   /** The questions the form was showing, to score what was answered */
   set: ScreeningSet,
   consent: boolean,
+  /** The form was for someone not yet saved; only then is consent asked */
+  isNew: boolean,
   now: number
 ): Promise<{ ok: true } | { ok: false; error: string }> {
   const checked = cleanPerson(fields);
@@ -319,18 +321,23 @@ export async function saveOnDevicePerson(
     const user = await store.user();
     if (!withinOfflineWindow(user, now) || user!.id !== userId) return { ok: false, error: TOO_OLD };
     const existing = (await store.people()).find(p => p.id === person.id);
-    if (!existing && !consent) return { ok: false, error: NO_CONSENT };
+    // Not "is it on the device": a sent entry can leave the device while its correction is being typed
+    if (isNew && !existing && !consent) return { ok: false, error: NO_CONSENT };
     const score = person.answers ? scoreOf(set, person.answers) : null;
     // A new person must answer everything; a correction may leave the answers as they are
-    if (score === null && (!existing || person.answers)) return { ok: false, error: NO_ANSWERS };
-    const outcome = await store.savePerson(userId, person.id, before => ({
-      id: person.id,
-      person: { ...before?.person, ...person, ...(score === null ? {} : { score }) },
+    if (score === null && (isNew || person.answers)) return { ok: false, error: NO_ANSWERS };
+    // Two windows can restore one half-typed form. Someone else under its id gets their own
+    const taken = isNew && existing && (existing.person.name !== person.name || existing.person.mobile !== person.mobile);
+    if (taken && !consent) return { ok: false, error: NO_CONSENT };
+    const id = taken ? crypto.randomUUID() : person.id;
+    const outcome = await store.savePerson(userId, id, before => ({
+      id,
+      person: { ...before?.person, ...person, id, ...(score === null ? {} : { score }) },
       state: 'waiting',
       savedBy: userId,
       savedByEmail: user!.email,
       changedAt: Math.max(now, (before?.changedAt ?? 0) + 1),
-      consentAt: before ? before.consentAt : now,
+      consentAt: before ? before.consentAt : isNew ? now : undefined,
     }));
     if (outcome === 'saved') return { ok: true };
     return { ok: false, error: outcome === 'theirs' ? 'Someone else has changes to this person that have not synced.' : TOO_OLD };

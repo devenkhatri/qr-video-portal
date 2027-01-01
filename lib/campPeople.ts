@@ -12,7 +12,7 @@ import type { Camp } from './campFields';
 import { listCamps, MAX_BATCH } from './camps';
 import { readTab, readyTab, timeAgo, writeRows, type Change, type Row } from './campTab';
 import { cleanPerson, scoreOf, type PersonFields, type ScreeningSet, type Sex } from './personFields';
-import { getScreeningConfig } from './screeningConfig';
+import { getLiveScreeningConfig } from './screeningConfig';
 import { RANGES } from './sheets';
 import type { Staff } from './staffAuth';
 import { StaffError } from './staffManage';
@@ -139,7 +139,7 @@ export async function savePeopleAndList(
 
   const camps = await listCamps(actor);
   const visible = campIds(camps);
-  const set: ScreeningSet = await getScreeningConfig();
+  const set: ScreeningSet = await getLiveScreeningConfig();
   const tab = await readyTab(SPEC);
   const rows = new Map([...tab.rows].map(([id, row]) => [id, row.values]));
   const now = Date.now();

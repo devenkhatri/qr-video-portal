@@ -53,7 +53,7 @@ export default function PeopleList({ camp, people, userId, own, hasQuestions, on
                   {entry.state === 'waiting' && <span className={styles.off}>Waiting</span>}
                 </p>
                 <p className={styles.meta}>
-                  {entry.person.age} · {SEX_NAMES[entry.person.sex as Sex]} · {entry.person.mobile} · Score {entry.person.score}
+                  {entry.person.age} · {SEX_NAMES[entry.person.sex as Sex]} · {entry.person.mobile} · Score {entry.person.score ?? '—'}
                 </p>
                 {entry.state === 'refused' && <p className={styles.error}>Refused: {entry.reason}</p>}
               </div>

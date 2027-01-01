@@ -249,3 +249,35 @@ describe('the server log', () => {
     for (const secret of ['Test Person', '9000000001', '4:Y']) expect(logged).not.toContain(secret);
   });
 });
+
+// Built-in questions in place of the live ones would ask, and score, the wrong thing
+describe('when the screening tabs cannot be read', () => {
+  const failScreening = () => {
+    const real = fakeSheet.client.spreadsheets.values.get;
+    return vi.spyOn(fakeSheet.client.spreadsheets.values, 'get').mockImplementation(async args => {
+      if (args.range.startsWith('screening_')) throw Object.assign(new Error('quota'), { code: 429 });
+      return real(args);
+    });
+  };
+
+  it('gives a device no questions, so it keeps the copy it has', async () => {
+    await signInAs('camp_creator');
+    invalidateScreeningConfigCache();
+    const get = failScreening();
+    const res = await getQuestions();
+    get.mockRestore();
+    expect(res.status).toBe(429);
+    expect(await res.json()).not.toHaveProperty('questions');
+  });
+
+  it('saves no person, so they stay waiting on the device', async () => {
+    await signInAs('camp_creator');
+    await saveCamp();
+    invalidateScreeningConfigCache();
+    const get = failScreening();
+    const res = await savePerson();
+    get.mockRestore();
+    expect(res.status).toBe(429);
+    expect(fakeSheet.rows('camp_people')).toEqual([]);
+  });
+});

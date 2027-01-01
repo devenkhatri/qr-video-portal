@@ -379,8 +379,8 @@ const personFields = (n: number, change: Partial<PersonFields> = {}): PersonFiel
   mobile: '9000000001', answers: { 1: true }, ...change,
 });
 const personAt = async (n: number) => (await store.people()).find(p => p.id === id(100 + n));
-const save = (n: number, change: Partial<PersonFields> = {}, consent = true, now = NOW) =>
-  saveOnDevicePerson(store, 'u1', personFields(n, change), QUESTIONS, consent, now);
+const save = (n: number, change: Partial<PersonFields> = {}, consent = true, now = NOW, isNew = true) =>
+  saveOnDevicePerson(store, 'u1', personFields(n, change), QUESTIONS, consent, isNew, now);
 
 describe('people', () => {
   beforeEach(async () => {
@@ -394,8 +394,29 @@ describe('people', () => {
     expect(await save(1)).toEqual({ ok: true });
     expect(await personAt(1)).toMatchObject({ state: 'waiting', savedBy: 'u1', consentAt: NOW, person: { score: 4 } });
     // Correcting someone already here does not ask again
-    expect(await save(1, { age: 41 }, false)).toEqual({ ok: true });
+    expect(await save(1, { age: 41 }, false, NOW, false)).toEqual({ ok: true });
     expect(await personAt(1)).toMatchObject({ consentAt: NOW, person: { age: 41 } });
+  });
+
+  it('saves a correction of someone the sync has since taken off the device', async () => {
+    // A manager's entry in another's camp leaves the device once sent, with the form still open
+    const { answers: _, ...bare } = personFields(1, { age: 41 });
+    expect(await saveOnDevicePerson(store, 'u1', bare, QUESTIONS, false, false, NOW)).toEqual({ ok: true });
+    const api = server(listing);
+    await sync(api.send);
+    expect(api.postedPeople[0][0]).toMatchObject({ id: id(101), age: 41 });
+    expect(api.postedPeople[0][0]).not.toHaveProperty('consentMsAgo');
+  });
+
+  it('never replaces one person with another typed as new under the same id', async () => {
+    // Two windows restore the same half-typed form
+    await save(1);
+    expect(await save(1, { name: 'Second Person', mobile: '9000000002' })).toEqual({ ok: true });
+    const names = (await store.people()).map(p => p.person.name).sort();
+    expect(names).toEqual(['Second Person', 'Test Person']);
+    // The same person saved again from the other window is still one entry
+    expect(await save(1)).toEqual({ ok: true });
+    expect(await store.people()).toHaveLength(2);
   });
 
   it('sends camps before people, with how long ago and the score the device showed', async () => {
