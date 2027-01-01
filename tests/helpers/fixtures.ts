@@ -19,6 +19,12 @@ export function seedRegistrations(...rows: string[][]) {
   fakeSheet.seed('registrations', [REGISTRATION_HEADERS, ...rows]);
 }
 
+/** The registrations by header name */
+export function registrations(): Record<string, string>[] {
+  const [head, ...rows] = fakeSheet.rows('registrations');
+  return rows.map(r => Object.fromEntries(head.map((h, i) => [h, r[i] ?? ''])));
+}
+
 const OLD = '2026-01-01T00:00:00.000Z';
 
 /**

@@ -1,6 +1,8 @@
 'use client';
 
 import { useCallback, useEffect, useMemo, useState } from 'react';
+import type { CampVisit } from '@/lib/campPeople';
+import CampVisits from './CampVisits';
 import { IconClose, IconUsers } from './icons';
 import ui from '../ui.module.css';
 import base from './AnalyticsPanel.module.css';
@@ -24,6 +26,7 @@ interface UserRow {
   chaptersCompleted: number;
   firstActive: number;
   lastActive: number;
+  camps: number;
 }
 
 interface UserDetail {
@@ -35,6 +38,7 @@ interface UserDetail {
   languages: Record<string, number>;
   chapters: { id: string; title: string; viewed: number; total: number; opened: boolean }[];
   timeline: { at: number; chapterTitle: string; pointHeading: string; lang: string }[];
+  camps: CampVisit[];
 }
 
 const PAGE_SIZE = 25;
@@ -61,6 +65,7 @@ type Sort = 'newest' | 'recent' | 'points' | 'name';
 
 const uniq = (list: string[]) => Array.from(new Set(list.filter(Boolean))).sort((a, b) => a.localeCompare(b));
 const typeGroup = (t: string) => (t.startsWith('Other') ? 'Other' : t);
+const campTag = (count: number) => (count > 1 ? `Camp ×${count}` : 'Camp');
 
 interface UsersPanelProps {
   refreshKey: number;
@@ -234,6 +239,7 @@ export default function UsersPanel({ refreshKey, onFetchingChange }: UsersPanelP
                   <span className={styles.cardTop}>
                     <strong>{r.name || '—'}</strong>
                     <span className={styles.points}>
+                      {r.camps > 0 && <span className={styles.campTag}>{campTag(r.camps)}</span>}
                       {r.needsAssistance && <span className={styles.assistTag}>✓ Assist</span>}
                       {r.distinctPoints} pts
                     </span>
@@ -272,6 +278,7 @@ export default function UsersPanel({ refreshKey, onFetchingChange }: UsersPanelP
                       <button type="button" className={styles.nameBtn} onClick={e => { e.stopPropagation(); setOpenId(r.userId); }}>
                         {r.name || '—'}
                       </button>
+                      {r.camps > 0 && <span className={styles.campTag}>{campTag(r.camps)}</span>}
                     </td>
                     <td>{r.userType || '—'}</td>
                     <td>{[r.district, r.state].filter(Boolean).join(', ') || '—'}</td>
@@ -367,6 +374,8 @@ function UserDrawer({ userId, now, onClose }: { userId: string; now: number; onC
               <div><strong>{detail.totals.activeDays}</strong><span>Active days</span></div>
               <div><strong>{ago(detail.totals.lastActive, now)}</strong><span>Last active</span></div>
             </div>
+
+            <CampVisits visits={detail.camps} />
 
             <h3 className={styles.sub}>Chapter progress</h3>
             <ul className={styles.progress}>

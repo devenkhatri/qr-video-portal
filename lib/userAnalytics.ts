@@ -1,6 +1,7 @@
 import { getSheetsClient, SHEET_ID, RANGES } from './sheets';
 import { getGuideIndex, type GuideIndex } from './guide';
 import { normalizeMobile } from './mobile';
+import type { CampVisit } from './campPeople';
 
 /* ------------------------------------------------------------------ */
 /* Raw data                                                            */
@@ -273,6 +274,8 @@ export interface UserRow {
   chaptersCompleted: number;
   firstActive: number;
   lastActive: number;
+  /** Camps attended */
+  camps: number;
 }
 
 const EMPTY_STATS: UserStats = {
@@ -283,7 +286,17 @@ function completedChapters(s: UserStats, guide: GuideIndex): number {
   return guide.chapters.filter(c => c.pointIds.length > 0 && (s.pointsByChapter[c.id] || 0) >= c.pointIds.length).length;
 }
 
-export function buildUserRows(data: AnalyticsData, guide: GuideIndex): UserRow[] {
+const visitsOf = (user: RawUser, visits: CampVisit[]) => visits.filter(v => user.aliases.includes(v.userId));
+
+/** An account made at a camp keeps the camp's id as its source: name the camp instead. */
+function sourceLabel(source: string, visits: CampVisit[]): string {
+  const camp = visits.find(v => v.campId === source);
+  if (!camp) return source;
+  const date = new Date(`${camp.campDate}T00:00:00Z`).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' });
+  return `Camp: ${camp.phc}, ${date}`;
+}
+
+export function buildUserRows(data: AnalyticsData, guide: GuideIndex, visits: CampVisit[] = []): UserRow[] {
   const stats = rollupUsers(data, guide);
   return data.users
     .map(u => {
@@ -297,7 +310,8 @@ export function buildUserRows(data: AnalyticsData, guide: GuideIndex): UserRow[]
         state: u.state,
         district: u.district,
         userType: u.userType,
-        source: u.source,
+        source: sourceLabel(u.source, visits),
+        camps: visitsOf(u, visits).length,
         needsAssistance: u.needsAssistance,
         registeredAt: u.registeredAt,
         views: s.views,
@@ -317,9 +331,10 @@ export interface UserDetail {
   languages: Record<string, number>;
   chapters: { id: string; title: string; viewed: number; total: number; opened: boolean }[];
   timeline: { at: number; chapterTitle: string; pointHeading: string; lang: string }[];
+  camps: CampVisit[];
 }
 
-export function buildUserDetail(data: AnalyticsData, guide: GuideIndex, userId: string): UserDetail | null {
+export function buildUserDetail(data: AnalyticsData, guide: GuideIndex, userId: string, visits: CampVisit[] = []): UserDetail | null {
   const user = data.users.find(u => u.userId === userId);
   if (!user) return null;
 
@@ -344,7 +359,8 @@ export function buildUserDetail(data: AnalyticsData, guide: GuideIndex, userId: 
   const { aliases: _aliases, ...profile } = user;
   void _aliases;
   return {
-    profile,
+    profile: { ...profile, source: sourceLabel(profile.source, visits) },
+    camps: visitsOf(user, visits),
     totals: { views: stats.views, distinctPoints: stats.distinctPoints, activeDays: stats.activeDays, firstActive: stats.firstActive, lastActive: stats.lastActive },
     languages: stats.languages,
     chapters: guide.chapters.map(c => ({
@@ -365,15 +381,15 @@ function csvCell(v: string | number): string {
   return /[",\n\r]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
 }
 
-export function buildUsersCsv(data: AnalyticsData, guide: GuideIndex): string {
+export function buildUsersCsv(data: AnalyticsData, guide: GuideIndex, visits: CampVisit[] = []): string {
   const stats = rollupUsers(data, guide);
   const iso = (ms: number) => (ms ? new Date(ms).toISOString() : '');
-  const header = ['name', 'age', 'gender', 'mobile', 'email', 'country', 'state', 'district', 'user_type', 'source', 'needs_assistance', 'registered_at', 'views', 'points_read', 'chapters_completed', 'active_days', 'first_active', 'last_active'];
+  const header = ['name', 'age', 'gender', 'mobile', 'email', 'country', 'state', 'district', 'user_type', 'source', 'needs_assistance', 'registered_at', 'views', 'points_read', 'chapters_completed', 'active_days', 'first_active', 'last_active', 'camps_attended'];
   const lines = [header.join(',')];
   for (const u of [...data.users].sort((a, b) => b.registeredAt - a.registeredAt)) {
     const s = stats.get(u.userId) ?? EMPTY_STATS;
     lines.push(
-      [u.name, u.age, u.gender, u.mobile, u.email, u.country, u.state, u.district, u.userType, u.source, u.needsAssistance ? 'Yes' : 'No', iso(u.registeredAt), s.views, s.distinctPoints, completedChapters(s, guide), s.activeDays, iso(s.firstActive), iso(s.lastActive)]
+      [u.name, u.age, u.gender, u.mobile, u.email, u.country, u.state, u.district, u.userType, u.source, u.needsAssistance ? 'Yes' : 'No', iso(u.registeredAt), s.views, s.distinctPoints, completedChapters(s, guide), s.activeDays, iso(s.firstActive), iso(s.lastActive), visitsOf(u, visits).length]
         .map(csvCell)
         .join(',')
     );

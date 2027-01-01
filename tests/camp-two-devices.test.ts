@@ -10,7 +10,7 @@ import { SCREENING_QUESTIONS } from '@/lib/screening';
 import type { Staff } from '@/lib/staffAuth';
 import { fakeSheet } from './helpers/fakeSheets';
 import { fakeSupabase } from './helpers/fakeSupabase';
-import { seedRegistrations } from './helpers/registrations';
+import { seedRegistrations } from './helpers/fixtures';
 
 vi.mock('@/lib/supabase', async () => {
   const { fakeSupabase } = await import('./helpers/fakeSupabase');

@@ -15,7 +15,7 @@ import type { StaffRow } from '@/lib/staffManage';
 import { invalidateScreeningConfigCache } from '@/lib/screeningConfig';
 import { fakeSheet } from './helpers/fakeSheets';
 import { fakeSupabase } from './helpers/fakeSupabase';
-import { seedRegistrations } from './helpers/registrations';
+import { seedRegistrations } from './helpers/fixtures';
 import { request } from './helpers/http';
 
 const jar = new Map<string, string>();

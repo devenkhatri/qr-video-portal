@@ -7,7 +7,7 @@ import type { Staff } from '@/lib/staffAuth';
 import { NO_FOLLOW_UP } from '@/lib/followUp';
 import { fakeSheet } from './helpers/fakeSheets';
 import { fakeSupabase } from './helpers/fakeSupabase';
-import { registrations, seedRegistrations } from './helpers/registrations';
+import { registrations, seedRegistrations } from './helpers/fixtures';
 
 vi.mock('@/lib/supabase', async () => {
   const { fakeSupabase } = await import('./helpers/fakeSupabase');
@@ -344,6 +344,13 @@ describe('reader accounts for camp people', () => {
     await save(entry(1, { editedMsAgo: 60_000 }));
     await save(entry(1, { answers: answers(4, 5) }));
     expect(registrations()[0]).toMatchObject({ screening_score: '8', screening_answers: stored()[0].answers });
+  });
+
+  // Otherwise nothing could find the old copy again, even on a wrong number
+  it('takes its copy back when a correction leaves the score to check', async () => {
+    await save(entry(1, { editedMsAgo: 60_000 }));
+    await save(entry(1, { answers: { 4: true }, deviceScore: 8 }));
+    expect(screening(registrations()[0])).toEqual(['', '', '', '']);
   });
 
   it('never replaces a result the reader got themselves', async () => {

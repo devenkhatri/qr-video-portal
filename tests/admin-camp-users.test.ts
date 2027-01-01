@@ -1,0 +1,121 @@
+import { createElement } from 'react';
+import { renderToStaticMarkup } from 'react-dom/server';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { GET as getUser } from '@/app/api/admin/users/[id]/route';
+import { GET as getUsers } from '@/app/api/admin/users/route';
+import CampVisits from '@/components/admin/CampVisits';
+import type { CampVisit } from '@/lib/campPeople';
+import { NO_FOLLOW_UP } from '@/lib/followUp';
+import { getGuideIndex } from '@/lib/guide';
+import { getStaff, type Staff } from '@/lib/staffAuth';
+import { buildUserDetail, buildUserRows, buildUsersCsv, type AnalyticsData, type RawUser } from '@/lib/userAnalytics';
+import { fakeSheet } from './helpers/fakeSheets';
+import { seedGuide, seedRegistrations } from './helpers/fixtures';
+import { request } from './helpers/http';
+
+vi.mock('@/lib/staffAuth', () => ({ getStaff: vi.fn(async () => null) }));
+
+const SUPER: Staff = { id: 'u1', email: 'a@x.in', role: 'super_admin', district: null };
+const signIn = (role: Staff['role'] | null) => vi.mocked(getStaff).mockResolvedValue(role ? { ...SUPER, role } : null);
+
+const CAMP = '00000000-0000-4000-8000-000000000900';
+const visit = (change: Partial<CampVisit> = {}): CampVisit => ({
+  userId: 'u-old', personId: 'p1', campId: CAMP, screeningDate: '2027-01-02', name: 'Test Person', sex: 'female',
+  score: 4, checkScore: false, campDate: '2027-01-02', phc: 'Jagudan', taluka: 'Visnagar', district: 'Mehsana',
+  followUp: { ...NO_FOLLOW_UP, via: 'abnormal', outcome: 'pre_cancer', remarks: 'Private remark' }, ...change,
+});
+
+const user = (change: Partial<RawUser> = {}): RawUser => ({
+  userId: 'u-new', name: 'Test Person', age: '40', gender: 'Female', mobile: '9000000001', email: '', country: 'India',
+  state: 'Gujarat', district: 'Mehsana', userType: 'Normal Person', registeredAt: 1, source: CAMP,
+  needsAssistance: false, aliases: ['u-old', 'u-new'], ...change,
+});
+const data = (...users: RawUser[]): AnalyticsData => ({ users, events: [], isDemo: false });
+const TWO = [visit(), visit({ userId: 'u-new', personId: 'p2', campId: 'other' })];
+
+beforeEach(() => {
+  seedGuide();
+  signIn('super_admin');
+});
+
+describe('camp visits in the users data', () => {
+  it('counts visits through every user id of a number', async () => {
+    const rows = buildUserRows(data(user(), user({ userId: 'u-x', aliases: ['u-x'] })), await getGuideIndex(), TWO);
+    expect(rows.map(r => r.camps).sort()).toEqual([0, 2]);
+  });
+
+  it('gives a user’s visits in the detail', async () => {
+    const detail = buildUserDetail(data(user()), await getGuideIndex(), 'u-new', TWO);
+    expect(detail?.camps).toEqual(TWO);
+  });
+
+  it('names the camp a user joined through, and leaves other sources alone', async () => {
+    const guide = await getGuideIndex();
+    const [fromCamp, fromQr] = buildUserRows(data(user(), user({ userId: 'u-q', aliases: ['u-q'], source: 'qr' })), guide, TWO);
+    expect(fromCamp.source).toBe('Camp: Jagudan, 2 Jan 2027');
+    expect(fromQr.source).toBe('qr');
+    expect(buildUserDetail(data(user()), guide, 'u-new', TWO)?.profile.source).toBe('Camp: Jagudan, 2 Jan 2027');
+  });
+
+  it('exports a count of camps and no health detail', async () => {
+    const [header, line] = buildUsersCsv(data(user()), await getGuideIndex(), TWO).split('\r\n');
+    expect(header.endsWith(',camps_attended')).toBe(true);
+    expect(line.endsWith(',2')).toBe(true);
+    expect(line).toContain(CAMP);
+    expect(line).not.toMatch(/Private remark|abnormal|pre_cancer|Pre-Cancer/);
+  });
+});
+
+describe('the admin users routes', () => {
+  beforeEach(() => {
+    seedRegistrations(['u-1', 'Test Person', '40', 'Female', '9000000001', '', 'India', 'Gujarat', 'Mehsana', 'Normal Person', '2027-01-02T00:00:00.000Z', CAMP, 'No']);
+    fakeSheet.seed('analytics', [['event_id', 'point_id', 'user_id', 'timestamp', 'language']]);
+    fakeSheet.seed('camps', [['camp_id', 'date', 'district', 'taluka', 'phc', 'created_by'], [CAMP, '2027-01-02', 'Mehsana', 'Visnagar', 'Jagudan', 'someone']]);
+    fakeSheet.seed('camp_people', [
+      ['person_id', 'camp_id', 'screening_date', 'name', 'sex', 'score', 'via_exam', 'user_id'],
+      ['p1', CAMP, '2027-01-02', 'Test Person', 'female', '4', 'abnormal', 'u-1'],
+      ['p2', CAMP, '2027-01-02', 'Saved Earlier', 'male', '0', '', ''],
+    ]);
+  });
+
+  const list = () => getUsers(request('/api/admin/users'));
+  const detail = () => getUser(request('/api/admin/users/u-1'), { params: { id: 'u-1' } });
+
+  it('give a super admin the camp visits', async () => {
+    expect((await (await list()).json()).users).toMatchObject([{ userId: 'u-1', camps: 1, source: 'Camp: Jagudan, 2 Jan 2027' }]);
+    expect((await (await detail()).json()).camps).toMatchObject([{ personId: 'p1', phc: 'Jagudan', score: 4, followUp: { via: 'abnormal' } }]);
+  });
+
+  it.each([['manager'], ['camp_creator'], [null]] as const)('refuse %s', async role => {
+    signIn(role);
+    expect((await list()).status).toBe(401);
+    expect((await detail()).status).toBe(401);
+  });
+});
+
+describe('the camps section of a user', () => {
+  const html = (visits: CampVisit[]) => renderToStaticMarkup(createElement(CampVisits, { visits }));
+
+  it('shows where, who, the score and the results', () => {
+    const out = html([visit()]);
+    for (const text of ['Camps', 'Jagudan', 'Visnagar', '2 Jan 2027', 'Test Person', 'Score 4', 'Follow-up', 'Needed', 'VIA exam', 'Abnormal', 'Breast exam', 'Final outcome', 'Pre-Cancer']) {
+      expect(out).toContain(text);
+    }
+  });
+
+  it('leaves the exams out when no follow-up is needed, and marks a score to check', () => {
+    const out = html([visit({ score: 0, checkScore: true, followUp: NO_FOLLOW_UP })]);
+    expect(out).toContain('Not needed');
+    expect(out).toContain('to check');
+    expect(out).toContain('Normal');
+    expect(out).not.toContain('VIA exam');
+  });
+
+  it('asks no VIA of a man', () => {
+    expect(html([visit({ sex: 'male', followUp: { ...NO_FOLLOW_UP, followUp: 'yes' } })])).not.toContain('VIA exam');
+  });
+
+  it('shows nothing without visits', () => {
+    expect(html([])).toBe('');
+  });
+});

@@ -32,6 +32,23 @@ export type DevicePersonData = Omit<PersonFields, 'answers'> & {
   followUp: FollowUp;
 };
 
+/** One camp entry of a reader account, for the admin Users screen. */
+export interface CampVisit {
+  userId: string;
+  personId: string;
+  campId: string;
+  screeningDate: string;
+  name: string;
+  sex: Sex;
+  score: number;
+  checkScore: boolean;
+  campDate: string;
+  phc: string;
+  taluka: string;
+  district: string;
+  followUp: FollowUp;
+}
+
 export type PersonResult =
   | { id: string; ok: true; person: DevicePersonData }
   | { id: string; ok: false; status: number; error: string };
@@ -102,6 +119,23 @@ export async function getPerson(actor: Staff, id: string): Promise<PersonFields 
   const row = (await readTab(SPEC))?.rows.get(id);
   if (!row || !visible.has(row.values.camp_id)) throw new StaffError('No such person.', 404);
   return { ...toData(row.values), answers: readAnswers(row.values.answers ?? '') };
+}
+
+/** Every linked camp entry the actor may see, newest screening date first. */
+export async function listCampVisits(actor: Staff): Promise<CampVisit[]> {
+  const camps = new Map((await listCamps(actor)).map(c => [c.id, c]));
+  const rows = [...((await readTab(SPEC))?.rows.values() ?? [])].map(r => r.values);
+  return rows
+    .filter(v => v.user_id && camps.has(v.camp_id))
+    .sort((a, b) => b.screening_date.localeCompare(a.screening_date) || (b.created_at ?? '').localeCompare(a.created_at ?? ''))
+    .map(v => {
+      const camp = camps.get(v.camp_id)!;
+      const { id: personId, campId, screeningDate, name, sex, score, checkScore, followUp } = toData(v);
+      return {
+        userId: v.user_id, personId, campId, screeningDate, name, sex: sex as Sex, score, checkScore, followUp,
+        campDate: camp.date, phc: camp.phc, taluka: camp.taluka, district: camp.district,
+      };
+    });
 }
 
 /** Which details differ; `answers` is compared only when they were sent. */
@@ -204,7 +238,10 @@ export async function savePeopleAndList(
       const camp = camps.find(c => c.id === person.campId)!;
       userId = users.link({ ...person, sex: person.sex as Sex, country: camp.country, state: camp.state, district: camp.district, campId: camp.id });
     }
-    users.screen(userId, person.mobile, person.name, copyOf(after, config.thresholds), moved ? null : previous);
+    const copy = copyOf(after, config.thresholds);
+    // The score now needs checking, so the earlier one is not to be relied on
+    if (!moved && previous && !copy) users.clear(userId, person.mobile, previous);
+    users.screen(userId, person.mobile, person.name, copy, moved ? null : previous);
     return userId;
   };
 
