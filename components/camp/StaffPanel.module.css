@@ -37,8 +37,26 @@ select.input:not(:disabled) { color: var(--color-text); }
 .primary { border-color: transparent; background: var(--color-primary-dark); color: #fff; }
 .danger { border-color: transparent; background: var(--color-error); color: #fff; }
 .btn:disabled, .primary:disabled, .danger:disabled { opacity: 0.55; cursor: default; }
-.list { list-style: none; display: grid; gap: var(--space-3); }
-.top { display: flex; align-items: baseline; justify-content: space-between; gap: var(--space-3); overflow-wrap: anywhere; }
+/* The staff list: one line per person, stacked on narrow screens */
+.list {
+  list-style: none;
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-lg);
+}
+.person {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2) var(--space-3);
+  padding: var(--space-3) var(--space-4);
+}
+.person + .person { border-top: 1px solid var(--color-border); }
+.who { flex: 1 1 18rem; min-width: 0; }
+.name { display: flex; flex-wrap: wrap; align-items: baseline; gap: var(--space-2); overflow-wrap: anywhere; }
+.actions { display: flex; flex-wrap: wrap; gap: var(--space-2); }
+.actions > button { min-height: 36px; padding: 0.25rem 0.75rem; font-size: 0.85rem; }
 .on { color: var(--color-success); font-size: 0.8rem; font-weight: 700; }
 .off { color: var(--color-warning); font-size: 0.8rem; font-weight: 700; }
 .meta { color: var(--color-text-muted); font-size: 0.85rem; overflow-wrap: anywhere; }

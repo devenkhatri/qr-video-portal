@@ -31,6 +31,8 @@ export default function StaffPanel({ me }: { me: Me }) {
   const [message, setMessage] = useState<{ text: string; error: boolean } | null>(null);
   const districtAdmin = me.role === 'district_admin';
   const own = editing?.id === me.id;
+  // Super admins are added by hand in Supabase; the role is listed only for one who already is
+  const roles = (Object.keys(ROLE_NAMES) as Role[]).filter(role => role !== 'super_admin' || editing?.role === role);
 
   const load = useCallback(async () => {
     try {
@@ -140,15 +142,15 @@ export default function StaffPanel({ me }: { me: Me }) {
               disabled={districtAdmin || own}
               onChange={e => setForm({ ...form, role: e.target.value as Role })}
             >
-              {(Object.keys(ROLE_NAMES) as Role[]).map(role => (
+              {roles.map(role => (
                 <option key={role} value={role}>{ROLE_NAMES[role]}</option>
               ))}
             </select>
           </label>
           {form.role !== 'super_admin' && (
             <label className={styles.field}>
-              District
-              <input {...field('district')} list="staff-districts" required maxLength={60} readOnly={districtAdmin} />
+              {form.role === 'camp_creator' && !districtAdmin ? 'District (optional)' : 'District'}
+              <input {...field('district')} list="staff-districts" required={form.role === 'district_admin'} maxLength={60} readOnly={districtAdmin} />
               <datalist id="staff-districts">
                 {districts.map(d => <option key={d} value={d} />)}
               </datalist>
@@ -174,17 +176,19 @@ export default function StaffPanel({ me }: { me: Me }) {
       ) : (
         <ul className={styles.list}>
           {staff.map(person => (
-            <li key={person.id} className={styles.card}>
-              <div className={styles.top}>
-                <strong>{person.fullName}{person.id === me.id ? ' (you)' : ''}</strong>
-                <span className={person.disabled ? styles.off : styles.on}>{person.disabled ? 'Disabled' : 'Active'}</span>
+            <li key={person.id} className={styles.person}>
+              <div className={styles.who}>
+                <p className={styles.name}>
+                  <strong>{person.fullName}{person.id === me.id ? ' (you)' : ''}</strong>
+                  <span className={person.disabled ? styles.off : styles.on}>{person.disabled ? 'Disabled' : 'Active'}</span>
+                </p>
+                <p className={styles.meta}>
+                  {person.email} · {ROLE_NAMES[person.role]}
+                  {person.district ? ` · ${person.district}` : ''}
+                  {person.mobile ? ` · ${person.mobile}` : ''}
+                </p>
               </div>
-              <p className={styles.meta}>
-                {person.email} · {ROLE_NAMES[person.role]}
-                {person.district ? ` · ${person.district}` : ''}
-                {person.mobile ? ` · ${person.mobile}` : ''}
-              </p>
-              <div className={styles.row}>
+              <div className={styles.actions}>
                 <button type="button" className={styles.btn} onClick={() => edit(person)} disabled={busy}>Edit</button>
                 {person.id !== me.id && person.disabled && (
                   <button type="button" className={styles.btn} onClick={() => setDisabled(person, false)} disabled={busy}>Enable</button>

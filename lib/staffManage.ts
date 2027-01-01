@@ -37,6 +37,8 @@ const CANT_INVITE = "We couldn't send the invite. Try again in a few minutes.";
 
 const TOO_MANY = 'Too many emails sent. Wait a while and try again.';
 const CHANGED = 'Someone else changed this account. Reload and try again.';
+// The first super admin, and any other, is added by hand in Supabase
+const NO_NEW_SUPER = "Super admins can't be added here.";
 
 /**
  * Supabase sends only a few dozen emails an hour, shared with sign-in codes, so one account must not
@@ -113,8 +115,9 @@ function cleanDetails(input: { fullName: unknown; mobile: unknown; role: unknown
   const role = input.role as Role;
   if (!ROLES.includes(role)) throw new StaffError('Choose a role.', 400);
 
-  const district = role === 'super_admin' ? null : text(input.district);
-  if (district !== null && (!district || district.length > 60)) throw new StaffError('Enter the district.', 400);
+  // Only a district admin must have one: it decides which staff and camps they can see
+  const district = role === 'super_admin' ? null : text(input.district) || null;
+  if ((role === 'district_admin' && !district) || (district?.length ?? 0) > 60) throw new StaffError('Enter the district.', 400);
 
   return { full_name: fullName, mobile: mobileText ? normalizeMobile(mobileText) : null, role, district };
 }
@@ -165,6 +168,7 @@ export async function inviteStaff(actor: Staff, input: unknown, ip: string | nul
 
   const districtAdmin = actor.role === 'district_admin';
   if (districtAdmin && body.role !== 'camp_creator') throw new StaffError(ONLY_OWN_CREATORS, 403);
+  if (body.role === 'super_admin') throw new StaffError(NO_NEW_SUPER, 403);
   const details = cleanDetails({
     fullName: body.fullName,
     mobile: body.mobile,
@@ -213,6 +217,7 @@ export async function updateStaff(actor: Staff, id: string, input: unknown, ip: 
   const changesDistrict = body.district !== undefined && !sameDistrict(text(body.district), target.district);
   if (id === actor.id && (changesRole || body.disabled === true)) throw new StaffError("You can't change your own access.", 403);
   if (actor.role === 'district_admin' && (changesRole || changesDistrict)) throw new StaffError(ONLY_OWN_CREATORS, 403);
+  if (changesRole && body.role === 'super_admin') throw new StaffError(NO_NEW_SUPER, 403);
 
   const details = cleanDetails({
     fullName: body.fullName ?? target.full_name,

@@ -102,10 +102,44 @@ it.each([
   ['no name', { fullName: '  ' }],
   ['a name over 100 characters', { fullName: 'x'.repeat(101) }],
   ['an unknown role', { role: 'reader' }],
-  ['no district for a camp creator', { district: ' ' }],
+  ['no district for a district admin', { role: 'district_admin', district: ' ' }],
+  ['a district over 60 characters', { district: 'x'.repeat(61) }],
   ['a short mobile', { mobile: '12345' }],
 ])('refuses %s', async (_, bad) => {
   await expect(inviteStaff(SUPER, { ...NEW, ...bad }, null)).rejects.toMatchObject({ status: 400 });
+});
+
+it.each([undefined, '', '  '])('adds a camp creator without a district (%j)', async district => {
+  const row = await inviteStaff(SUPER, { ...NEW, district }, null);
+  expect(row.district).toBeNull();
+  expect(fakeSupabase.profiles.at(-1)).toMatchObject({ role: 'camp_creator', district: null });
+});
+
+it('lets the district of a camp creator be cleared, but not that of a district admin', async () => {
+  expect((await updateStaff(SUPER, 'c1', { district: '' }, null)).district).toBeNull();
+  await expect(updateStaff(SUPER, 'd1', { district: '' }, null)).rejects.toMatchObject({ status: 400 });
+});
+
+it('does not add a super admin', async () => {
+  await expect(inviteStaff(SUPER, { ...NEW, role: 'super_admin' }, null)).rejects.toMatchObject({
+    status: 403,
+    message: "Super admins can't be added here.",
+  });
+  expect(fakeSupabase.invited).toEqual([]);
+});
+
+it('does not promote anyone to super admin', async () => {
+  await expect(updateStaff(SUPER, 'd1', { role: 'super_admin' }, null)).rejects.toMatchObject({
+    status: 403,
+    message: "Super admins can't be added here.",
+  });
+  expect(fakeSupabase.profiles.find(p => p.id === 'd1')).toMatchObject({ role: 'district_admin' });
+});
+
+it('still edits an existing super admin', async () => {
+  fakeSupabase.profiles.push(profile('s2', 'two@x.in', 'super_admin', null));
+  const row = await updateStaff(SUPER, 's2', { role: 'super_admin', fullName: 'Renamed' }, null);
+  expect(row).toMatchObject({ role: 'super_admin', fullName: 'Renamed' });
 });
 
 it('resends by emailing a sign-in code', async () => {

@@ -42,7 +42,7 @@ camp photos, and the Supabase move (DRNT-40).
 
 | | Super admin | District admin | Camp creator |
 |---|---|---|---|
-| Invite staff | any role | camp creators in own district | nobody |
+| Invite staff | district admins and camp creators | camp creators in own district | nobody |
 | Create camps | yes | own district | yes |
 | See and follow up people | all | own district | own camps |
 | Reports | all districts | own district | own camps **(assumed)** |
@@ -53,8 +53,11 @@ camp photos, and the Supabase move (DRNT-40).
 - District matching ignores capitals and extra spaces. District names already in use are suggested
   while typing.
 - Nobody can disable or demote themselves, and one active super admin must always remain.
-- A camp creator's district comes from their profile and is filled into new camps, editable
-  **(assumed)**.
+- Super admins are not added or promoted on the Staff screen; they are added by hand in Supabase.
+- A district is required for a district admin and optional for a camp creator. A creator without one
+  is managed by super admins only.
+- Where a camp creator has a district, it is filled into new camps, editable **(assumed)**;
+  otherwise they type it.
 
 ## Data
 
