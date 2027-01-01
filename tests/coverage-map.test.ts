@@ -58,6 +58,7 @@ const COVERAGE: Record<string, string> = {
   'lib/staffManage.ts': 'staff-manage.test.ts',
   'lib/campAuth.ts': 'camp-api.test.ts',
   'lib/campFields.ts': 'camps.test.ts',
+  'lib/personFields.ts': 'camp-people.test.ts',
   'lib/camps.ts': 'camps.test.ts',
   'lib/campDevice.ts': 'camp-device.test.ts',
   'lib/campSync.ts': 'camp-sync.test.ts',
