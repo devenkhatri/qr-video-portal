@@ -71,6 +71,7 @@ export async function readyTab(spec: TabSpec): Promise<Tab> {
   }
   const missing = spec.columns.filter(column => !tab.headers.includes(column));
   if (missing.length) {
+    await widen(spec.tab, tab.headers.length + missing.length);
     await sheets.spreadsheets.values.update({
       spreadsheetId: SHEET_ID,
       range: `${spec.tab}!${colLetter(tab.headers.length)}1`,
@@ -80,6 +81,19 @@ export async function readyTab(spec: TabSpec): Promise<Tab> {
     tab.headers.push(...missing);
   }
   return tab;
+}
+
+/** A new tab has 26 columns, and a write past the edge of the grid is refused. */
+async function widen(title: string, columns: number) {
+  const sheets = getSheetsClient();
+  const { data } = await sheets.spreadsheets.get({ spreadsheetId: SHEET_ID, fields: 'sheets.properties' });
+  const properties = data.sheets?.find(s => s.properties?.title === title)?.properties;
+  const length = columns - (properties?.gridProperties?.columnCount ?? columns);
+  if (length <= 0) return;
+  await sheets.spreadsheets.batchUpdate({
+    spreadsheetId: SHEET_ID,
+    requestBody: { requests: [{ appendDimension: { sheetId: properties!.sheetId, dimension: 'COLUMNS', length } }] },
+  });
 }
 
 export interface Change {

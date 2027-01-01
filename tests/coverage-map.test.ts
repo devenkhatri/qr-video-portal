@@ -59,6 +59,7 @@ const COVERAGE: Record<string, string> = {
   'lib/campAuth.ts': 'camp-api.test.ts',
   'lib/followUp.ts': 'follow-up.test.ts',
   'app/api/camp/people/route.ts': 'camp-api.test.ts',
+  'app/api/camp/follow-ups/route.ts': 'camp-api.test.ts',
   'app/api/camp/screening/route.ts': 'camp-api.test.ts',
   'lib/campFields.ts': 'camps.test.ts',
   'lib/personFields.ts': 'camp-people.test.ts',

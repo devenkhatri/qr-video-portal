@@ -5,12 +5,16 @@
  * - A person is seen and changed by whoever may see their camp.
  * - The server scores the answers itself; the device's score is kept only when it cannot.
  * - The later edit wins, not the later sync.
- * - The follow-up columns are left blank until someone sets them (DRNT-63).
+ * - The follow-up columns are left blank until someone sets them (DRNT-63). They are saved and judged
+ *   field by field, so two devices recording different exams do not undo each other.
  */
 import { writeRequiredAudit } from './apiLog';
 import type { Camp } from './campFields';
 import { listCamps, MAX_BATCH } from './camps';
 import { readTab, readyTab, timeAgo, writeRows, type Change, type Row } from './campTab';
+import {
+  cleanChanges, FIELD_NAMES, FOLLOW_FIELDS, hasResult, type FollowField, type FollowUp,
+} from './followUp';
 import { cleanPerson, scoreOf, type PersonFields, type ScreeningSet, type Sex } from './personFields';
 import { getLiveScreeningConfig } from './screeningConfig';
 import { RANGES } from './sheets';
@@ -18,7 +22,12 @@ import type { Staff } from './staffAuth';
 import { StaffError } from './staffManage';
 
 /** What a device may keep after syncing: no answers and no consent record. */
-export type DevicePersonData = Omit<PersonFields, 'answers'> & { score: number; checkScore: boolean; updatedAt: string };
+export type DevicePersonData = Omit<PersonFields, 'answers'> & {
+  score: number;
+  checkScore: boolean;
+  updatedAt: string;
+  followUp: FollowUp;
+};
 
 export type PersonResult =
   | { id: string; ok: true; person: DevicePersonData }
@@ -32,11 +41,19 @@ const SPEC = {
     'person_id', 'camp_id', 'screening_date', 'name', 'age', 'sex', 'mobile', 'consent_at', 'answers', 'score',
     'check_score', 'follow_up', 'via_exam', 'breast_exam', 'oral_exam', 'tests_status', 'tests_done',
     'oncologist_opinion', 'final_outcome', 'suspected_site', 'remarks', 'created_by', 'created_by_email',
-    'created_at', 'updated_at',
+    'created_at', 'updated_at', 'details_at', 'follow_up_times',
   ],
 };
 
 type Values = Record<string, string>;
+
+const FOLLOW_COLUMNS: Record<FollowField, string> = {
+  followUp: 'follow_up', via: 'via_exam', breast: 'breast_exam', oral: 'oral_exam', tests: 'tests_status',
+  testsDone: 'tests_done', opinion: 'oncologist_opinion', outcome: 'final_outcome', site: 'suspected_site', remarks: 'remarks',
+};
+
+const readFollowUp = (v: Values) =>
+  Object.fromEntries(FOLLOW_FIELDS.map(field => [field, v[FOLLOW_COLUMNS[field]] ?? ''])) as FollowUp;
 
 const toData = (v: Values): DevicePersonData => ({
   id: v.person_id,
@@ -49,6 +66,7 @@ const toData = (v: Values): DevicePersonData => ({
   score: Number(v.score),
   checkScore: v.check_score === 'TRUE',
   updatedAt: v.updated_at,
+  followUp: readFollowUp(v),
 });
 
 const writeAnswers = (answers: Record<number, boolean>) =>
@@ -115,6 +133,9 @@ function scored(person: PersonFields, deviceScore: unknown, set: ScreeningSet) {
 
 const refused = (id: string, error: string, status = 400): PersonResult => ({ id, ok: false, status, error });
 
+/** The later of two ISO times */
+const later = (a: string | undefined, b: string) => (a && a > b ? a : b);
+
 const idOf = (input: unknown) => String((input as { id?: unknown } | null)?.id ?? '');
 
 interface Sent {
@@ -122,6 +143,17 @@ interface Sent {
   consentMsAgo?: unknown;
   deviceScore?: unknown;
 }
+
+/** Who changed whom, and nothing about what: the values are health details. */
+const audit = (actor: Staff, ip: string | null, action: string, id: string, campId: string) =>
+  writeRequiredAudit({
+    action,
+    targetType: 'camp_person',
+    targetId: id,
+    details: { campId },
+    ip,
+    actor: { actorId: actor.id, actorEmail: actor.email },
+  });
 
 /** Saves, and gives the list the device keeps as it then is, from one read of each tab. */
 export async function savePeopleAndList(
@@ -158,7 +190,8 @@ export async function savePeopleAndList(
     const changes = current && differing(current, person);
     if (changes && !changes.details.length && !changes.answers) return { id: person.id, ok: true, person: toData(current!) };
     const edited = timeAgo(sent.editedMsAgo, now);
-    if (current && current.updated_at > edited) return refused(person.id, newerMessage(changes!), 409);
+    // Not `updated_at` alone: recording a follow-up moves that on without touching these details
+    if (current && (current.details_at || current.updated_at) > edited) return refused(person.id, newerMessage(changes!), 409);
 
     const answered = !current || changes!.answers;
     const score = answered ? scored(person, sent.deviceScore, set) : {};
@@ -174,7 +207,8 @@ export async function savePeopleAndList(
       mobile: person.mobile,
       ...(answered ? { answers: writeAnswers(person.answers!) } : {}),
       ...score,
-      updated_at: edited,
+      updated_at: later(current?.updated_at, edited),
+      details_at: edited,
       ...(current ? {} : {
         consent_at: timeAgo(sent.consentMsAgo, now),
         created_by: actor.id,
@@ -193,14 +227,7 @@ export async function savePeopleAndList(
   );
 
   for (const [id, { row, campId }] of changed) {
-    await writeRequiredAudit({
-      action: row ? 'camp_person.update' : 'camp_person.create',
-      targetType: 'camp_person',
-      targetId: id,
-      details: { campId },
-      ip,
-      actor: { actorId: actor.id, actorEmail: actor.email },
-    });
+    await audit(actor, ip, row ? 'camp_person.update' : 'camp_person.create', id, campId);
   }
   await writeRows(SPEC, tab.headers, [...changed.values()]);
 
@@ -209,4 +236,100 @@ export async function savePeopleAndList(
 
 export async function savePeople(actor: Staff, inputs: unknown, ip: string | null): Promise<PersonResult[]> {
   return (await savePeopleAndList(actor, inputs, ip)).results;
+}
+
+const NOT_WHILE_RECORDED = 'Set the exams, tests and opinion back to Pending to choose no follow-up.';
+
+interface SentField {
+  value?: unknown;
+  msAgo?: unknown;
+}
+
+/** When each follow-up field was last changed */
+function readTimes(text: string | undefined): Partial<Record<FollowField, string>> {
+  try {
+    return JSON.parse(text || '{}') ?? {};
+  } catch {
+    // Edited by hand in the Sheet: treated as never changed
+    return {};
+  }
+}
+
+/** Saves the follow-up fields a device changed, and gives the list it keeps as it then is. */
+export async function saveFollowUpsAndList(
+  actor: Staff,
+  inputs: unknown,
+  ip: string | null
+): Promise<{ results: PersonResult[]; people: DevicePersonData[] }> {
+  if (!Array.isArray(inputs)) throw new StaffError('Send the follow-ups to save.', 400);
+  if (inputs.length > MAX_BATCH) throw new StaffError(`Send up to ${MAX_BATCH} follow-ups at a time.`, 400);
+
+  const camps = await listCamps(actor);
+  const visible = campIds(camps);
+  const tab = await readyTab(SPEC);
+  const rows = new Map([...tab.rows].map(([id, row]) => [id, row.values]));
+  const now = Date.now();
+  const changed = new Map<string, Change & { campId: string }>();
+
+  const save = (input: unknown): PersonResult => {
+    const id = idOf(input);
+    const { campId, changes: sent } = (input ?? {}) as { campId?: unknown; changes?: Record<string, SentField> };
+    const row = tab.rows.get(id);
+    const current = rows.get(id);
+    // The same answer for "not yours" and "not there"
+    if (!row || !current || !visible.has(current.camp_id) || current.camp_id !== campId) {
+      return refused(id, 'No such person.', 404);
+    }
+    const cleaned = cleanChanges(Object.fromEntries(Object.entries(sent ?? {}).map(([f, c]) => [f, c?.value])));
+    if ('error' in cleaned) return refused(id, cleaned.error);
+
+    const stored = readFollowUp(current);
+    const times = readTimes(current.follow_up_times);
+    const accepted: Partial<FollowUp> = {};
+    const newer: string[] = [];
+    let latest = '';
+    for (const field of FOLLOW_FIELDS) {
+      const value = cleaned.changes[field];
+      if (value === undefined || value === stored[field]) continue;
+      const edited = timeAgo(sent![field].msAgo, now);
+      if ((times[field] ?? '') > edited) newer.push(FIELD_NAMES[field]);
+      else {
+        accepted[field] = value;
+        times[field] = edited;
+        latest = later(latest, edited);
+      }
+    }
+    if (newer.length) {
+      return refused(id, `Someone saved a newer ${newer.join(', ')} for this person. Open them, check and save again.`, 409);
+    }
+    if (!latest) return { id, ok: true, person: toData(current) };
+
+    const merged = { ...stored, ...accepted };
+    if (hasResult(merged)) {
+      if (accepted.followUp === 'no') return refused(id, NOT_WHILE_RECORDED);
+      // Whatever the score says, someone who has a result is being followed up
+      if (merged.followUp !== 'yes') {
+        accepted.followUp = 'yes';
+        times.followUp = latest;
+      }
+    }
+
+    const values: Values = {
+      ...Object.fromEntries(Object.entries(accepted).map(([f, v]) => [FOLLOW_COLUMNS[f as FollowField], v])),
+      follow_up_times: JSON.stringify(times),
+      details_at: current.details_at || current.updated_at,
+      updated_at: later(current.updated_at, latest),
+    };
+    const after = { ...current, ...values };
+    rows.set(id, after);
+    changed.set(id, { values: { ...changed.get(id)?.values, ...values }, row, campId: current.camp_id });
+    return { id, ok: true, person: toData(after) };
+  };
+
+  const results = inputs.map(save);
+
+  for (const [id, { campId }] of changed) await audit(actor, ip, 'camp_person.follow_up', id, campId);
+  await writeRows(SPEC, tab.headers, [...changed.values()]);
+
+  return { results, people: listFrom([...rows.values()], ownCamps(actor, camps)) };
 }

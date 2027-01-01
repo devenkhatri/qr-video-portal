@@ -4,6 +4,7 @@ import { inspect } from 'node:util';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { POST as verify } from '@/app/api/admin/login/verify/route';
 import { GET as getCamps, POST as postCamps } from '@/app/api/camp/camps/route';
+import { POST as postFollowUps } from '@/app/api/camp/follow-ups/route';
 import { GET as getMe } from '@/app/api/camp/me/route';
 import { GET as getPeople, POST as postPeople } from '@/app/api/camp/people/route';
 import { GET as getQuestions } from '@/app/api/camp/screening/route';
@@ -247,6 +248,45 @@ describe('the server log', () => {
     expect(logged).toContain('people POST');
     expect(logged).toContain('400');
     for (const secret of ['Test Person', '9000000001', '4:Y']) expect(logged).not.toContain(secret);
+  });
+});
+
+const FOLLOW_UP = { id: PERSON.id, campId: PERSON.campId, changes: { via: { value: 'abnormal', msAgo: 0 }, remarks: { value: 'Private remark', msAgo: 0 } } };
+const saveFollowUp = (as = 'u1') => postFollowUps(request('/api/camp/follow-ups', { body: { as, followUps: [FOLLOW_UP] } }));
+
+describe('the camp follow-up API', () => {
+  it('saves and answers with the list', async () => {
+    await signInAs('camp_creator');
+    await saveCamp();
+    await savePerson();
+    const res = await saveFollowUp();
+    expect(res.headers.get('cache-control')).toBe('no-store');
+    const body = await res.json();
+    expect(body.results).toMatchObject([{ id: PERSON.id, ok: true }]);
+    expect(body.people).toMatchObject([{ id: PERSON.id, followUp: { via: 'abnormal' } }]);
+  });
+
+  it('refuses a device that thinks someone else is signed in', async () => {
+    await signInAs('camp_creator');
+    expect((await saveFollowUp('u9')).status).toBe(409);
+  });
+
+  it('gets no details in the server log when saving a follow-up fails', async () => {
+    await signInAs('camp_creator');
+    await saveCamp();
+    await savePerson();
+    const failure = Object.assign(new Error('Invalid value: "Private remark"'), {
+      code: 400, config: { body: 'abnormal Private remark' },
+    });
+    const write = vi.spyOn(fakeSheet.client.spreadsheets.values, 'batchUpdate').mockRejectedValue(failure);
+    const log = vi.spyOn(console, 'error').mockImplementation(() => {});
+    const res = await saveFollowUp();
+    write.mockRestore();
+    const logged = inspect(log.mock.calls, { depth: Infinity });
+    log.mockRestore();
+    expect(res.status).toBe(500);
+    expect(logged).toContain('follow-ups POST');
+    for (const secret of ['Private remark', 'abnormal']) expect(logged).not.toContain(secret);
   });
 });
 

@@ -1,9 +1,10 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { getPerson, listOwnPeople, savePeople } from '@/lib/campPeople';
+import { getPerson, listOwnPeople, saveFollowUpsAndList, savePeople } from '@/lib/campPeople';
 import { saveCamps } from '@/lib/camps';
 import { cleanPerson, newPerson, scoreOf, type PersonFields, type ScreeningSet } from '@/lib/personFields';
 import { SCREENING_QUESTIONS } from '@/lib/screening';
 import type { Staff } from '@/lib/staffAuth';
+import { NO_FOLLOW_UP } from '@/lib/followUp';
 import { fakeSheet } from './helpers/fakeSheets';
 import { fakeSupabase } from './helpers/fakeSupabase';
 
@@ -177,5 +178,111 @@ describe('people in the Sheet', () => {
     const row = fakeSupabase.audit.find(a => a.action === 'camp_person.create');
     expect(row).toMatchObject({ target_type: 'camp_person', target_id: id(1), details: { campId: id(900) } });
     expect(Object.keys(row!.details as object)).toEqual(['campId']);
+  });
+});
+
+/** A change to follow-up fields, each made `msAgo` ago. */
+const follow = (values: Record<string, string>, msAgo = 0, change: Record<string, unknown> = {}) => ({
+  id: id(1), campId: id(900), changes: Object.fromEntries(Object.entries(values).map(([f, value]) => [f, { value, msAgo }])), ...change,
+});
+const saveFollow = async (input: object, actor = CREATOR) => (await saveFollowUpsAndList(actor, [input], null)).results[0];
+
+describe('follow-up in the Sheet', () => {
+  beforeEach(async () => {
+    fakeSheet.reset();
+    fakeSupabase.reset();
+    await saveCamps(CREATOR, [camp], null);
+    await savePeople(CREATOR, [entry(1, { editedMsAgo: 600_000 })], null);
+  });
+
+  it('merges different exams from two devices, whatever order they arrive in', async () => {
+    await saveFollow(follow({ via: 'abnormal' }, 60_000));
+    const result = await saveFollow(follow({ breast: 'normal' }, 120_000));
+    expect(result.ok).toBe(true);
+    expect(stored()[0]).toMatchObject({ via_exam: 'abnormal', breast_exam: 'normal', oral_exam: '' });
+    expect(stored()).toHaveLength(1);
+  });
+
+  it('refuses an older change to the same field and names the field, not the value', async () => {
+    await saveFollow(follow({ via: 'abnormal' }));
+    const result = await saveFollow(follow({ via: 'normal', oral: 'normal' }, 60_000));
+    expect(result).toMatchObject({
+      ok: false, status: 409, error: 'Someone saved a newer VIA exam for this person. Open them, check and save again.',
+    });
+    expect(!result.ok && result.error).not.toMatch(/abnormal|normal/i);
+    expect(stored()[0]).toMatchObject({ via_exam: 'abnormal', oral_exam: '' });
+  });
+
+  it('takes the newer change to a field', async () => {
+    await saveFollow(follow({ outcome: 'pre_cancer' }, 60_000));
+    await saveFollow(follow({ outcome: 'cancer' }));
+    expect(stored()[0].final_outcome).toBe('cancer');
+  });
+
+  it('sending the same follow-up twice changes nothing', async () => {
+    await saveFollow(follow({ remarks: 'Seen' }));
+    const before = stored()[0];
+    const writes = fakeSheet.writes.length;
+    expect((await saveFollow(follow({ remarks: 'Seen' }))).ok).toBe(true);
+    expect(stored()[0]).toEqual(before);
+    expect(fakeSheet.writes).toHaveLength(writes);
+  });
+
+  it('a correction to details made before a follow-up is still accepted', async () => {
+    await saveFollow(follow({ via: 'normal' }));
+    const [result] = await savePeople(CREATOR, [entry(1, { name: 'Corrected Name', editedMsAgo: 60_000 })], null);
+    expect(result.ok).toBe(true);
+    expect(stored()[0]).toMatchObject({ name: 'Corrected Name', via_exam: 'normal' });
+  });
+
+  it('recording a result writes follow_up yes', async () => {
+    await saveFollow(follow({ followUp: 'no' }, 60_000));
+    await saveFollow(follow({ breast: 'normal' }));
+    expect(stored()[0]).toMatchObject({ follow_up: 'yes', breast_exam: 'normal' });
+  });
+
+  it('refuses no follow-up while a result is recorded', async () => {
+    await saveFollow(follow({ via: 'normal' }, 60_000));
+    expect(await saveFollow(follow({ followUp: 'no' }))).toMatchObject({
+      ok: false, status: 400, error: 'Set the exams, tests and opinion back to Pending to choose no follow-up.',
+    });
+    expect((await saveFollow(follow({ via: '', followUp: 'no' }))).ok).toBe(true);
+    expect(stored()[0]).toMatchObject({ follow_up: 'no', via_exam: '' });
+  });
+
+  it('refuses a value that is not one of the choices', async () => {
+    expect(await saveFollow(follow({ via: 'positive' }))).toMatchObject({ ok: false, status: 400 });
+  });
+
+  it('a creator cannot follow up another creator\u2019s person; a manager can', async () => {
+    expect(await saveFollow(follow({ via: 'normal' }), OTHER)).toMatchObject({ ok: false, status: 404, error: 'No such person.' });
+    expect(await saveFollow(follow({ via: 'normal' }, 0, { campId: id(901) }))).toMatchObject({ ok: false, status: 404 });
+    expect(await saveFollow(follow({ via: 'normal' }, 0, { id: id(2) }))).toMatchObject({ ok: false, status: 404 });
+    expect((await saveFollow(follow({ via: 'normal' }), MANAGER)).ok).toBe(true);
+  });
+
+  it('lists follow-up with each person, blank where never set', async () => {
+    expect((await listOwnPeople(CREATOR))[0].followUp).toEqual(NO_FOLLOW_UP);
+    await saveFollow(follow({ tests: 'not_done', testsDone: 'Biopsy', site: 'Oral' }));
+    expect((await listOwnPeople(CREATOR))[0].followUp).toEqual({
+      ...NO_FOLLOW_UP, followUp: 'yes', tests: 'not_done', testsDone: 'Biopsy', site: 'Oral',
+    });
+  });
+
+  it('audits the change without health details', async () => {
+    await saveFollow(follow({ outcome: 'cancer', remarks: 'Referred' }));
+    const row = fakeSupabase.audit.find(a => a.action === 'camp_person.follow_up');
+    expect(row).toMatchObject({ target_type: 'camp_person', target_id: id(1), details: { campId: id(900) } });
+    expect(Object.keys(row!.details as object)).toEqual(['campId']);
+  });
+
+  // A new Google Sheet tab has 26 columns, fewer than the app writes
+  it('widens a tab that is too narrow for its columns', async () => {
+    fakeSheet.reset();
+    fakeSheet.limit('camp_people', 1000, 26);
+    await saveCamps(CREATOR, [camp], null);
+    const [result] = await savePeople(CREATOR, [entry(1)], null);
+    expect(result.ok).toBe(true);
+    expect(fakeSheet.rows('camp_people')[0]).toContain('follow_up_times');
   });
 });
