@@ -182,18 +182,24 @@ export async function saveOnDevice(
   }
 }
 
-async function tellServer(store: DeviceStore, send: Send) {
+/** False leaves the sign-out pending, to be done when the connection returns. */
+async function tellServer(store: DeviceStore, send: Send): Promise<boolean> {
   try {
     const { status } = await send('/api/admin/login', { method: 'DELETE' });
-    if (status === 200) await store.set('signOutPending', 0);
+    if (status !== 200) return false;
+    await store.set('signOutPending', 0);
+    return true;
   } catch {
-    // stays pending, and is done when the connection returns
+    return false;
   }
 }
 
-/** The device forgets the person at once, whether or not the server can be told now. */
-export async function signOut(store: DeviceStore, send: Send, now: number): Promise<void> {
+/**
+ * The device forgets the person at once, whether or not the server can be told now. True once the
+ * server has ended the session too.
+ */
+export async function signOut(store: DeviceStore, send: Send, now: number): Promise<boolean> {
   await store.forgetUser();
   await store.set('signOutPending', now);
-  await tellServer(store, send);
+  return tellServer(store, send);
 }

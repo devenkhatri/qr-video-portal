@@ -28,7 +28,8 @@ export default function CampApp() {
   const [online, setOnline] = useState(true);
   const [syncing, setSyncing] = useState(false);
   const [signInNeeded, setSignInNeeded] = useState(false);
-  const [form, setForm] = useState<{ fields: CampFields; title: string } | null>(null);
+  // `userId` is who opened it: what they typed must not be saved under someone who signs in later
+  const [form, setForm] = useState<{ fields: CampFields; title: string; userId: string } | null>(null);
 
   const show = useCallback(async (next: Access) => {
     if (next.kind === 'signin' && next.online) {
@@ -61,6 +62,17 @@ export default function CampApp() {
       setSyncing(false);
     }
   }, [refresh, show]);
+
+  // So that this screen opens without internet, and installs to the home screen as the camp screen
+  useEffect(() => {
+    document.querySelector('link[rel="manifest"]')?.setAttribute('href', '/camp.webmanifest');
+    // Not in development, where built files change under the same name
+    if (process.env.NODE_ENV === 'production') {
+      navigator.serviceWorker?.register('/camp-sw.js', { scope: '/camp' }).catch(error => {
+        console.error('[camp] Could not set up offline use:', error);
+      });
+    }
+  }, []);
 
   useEffect(() => {
     let active = true;
@@ -117,7 +129,7 @@ export default function CampApp() {
   }
 
   const save = async (fields: CampFields) => {
-    const saved = await saveOnDevice(store.current!, user.id, fields, Date.now());
+    const saved = await saveOnDevice(store.current!, form!.userId, fields, Date.now());
     if (!saved.ok) return saved.error;
     setForm(null);
     await refresh();
@@ -164,7 +176,7 @@ export default function CampApp() {
         onSync={sync}
       />
 
-      {form ? (
+      {form && form.userId === user.id ? (
         <CampForm
           key={form.fields.id}
           initial={form.fields}
@@ -178,11 +190,11 @@ export default function CampApp() {
           <button
             type="button"
             className={panel.primary}
-            onClick={() => setForm({ fields: newCamp(new Date(), user.district), title: 'New camp' })}
+            onClick={() => setForm({ fields: newCamp(new Date(), user.district), title: 'New camp', userId: user.id })}
           >
             New camp
           </button>
-          <CampList camps={camps} userId={user.id} onOpen={entry => setForm({ fields: entry.camp, title: 'Edit camp' })} />
+          <CampList camps={camps} userId={user.id} onOpen={entry => setForm({ fields: entry.camp, title: 'Edit camp', userId: user.id })} />
         </>
       )}
     </Screen>

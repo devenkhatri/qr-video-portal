@@ -13,6 +13,8 @@ const nextConfig = {
   // Allow fetching Google Fonts and YouTube embeds
   async headers() {
     return [
+      // The camp screens' service worker must be checked for a new version on every visit
+      { source: '/camp-sw.js', headers: [{ key: 'Cache-Control', value: 'no-cache' }] },
       {
         source: '/(.*)',
         headers: [

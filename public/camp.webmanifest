@@ -1,0 +1,10 @@
+{
+  "name": "Camps",
+  "short_name": "Camps",
+  "start_url": "/camp",
+  "scope": "/camp",
+  "display": "standalone",
+  "background_color": "#0A0F1E",
+  "theme_color": "#0A0F1E",
+  "icons": [{ "src": "/icon.png", "sizes": "512x512", "type": "image/png", "purpose": "any" }]
+}

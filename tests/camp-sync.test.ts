@@ -232,6 +232,13 @@ describe('access', () => {
     expect(await store.get('signOutPending')).toBeFalsy();
   });
 
+  it('says whether the server confirmed the sign-out', async () => {
+    expect(await signOut(store, server().send, NOW)).toBe(true);
+    for (const reply of ['unreachable', { status: 500 }] as const) {
+      expect(await signOut(store, server({ signOut: reply }).send, NOW)).toBe(false);
+    }
+  });
+
   it('completes a sign-out made offline before anything else', async () => {
     await signOut(store, server({ signOut: 'unreachable' }).send, NOW);
     expect(await loadAccess(store, server({ me: 'unreachable' }).send, NOW)).toEqual({ kind: 'signin', online: false });

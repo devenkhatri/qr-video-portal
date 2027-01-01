@@ -55,13 +55,16 @@ export default function AdminDashboard() {
   );
 
   const onLogout = useCallback(async () => {
+    let done = false;
     try {
       // Also makes the camp screens on this device forget who was signed in
-      await signOut(await openDeviceStore(), fetchSend, Date.now());
+      done = await signOut(await openDeviceStore(), fetchSend, Date.now());
     } catch {
-      await fetch('/api/admin/login', { method: 'DELETE' });
+      done = await fetch('/api/admin/login', { method: 'DELETE' }).then(res => res.ok, () => false);
     }
-    window.location.href = '/';
+    // Leaving the page would look like being signed out
+    if (done) window.location.href = '/';
+    else window.alert('Could not sign out. Check the connection and try again: you are still signed in.');
   }, []);
 
   return (
