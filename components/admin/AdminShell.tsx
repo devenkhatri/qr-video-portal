@@ -3,7 +3,7 @@
 import { useEffect, useRef, type ReactNode } from 'react';
 import Link from 'next/link';
 import { useSiteName } from '@/components/SiteNameProvider';
-import { IconActivity, IconChart, IconChat, IconEdit, IconExternal, IconHeart, IconKey, IconLogout, IconQr, IconRefresh, IconSettings, IconUsers } from './icons';
+import { IconActivity, IconChart, IconChat, IconEdit, IconExternal, IconHeart, IconKey, IconLogout, IconMap, IconQr, IconRefresh, IconSettings, IconUsers } from './icons';
 import styles from './AdminShell.module.css';
 
 export type AdminTab = 'analytics' | 'users' | 'screening' | 'chapters' | 'content' | 'whatsapp' | 'partners' | 'api' | 'settings';
@@ -82,6 +82,10 @@ export default function AdminShell({ active, onTabChange, onRefresh, refreshing,
             >
               <IconRefresh size={18} className={refreshing ? styles.spin : undefined} />
             </button>
+            <Link href="/camp" className={styles.action} aria-label="Camps" title="Camps">
+              <IconMap size={18} />
+              <span className={styles.signOutText}>Camps</span>
+            </Link>
             <Link href="/camp/staff" className={styles.action} aria-label="Staff accounts" title="Staff accounts">
               <IconUsers size={18} />
               <span className={styles.signOutText}>Staff</span>

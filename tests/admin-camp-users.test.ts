@@ -3,6 +3,7 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { GET as getUser } from '@/app/api/admin/users/[id]/route';
 import { GET as getUsers } from '@/app/api/admin/users/route';
+import AdminShell from '@/components/admin/AdminShell';
 import CampVisits from '@/components/admin/CampVisits';
 import type { CampVisit } from '@/lib/campPeople';
 import { NO_FOLLOW_UP } from '@/lib/followUp';
@@ -117,5 +118,14 @@ describe('the camps section of a user', () => {
 
   it('shows nothing without visits', () => {
     expect(html([])).toBe('');
+  });
+});
+
+describe('the admin header', () => {
+  it('links to the camps', () => {
+    const noop = () => {};
+    const props = { active: 'users' as const, onTabChange: noop, onRefresh: noop, refreshing: false, onLogout: noop };
+    const out = renderToStaticMarkup(createElement(AdminShell, props, null));
+    expect(out).toMatch(/<a[^>]*href="\/camp"[^>]*>.*?Camps<\/span><\/a>/);
   });
 });
