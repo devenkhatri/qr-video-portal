@@ -1,6 +1,6 @@
 import { IDBFactory } from 'fake-indexeddb';
 import { describe, expect, it } from 'vitest';
-import { openDeviceStore, withinOfflineWindow, type DeviceCamp, type DevicePerson, type DeviceUser, type EntryState } from '@/lib/campDevice';
+import { openDeviceStore, withinOfflineWindow, type DeviceCamp, type DeviceFollowUp, type DevicePerson, type DeviceUser, type EntryState } from '@/lib/campDevice';
 
 const HOUR = 60 * 60 * 1000;
 const ASHA: DeviceUser = { id: 'u1', email: 'asha@x.in', role: 'camp_creator', district: 'Mehsana', signedInAt: 1000 };
@@ -91,7 +91,7 @@ describe('the device store', () => {
     const factory = new IDBFactory();
     await openDeviceStore(factory);
     const opened = await new Promise(resolve => {
-      const request = factory.open('camp', 2);
+      const request = factory.open('camp', 4);
       request.onsuccess = () => resolve('opened');
       request.onblocked = () => resolve('blocked');
     });
@@ -164,5 +164,65 @@ describe('people on the device', () => {
     await store.setUser({ ...ASHA, signedInAt: 2000 });
     expect(await peopleIds(store)).toEqual(['refused', 'synced', 'waiting']);
     expect(await store.get('draft')).toEqual({ userId: 'u1' });
+  });
+});
+
+const followUp = (id: string, state: EntryState): DeviceFollowUp => ({
+  id, state, savedBy: 'u1', savedByEmail: 'asha@x.in', changedAt: 1, campId: 'c1',
+  changes: { via: { value: 'normal', at: 1 } },
+});
+const followUpIds = async (store: Awaited<ReturnType<typeof openDeviceStore>>) => (await store.followUps()).map(f => f.id).sort();
+
+describe('follow-up changes on the device', () => {
+  async function withFollowUps() {
+    const store = await filled();
+    for (const state of ['waiting', 'synced', 'refused'] as const) {
+      await store.saveFollowUp('u1', state, () => followUp(state, state));
+    }
+    return store;
+  }
+
+  it('upgrading from version 2 keeps waiting camps and people', async () => {
+    const factory = new IDBFactory();
+    await new Promise<void>((resolve, reject) => {
+      const request = factory.open('camp', 2);
+      request.onupgradeneeded = () => {
+        request.result.createObjectStore('camps', { keyPath: 'id' }).put(entry('waiting', 'waiting'));
+        request.result.createObjectStore('people', { keyPath: 'id' }).put(person('waiting', 'waiting'));
+        request.result.createObjectStore('meta').put(ASHA, 'user');
+      };
+      request.onsuccess = () => {
+        request.result.close();
+        resolve();
+      };
+      request.onerror = () => reject(request.error);
+    });
+    const store = await openDeviceStore(factory);
+    expect(await ids(store)).toEqual(['waiting']);
+    expect(await peopleIds(store)).toEqual(['waiting']);
+    expect(await store.followUps()).toEqual([]);
+  });
+
+  it('keeps a waiting follow-up through sign-out and a change of user', async () => {
+    const store = await withFollowUps();
+    await store.forgetUser();
+    expect(await followUpIds(store)).toEqual(['refused', 'waiting']);
+    await store.setUser(RAVI);
+    expect(await followUpIds(store)).toEqual(['refused', 'waiting']);
+  });
+
+  it('does not replace another user\u2019s unsent follow-up', async () => {
+    const store = await withFollowUps();
+    await store.setUser(RAVI);
+    expect(await store.saveFollowUp('u2', 'waiting', () => followUp('waiting', 'waiting'))).toBe('theirs');
+    expect(await store.saveFollowUp('u1', 'waiting', () => followUp('waiting', 'waiting'))).toBe('signin');
+  });
+
+  it('drops the synced ones, only for the person still signed in', async () => {
+    const store = await withFollowUps();
+    await store.dropSyncedFollowUps('u2');
+    expect(await followUpIds(store)).toEqual(['refused', 'synced', 'waiting']);
+    await store.dropSyncedFollowUps('u1');
+    expect(await followUpIds(store)).toEqual(['refused', 'waiting']);
   });
 });
