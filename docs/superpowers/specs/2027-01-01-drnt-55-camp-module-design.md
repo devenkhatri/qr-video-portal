@@ -1,7 +1,6 @@
 # Camp module (DRNT-55): design
 
-Status: approved. Steps 1 to 4 are built. The reader accounts section was added on 2027-01-01 and is
-awaiting approval.
+Status: approved. Steps 1 to 5 are built, and the reader accounts added on 2027-01-01.
 
 Where this differs from the Jira text, this document is newer.
 Items marked **(assumed)** were filled in without a decision. Check those first.
@@ -230,8 +229,8 @@ old, because of the Google Sheets read limit.
 
 ## Audit
 
-Invites, role changes, camp creation, person changes and report downloads are recorded with who
-and when.
+Invites, role changes, camp creation, person changes, and report downloads and prints are recorded
+with who and when. Searches are not recorded.
 
 ## Delivery order
 
@@ -248,7 +247,7 @@ added to the coverage map. Offline behaviour also gets a manual check on a real 
 
 - A synced person's name, age, sex, mobile and date can be corrected offline; their answers only online.
 - Follow-up columns are left blank until someone sets them, so step 4 applies the DRNT-63 rule to the score.
-- A manager adding to a camp someone else created sees only entries waiting on that device, until step 5.
+- A manager adding to a camp someone else created sees its list only online (step 5).
 - The shared-mobile warning checks the people on the device, not the whole Sheet.
 - A half-typed person is kept as a draft for the same user, and removed on save, cancel, sign-out or a change of user.
 - The questions start in Gujarati; the consent line is English until its translations are reviewed.
@@ -260,9 +259,18 @@ added to the coverage map. Offline behaviour also gets a manual check on a real 
 - Recording any result, Normal included, keeps the person in follow-up whatever the score.
 - VIA is shown for Female only, and for anyone who already has a VIA result.
 - Follow-up is its own screen; no draft is kept for it. Saving a new person does not open it.
-- A manager or super admin follows up only the people on their device until step 5.
 - Two devices changing different follow-up fields both keep their change. For the same field the later one wins.
 - A refused follow-up shows what the server holds; saving it again sends the device's values as new.
+
+**Settled while building step 5:**
+
+- A date range goes by camp date.
+- Exam pending and not done count only people needing follow-up; examined, positive and negative count anyone with a result.
+- The named list is per camp and holds everyone registered in it.
+- District, taluka and PHC are filters on the camp list. Search by name or mobile needs internet; offline it searches the device.
+- Another creator's people are fetched online and not kept on the device. Changes to them queue as usual.
+- Reports count camp entries, not reader accounts.
+- The names go on paper only through the Print button, which records it first.
 
 ## Left to the builder
 

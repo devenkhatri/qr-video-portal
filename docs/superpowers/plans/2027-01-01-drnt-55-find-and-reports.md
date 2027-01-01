@@ -153,3 +153,17 @@ Behaviour: `/camp/reports` asks for district and dates, or opens a camp's report
 - [ ] **Step 1:** README (Find a person, Reports) and the spec (step 5 built; choices under "Settled while building step 5"; remove "until step 5" notes). End this plan with phone checks.
 - [ ] **Step 2:** `npm run check`. Expected: lint clean, tests pass, build succeeds.
 - [ ] **Step 3:** Commit `docs: camp search and reports (DRNT-55)`
+
+---
+
+## Check on a real phone and the live site
+
+Needs two staff accounts: a camp creator, and a manager or super admin.
+
+- [ ] As manager, filter by taluka, then search a test person by part of their name and by mobile.
+- [ ] Open a camp the creator made, record a follow-up, and reopen it: the new values show.
+- [ ] Turn internet off: the search says it covered only this device.
+- [ ] Open a camp report, tap a number, download both files and open them in Excel (Gujarati names readable).
+- [ ] Print to PDF from the Print button: black on white, with the named list.
+- [ ] Open a district report for a month and compare the total with the camps in it.
+- [ ] As camp creator, the district report holds only their own camps.

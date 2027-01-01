@@ -203,7 +203,7 @@ Offline use:
 - The questions and weights are the live ones from the Sheet. A device keeps a copy from its last sync, so it can ask and score without internet.
 - The server scores the answers again. If the questions changed while the device was offline and it cannot, it keeps the device's score and sets `check_score` to TRUE.
 - A person needs a consent tick to be saved. A mobile number already used by someone on the device gives a warning, not a block.
-- After syncing, the device keeps no answers, and only people in camps the signed-in person created. Name, age, sex, mobile and date can be corrected offline; answers only online.
+- After syncing, the device keeps no answers, and only people in camps the signed-in person created. Name, age, sex, mobile and date can be corrected offline; answers only online. The list of a camp someone else created is fetched when it is opened, and is not kept.
 - A half-typed person is kept on the device until saved or cancelled, so a reload or a new sign-in does not lose it.
 - The audit log records who saved a person or their follow-up, never their details.
 - There is no delete.
@@ -216,7 +216,24 @@ Offline use:
 - Recording any result keeps the person in follow-up, even if their answers are corrected later. "Not needed" is refused while a result is recorded.
 - A blank cell in the Sheet means nobody set it and the score decides. A blank exam, test or opinion is Pending.
 - Follow-up works offline and syncs field by field, so two phones recording different exams do not undo each other. Each field's last change is kept in `follow_up_times`.
-- A manager or super admin can follow up only people on their device until Find a person is built.
+
+#### Finding a person
+
+Above the camp list, **District**, **Taluka** and **PHC** narrow the camps, and a search box finds people by part of a name or mobile number (at least 3 characters, first 50 matches). Opening a result opens that camp with the person first.
+
+- A manager or super admin can open and follow up people in any camp; a camp creator only in their own.
+- Without internet, only the people on the device are searched, and the screen says so. Another creator's camp lists only entries still waiting on the device, unless it was already on screen.
+
+#### Reports
+
+**Report** on a saved camp, or **Reports** at the top for a district between two dates. Reports are made on the server, so they need internet, and can be about a minute old because of the Google Sheets read limit.
+
+- A district report takes camps by **camp date**, so one camp is never split between two reports, and adds totals by taluka and PHC.
+- Counts: registered, sex, age group, score band (the Sheet's limits), VIA, breast and oral exams, tests, oncologist opinion and final outcome. Tapping a number lists those people.
+- Exam "Pending" and "Not done", and the tests and opinion counts, cover only people who need follow-up. VIA counts women and anyone with a VIA result.
+- Reports count camp entries, not reader accounts: someone screened at two camps counts twice.
+- A camp report has the **named list**: everyone registered, with screening date, taluka, village, name, VIA, breast and oral. No age, sex or mobile.
+- **Download counts**, **Download names** and **Print** are recorded in the audit log first; if that fails, nothing is made. The browser's own print menu prints the counts but not the names until **Print** has been used.
 
 ### Checks
 

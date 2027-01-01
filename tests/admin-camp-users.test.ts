@@ -125,7 +125,7 @@ describe('the admin header', () => {
   it('links to the camps', () => {
     const noop = () => {};
     const props = { active: 'users' as const, onTabChange: noop, onRefresh: noop, refreshing: false, onLogout: noop };
-    const out = renderToStaticMarkup(createElement(AdminShell, props, null));
+    const out = renderToStaticMarkup(createElement(AdminShell, { ...props, children: null }));
     expect(out).toMatch(/<a[^>]*href="\/camp"[^>]*>.*?Camps<\/span><\/a>/);
   });
 });
