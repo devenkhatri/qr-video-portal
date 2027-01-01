@@ -60,6 +60,7 @@ const COVERAGE: Record<string, string> = {
   'lib/campFields.ts': 'camps.test.ts',
   'lib/camps.ts': 'camps.test.ts',
   'lib/campDevice.ts': 'camp-device.test.ts',
+  'lib/campSync.ts': 'camp-sync.test.ts',
   'app/api/camp/me/route.ts': 'camp-api.test.ts',
   'app/api/camp/camps/route.ts': 'camp-api.test.ts',
   'app/api/camp/staff/route.ts': 'camp-api.test.ts',

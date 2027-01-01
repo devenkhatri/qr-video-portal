@@ -30,11 +30,9 @@ describe('the device store', () => {
     expect(await again.camp('waiting')).toEqual(entry('waiting', 'waiting'));
   });
 
-  it('removes one camp and keeps small values', async () => {
+  it('keeps small values', async () => {
     const store = await filled();
-    await store.removeCamp('synced');
     await store.set('lastSyncAt', 5);
-    expect(await ids(store)).toEqual(['refused', 'waiting']);
     expect(await store.get('lastSyncAt')).toBe(5);
     expect(await store.get('signOutPending')).toBeUndefined();
   });
@@ -59,6 +57,34 @@ describe('the device store', () => {
     await store.forgetUser();
     expect(await store.user()).toBeNull();
     expect(await ids(store)).toEqual(['refused', 'waiting']);
+  });
+
+  it('drops synced camps left behind when no one is recorded as signed in', async () => {
+    const store = await filled();
+    await store.forgetUser();
+    await store.putCamp(entry('late', 'synced'));
+    await store.setUser(RAVI);
+    expect(await ids(store)).toEqual(['refused', 'waiting']);
+  });
+
+  it('takes the server list only for the person still signed in', async () => {
+    const store = await filled();
+    await store.replaceSynced('u1', [entry('fresh', 'synced')]);
+    expect(await ids(store)).toEqual(['fresh', 'refused', 'waiting']);
+    await store.forgetUser();
+    await store.replaceSynced('u1', [entry('late', 'synced')]);
+    await store.setUser(RAVI);
+    await store.replaceSynced('u1', [entry('late', 'synced')]);
+    expect(await ids(store)).toEqual(['refused', 'waiting']);
+  });
+
+  it('settles a camp only if it is unchanged and the same person is signed in', async () => {
+    const store = await filled();
+    await store.swapCamp('u1', { ...entry('waiting', 'synced') }, 99);
+    await store.swapCamp('u2', { ...entry('waiting', 'synced') }, 1);
+    expect((await store.camp('waiting'))?.state).toBe('waiting');
+    await store.swapCamp('u1', { ...entry('waiting', 'synced') }, 1);
+    expect((await store.camp('waiting'))?.state).toBe('synced');
   });
 
   it('rejects when storage cannot be opened', async () => {
