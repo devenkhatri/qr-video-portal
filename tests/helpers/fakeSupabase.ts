@@ -28,6 +28,10 @@ class FakeSupabase {
   invited: string[] = [];
   inviteError: Row | null = null;
   profileWriteError: Row | null = null;
+  /** Runs just before a profile update: stands in for someone else changing it at that moment */
+  beforeProfileUpdate: (() => void) | null = null;
+  /** Set to make only the rate counters fail. */
+  countersDown = false;
   /** Set to make only writes to `whatsapp_stops` fail. */
   stopsFail = false;
   /** Sign-in: what was asked of Supabase Auth, and by how many separate clients */
@@ -73,6 +77,8 @@ class FakeSupabase {
     this.invited = [];
     this.inviteError = null;
     this.profileWriteError = null;
+    this.beforeProfileUpdate = null;
+    this.countersDown = false;
     this.auditFails = false;
     this.authCalls = [];
     this.authClients = 0;
@@ -111,6 +117,25 @@ class FakeSupabase {
     };
   }
 
+  /** `profiles` updates: filtered by any number of columns, returning the rows that matched */
+  private profileUpdate(changes: Row) {
+    const filters: [string, unknown][] = [];
+    const run = () => {
+      if (this.down) return { data: null, error: DOWN };
+      if (this.profileWriteError) return { data: null, error: this.profileWriteError };
+      this.beforeProfileUpdate?.();
+      const found = this.profiles.filter(r => filters.every(([c, v]) => (r[c] ?? null) === v));
+      for (const r of found) Object.assign(r, changes);
+      return { data: found.map(r => ({ ...r })), error: null };
+    };
+    const query = {
+      eq: (column: string, value: unknown) => (filters.push([column, value]), query),
+      select: async () => run(),
+      then: (ok: (v: unknown) => unknown, fail?: (e: unknown) => unknown) => Promise.resolve(run()).then(ok, fail),
+    };
+    return query;
+  }
+
   client = {
     auth: {
       admin: {
@@ -138,6 +163,7 @@ class FakeSupabase {
     },
     rpc: async (name: string, args?: { p_partner: string }) => {
       if (this.down) return { data: null, error: DOWN };
+      if (this.countersDown) return { data: null, error: DOWN };
       if (name === 'api_token_last_used') return { data: [], error: null };
       const { p_partner } = args!;
       const count = (this.hits[p_partner] = (this.hits[p_partner] ?? 0) + 1);
@@ -180,18 +206,16 @@ class FakeSupabase {
           }),
         };
       },
-      update: (changes: Row) => ({
-        eq: async (column: string, value: unknown) => {
-          if (this.down) return { error: DOWN };
-          if (table === 'profiles') {
-            if (this.profileWriteError) return { error: this.profileWriteError };
-            for (const r of this.profiles) if (r[column] === value) Object.assign(r, changes);
+      update: (changes: Row) => {
+        if (table === 'profiles') return this.profileUpdate(changes);
+        return {
+          eq: async (column: string, value: unknown) => {
+            if (this.down) return { error: DOWN };
+            for (const r of this.rows) if (r[column] === value) Object.assign(r, changes);
             return { error: null };
-          }
-          for (const r of this.rows) if (r[column] === value) Object.assign(r, changes);
-          return { error: null };
-        },
-      }),
+          },
+        };
+      },
       select: () => {
         if (table === 'profiles') return this.profileQuery();
         if (table === 'admin_audit') {

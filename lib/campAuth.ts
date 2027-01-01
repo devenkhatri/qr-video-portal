@@ -1,0 +1,23 @@
+import { NextResponse } from 'next/server';
+import { LogStoreError } from '@/lib/apiLog';
+import { getStaff, type Role, type Staff } from '@/lib/staffAuth';
+import { StaffError } from '@/lib/staffManage';
+
+const NO_STORE = { 'Cache-Control': 'no-store' };
+
+export const campReply = (body: unknown, status = 200) => NextResponse.json(body, { status, headers: NO_STORE });
+
+/** The permission check for camp routes: the staff member, or the reply that refuses them. */
+export async function requireStaff(...roles: Role[]): Promise<Staff | NextResponse> {
+  const staff = await getStaff();
+  if (!staff) return campReply({ error: 'Unauthorized' }, 401);
+  if (!roles.includes(staff.role)) return campReply({ error: "You don't have access to this." }, 403);
+  return staff;
+}
+
+export function campFail(error: unknown, where: string) {
+  if (error instanceof StaffError) return campReply({ error: error.message }, error.status);
+  if (error instanceof LogStoreError) return campReply({ error: error.message }, 503);
+  console.error(`[camp] ${where}:`, error);
+  return campReply({ error: 'Something went wrong. Please try again.' }, 500);
+}

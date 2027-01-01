@@ -15,7 +15,7 @@ const DA: Staff = { id: 'd1', email: 'da@x.in', role: 'district_admin', district
 const CC: Staff = { id: 'c1', email: 'cc@x.in', role: 'camp_creator', district: 'Mehsana' };
 const NEW = { email: ' New@Example.com ', fullName: 'New Person', role: 'camp_creator', district: 'Mehsana' };
 const profile = (id: string, email: string, role: string, district: string | null) => ({
-  id, email, role, district, full_name: email, mobile: null, disabled_at: null,
+  id, email, role, district, full_name: email, mobile: null, disabled_at: null, updated_at: '2027-01-01T00:00:00Z',
 });
 
 beforeEach(() => {
@@ -138,4 +138,44 @@ it('does not resend to a disabled account', async () => {
   await updateStaff(SUPER, 'c1', { disabled: true }, null);
   await expect(resendInvite(SUPER, 'c1', null)).rejects.toMatchObject({ status: 409 });
   expect(fakeSupabase.authCalls).toEqual([]);
+});
+
+const row = (id: string) => fakeSupabase.profiles.find(p => p.id === id)!;
+
+describe('two changes at the same moment', () => {
+  it('refuses to save over a change made while this one was being made', async () => {
+    fakeSupabase.beforeProfileUpdate = () => Object.assign(row('c1'), { disabled_at: 'now', updated_at: 'later' });
+    await expect(updateStaff(SUPER, 'c1', { fullName: 'Renamed' }, null)).rejects.toMatchObject({ status: 409 });
+    expect(row('c1')).toMatchObject({ disabled_at: 'now', full_name: 'cc@x.in' });
+  });
+
+  it('writes only what was asked, so a change made by hand is not undone', async () => {
+    fakeSupabase.beforeProfileUpdate = () => Object.assign(row('c1'), { disabled_at: 'by-hand', role: 'district_admin' });
+    await updateStaff(SUPER, 'c1', { fullName: 'Renamed' }, null);
+    expect(row('c1')).toMatchObject({ disabled_at: 'by-hand', role: 'district_admin', full_name: 'Renamed' });
+  });
+});
+
+describe('email limits', () => {
+  const person = (n: number) => ({ ...NEW, email: `p${n}@example.com` });
+
+  it('stops one person sending more than 5 invites a minute', async () => {
+    for (let n = 0; n < 5; n++) await inviteStaff(SUPER, person(n), null);
+    await expect(inviteStaff(SUPER, person(5), null)).rejects.toMatchObject({ status: 429 });
+    expect(fakeSupabase.invited).toHaveLength(5);
+  });
+
+  it('counts a resend against the same limit and against the limit for that address', async () => {
+    for (let n = 0; n < 5; n++) await resendInvite(SUPER, 'c1', null);
+    await expect(resendInvite(SUPER, 'c1', null)).rejects.toMatchObject({ status: 429 });
+    expect(fakeSupabase.authCalls).toHaveLength(5);
+    expect(fakeSupabase.hits['otp-to:cc@x.in']).toBe(5);
+  });
+
+  it('sends nothing when the limit cannot be checked', async () => {
+    fakeSupabase.countersDown = true;
+    await expect(inviteStaff(SUPER, NEW, null)).rejects.toMatchObject({ status: 503 });
+    await expect(resendInvite(SUPER, 'c1', null)).rejects.toMatchObject({ status: 503 });
+    expect([fakeSupabase.invited, fakeSupabase.authCalls]).toEqual([[], []]);
+  });
 });

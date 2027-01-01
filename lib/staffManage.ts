@@ -1,4 +1,4 @@
-import { writeRequiredAudit } from '@/lib/apiLog';
+import { hitRateLimit, writeRequiredAudit } from '@/lib/apiLog';
 import { normalizeDistrict, sameDistrict } from '@/lib/district';
 import { isValidMobile, normalizeMobile } from '@/lib/mobile';
 import { ROLES, type Role, type Staff } from '@/lib/staffAuth';
@@ -36,6 +36,20 @@ const REGISTERED = 'That email is already registered. Ask a super admin to remov
 const CANT_SAVE = "We couldn't save that. Try again in a few minutes.";
 const CANT_INVITE = "We couldn't send the invite. Try again in a few minutes.";
 
+const TOO_MANY = 'Too many emails sent. Wait a while and try again.';
+const CHANGED = 'Someone else changed this account. Reload and try again.';
+
+/**
+ * Supabase sends only a few dozen emails an hour, shared with sign-in codes, so one account must not
+ * be able to use them up. Refuses when the count cannot be read.
+ */
+async function limitEmail(key: string, perMinute: number, perDay: number) {
+  const count = await hitRateLimit(key);
+  if (!count) throw new StaffError(CANT_INVITE, 503);
+  if (count.minCount > perMinute || count.dayCount > perDay) throw new StaffError(TOO_MANY, 429);
+}
+const limitSender = (actor: Staff) => limitEmail(`staff-mail:${actor.id}`, 5, 30);
+
 interface ProfileRecord {
   id: string;
   email: string | null;
@@ -44,6 +58,7 @@ interface ProfileRecord {
   role: Role;
   district: string | null;
   disabled_at: string | null;
+  updated_at: string;
 }
 
 const toRow = (p: ProfileRecord): StaffRow => ({
@@ -70,7 +85,7 @@ function database() {
 }
 
 async function readProfiles(): Promise<ProfileRecord[]> {
-  const { data, error } = await database().from('profiles').select('id, email, full_name, mobile, role, district, disabled_at');
+  const { data, error } = await database().from('profiles').select('id, email, full_name, mobile, role, district, disabled_at, updated_at');
   if (error) {
     console.error('[staffManage] Could not read profiles:', error.message);
     throw new StaffError("We couldn't load the staff list. Try again in a few minutes.", 503);
@@ -146,6 +161,7 @@ export async function inviteStaff(actor: Staff, input: unknown, ip: string | nul
   });
 
   if ((await readProfiles()).some(p => p.email?.toLowerCase() === email)) throw new StaffError(EXISTS, 409);
+  await limitSender(actor);
   await record(actor, 'staff.invite', email, { role: details.role, district: details.district }, ip);
 
   const db = database();
@@ -170,7 +186,7 @@ export async function inviteStaff(actor: Staff, input: unknown, ip: string | nul
     if (removed.error) console.error('[staffManage] Could not remove the unfinished account:', removed.error.message);
     throw new StaffError(CANT_INVITE, 503);
   }
-  return toRow({ id, email, ...details, disabled_at: null });
+  return toRow({ id, email, ...details, disabled_at: null, updated_at: '' });
 }
 
 export async function updateStaff(actor: Staff, id: string, input: unknown, ip: string | null): Promise<StaffRow> {
@@ -195,15 +211,26 @@ export async function updateStaff(actor: Staff, id: string, input: unknown, ip: 
     Boolean(disabled_at) === Boolean(target.disabled_at) ? 'staff.update' : disabled_at ? 'staff.disable' : 'staff.enable';
   await record(actor, action, id, { email: target.email, role: details.role, district: details.district }, ip);
 
-  const { error } = await database()
+  // Only what was asked for: writing back what was read would undo changes made since
+  const changes: Record<string, unknown> = { updated_at: new Date().toISOString() };
+  if (body.fullName !== undefined) changes.full_name = details.full_name;
+  if (body.mobile !== undefined) changes.mobile = details.mobile;
+  if (body.role !== undefined || body.district !== undefined) Object.assign(changes, { role: details.role, district: details.district });
+  if (typeof body.disabled === 'boolean') changes.disabled_at = disabled_at;
+
+  // The permission check above holds only for the account as it was read
+  const { data, error } = await database()
     .from('profiles')
-    .update({ ...details, disabled_at, updated_at: new Date().toISOString() })
-    .eq('id', id);
+    .update(changes)
+    .eq('id', id)
+    .eq('updated_at', target.updated_at)
+    .select('id');
   if (error) {
     if (error.message.includes('last_super_admin')) throw new StaffError('Keep at least one active super admin.', 409);
     console.error('[staffManage] Could not update a profile:', error.message);
     throw new StaffError(CANT_SAVE, 503);
   }
+  if (!data?.length) throw new StaffError(CHANGED, 409);
   return toRow({ ...target, ...details, disabled_at });
 }
 
@@ -213,6 +240,9 @@ export async function resendInvite(actor: Staff, id: string, ip: string | null):
   if (target.disabled_at) throw new StaffError('Enable the account first.', 409);
   const auth = createAuthClient();
   if (!auth || !target.email) throw new StaffError(CANT_INVITE, 503);
+  await limitSender(actor);
+  // The same counter as sign-in codes for this address
+  await limitEmail(`otp-to:${target.email}`, 10, 60);
   await record(actor, 'staff.resend', id, { email: target.email }, ip);
   const { error } = await auth.auth.signInWithOtp({ email: target.email, options: { shouldCreateUser: false } });
   if (error) {
