@@ -5,7 +5,7 @@ import type { CampFields } from '@/lib/campFields';
 import type { DevicePersonData } from '@/lib/campPeople';
 import type { PersonFields, ScreeningSet } from '@/lib/personFields';
 import { NO_FOLLOW_UP, type FollowUp } from '@/lib/followUp';
-import { classify, loadAccess, retryDelay, fetchAnswers, offlineReady, saveOnDevice, saveOnDevicePerson, saveFollowUpOnDevice, followUpOf, signOut, storedAccess, syncCamps, fetchCampPeople, withFetched, findPeople, type Send, type ServerBody } from '@/lib/campSync';
+import { classify, loadAccess, retryDelay, fetchAnswers, offlineReady, saveOnDevice, saveOnDevicePerson, saveFollowUpOnDevice, followUpOf, signOut, storedAccess, syncCamps, fetchCampPeople, withFetched, findPeople, campListKeeper, type HeldList, type Send, type ServerBody } from '@/lib/campSync';
 
 const HOUR = 60 * 60 * 1000;
 const NOW = 100 * HOUR;
@@ -652,9 +652,25 @@ describe('another creator’s camp', () => {
   it('lets an unsent entry on the device win over the fetched one', () => {
     const here = { id: id(101), person: { ...theirs, name: 'Corrected Here' }, state: 'waiting' as const, savedBy: 'u1', savedByEmail: 'asha@x.in', changedAt: 5 };
     const other = { ...theirs, id: id(102), name: 'Second Person' };
-    const list = withFetched([here], [theirs, other]);
+    const list = withFetched([here], [theirs, other], 'u1');
     expect(list.map(p => [p.id, p.person.name, p.state])).toEqual([[id(101), 'Corrected Here', 'waiting'], [id(102), 'Second Person', 'synced']]);
-    expect(withFetched([here], null)).toEqual([here]);
+    expect(withFetched([here], null, 'u1')).toEqual([here]);
+  });
+
+  const onDevice = (change: Partial<DevicePerson>): DevicePerson =>
+    ({ id: id(101), person: theirs, state: 'waiting', savedBy: 'u1', savedByEmail: 'asha@x.in', changedAt: 5, ...change });
+
+  it('shows the server’s follow-up on a person whose correction is still on the device', () => {
+    const recorded = { ...theirs, followUp: { ...NO_FOLLOW_UP, via: 'abnormal' } };
+    const [shown] = withFetched([onDevice({ state: 'refused', person: { ...theirs, name: 'Corrected Here' } })], [recorded], 'u1');
+    expect(shown).toMatchObject({ state: 'refused', person: { name: 'Corrected Here', followUp: { via: 'abnormal' } } });
+  });
+
+  it('does not let another user’s unsent correction hide the person', () => {
+    const list = withFetched([onDevice({ savedBy: 'u9', person: { ...theirs, name: 'Their Correction' } })], [theirs], 'u1');
+    expect(list.map(p => [p.person.name, p.state])).toEqual([['Fetched Person', 'synced']]);
+    // With nothing fetched it stays, to say that it is waiting
+    expect(withFetched([onDevice({ savedBy: 'u9' })], null, 'u1')).toHaveLength(1);
   });
 
   it('keeps what is known of a fetched person when their details are corrected offline', async () => {
@@ -706,5 +722,57 @@ describe('finding a person', () => {
     expect([names(result), result.onlyDevice]).toEqual([['Asha Example'], true]);
     const byMobile = await findPeople(async () => ({ status: 429, body: null }), 'u1', '+91 90000 00022', device);
     expect([names(byMobile), byMobile.onlyDevice]).toEqual([['Bina Example'], true]);
+  });
+});
+
+describe('the list held for another creator’s camp', () => {
+  const want = { campId: 'c1', userId: 'u1' };
+  function keeper() {
+    const answers: ((people: string[] | null) => void)[] = [];
+    let held: HeldList<string[]> | undefined;
+    const keep = campListKeeper<string[]>(() => new Promise(resolve => answers.push(resolve)), next => { held = next; });
+    return { keep, answers, held: () => held };
+  }
+  const settle = () => new Promise(resolve => setTimeout(resolve, 0));
+
+  it('is forgotten once its camp is left, so an older one is never shown again', async () => {
+    const { keep, answers, held } = keeper();
+    keep.open(want);
+    const first = keep.refresh();
+    answers[0](['old']);
+    await first;
+    keep.open(want);
+    expect(held()?.people).toEqual(['old']);
+    keep.open(null);
+    expect(held()).toBeUndefined();
+    keep.open(want);
+    expect(held()).toBeUndefined();
+  });
+
+  it('is not called fetched until the newest answer is in', async () => {
+    const { keep, answers, held } = keeper();
+    keep.open(want);
+    let done = false;
+    void keep.refresh().then(() => { done = true; });
+    void keep.refresh();
+    answers[0](['older']);
+    await settle();
+    expect([done, held()]).toEqual([false, undefined]);
+    answers[1](['newer']);
+    await settle();
+    expect([done, held()?.people]).toEqual([true, ['newer']]);
+  });
+
+  it('ignores an answer for a camp since left, and asks nothing with none open', async () => {
+    const { keep, answers, held } = keeper();
+    keep.open(want);
+    const first = keep.refresh();
+    keep.open({ campId: 'c2', userId: 'u1' });
+    answers[0](['other camp']);
+    await first;
+    expect(held()).toBeUndefined();
+    keep.open(null);
+    await keep.refresh();
+    expect(answers).toHaveLength(1);
   });
 });

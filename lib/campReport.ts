@@ -30,7 +30,8 @@ const mayHaveVia: Test = p => p.sex === 'female' || Boolean(p.followUp.via);
 export function summarise(people: DevicePersonData[], bands: BandThresholds): Section[] {
   const count = (label: string, test: Test): Count => ({ label, ids: people.filter(test).map(p => p.id) });
   const { screen, doctor } = bands;
-  const range = (from: number, to: number) => (from < to ? `${from}-${to}` : String(from));
+  // In words: Excel reads 1-3 as a date
+  const range = (from: number, to: number) => (from < to ? `${from} to ${to}` : String(from));
 
   const exam = (title: string, field: 'via' | 'breast' | 'oral', applies: Test): Section => {
     const has = (label: string, ...values: string[]) => count(label, p => applies(p) && values.includes(p.followUp[field]));
@@ -98,8 +99,11 @@ export function byPlace(camps: Camp[], people: DevicePersonData[]): PlaceTotal[]
   return [...places.values()].sort((a, b) => a.taluka.localeCompare(b.taluka) || a.phc.localeCompare(b.phc));
 }
 
+// Reports say Positive and Negative where the screens say Abnormal and Normal
+const EXAM_NAMES: Record<string, string> = { abnormal: 'Positive', normal: 'Negative', not_done: RESULT_NAMES.not_done };
+
 /** Blank is pending. A VIA exam that does not apply is a dash. */
-const examName = (f: FollowUp, field: 'via' | 'breast' | 'oral') => (f[field] ? RESULT_NAMES[f[field] as keyof typeof RESULT_NAMES] : '');
+const examName = (f: FollowUp, field: 'via' | 'breast' | 'oral') => EXAM_NAMES[f[field]] ?? '';
 
 /** The list given to officials, under its header row: no age, sex or mobile. */
 export function namedRows(camp: Camp, people: DevicePersonData[]): string[][] {

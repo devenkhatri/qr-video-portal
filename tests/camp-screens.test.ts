@@ -367,7 +367,7 @@ describe('the camp report', () => {
 
   it('heads the named list with camp type, date, organiser and supporter', () => {
     const html = view();
-    for (const words of ['Women', '2 Jan 2027', 'Example Trust', 'Example Club', 'Serial no.', 'Example Village', 'Person A', 'Abnormal']) {
+    for (const words of ['Women', '2 Jan 2027', 'Example Trust', 'Example Club', 'Serial no.', 'Example Village', 'Person A', '>Positive</td>']) {
       expect(html).toContain(words);
     }
     // No mobile, age or sex in the list given to officials

@@ -489,10 +489,57 @@ export const asEntry = (person: DevicePersonData): DevicePerson => ({
   id: person.id, person, state: 'synced', savedBy: '', savedByEmail: '', changedAt: 0,
 });
 
-/** What is on this device, and then those only the server has. The device's entry is the later word. */
-export function withFetched(device: DevicePerson[], fetched: DevicePersonData[] | null): DevicePerson[] {
-  const here = new Set(device.map(p => p.id));
-  return [...device, ...(fetched ?? []).filter(p => !here.has(p.id)).map(asEntry)];
+/**
+ * What is on this device, and what only the server has. Where both have someone, this user's unsent
+ * details win, with the server's follow-up: what is still waiting of that is shown over it. Anything
+ * else gives way, so that another user's unsent correction does not hide the person.
+ */
+export function withFetched(device: DevicePerson[], fetched: DevicePersonData[] | null, userId: string): DevicePerson[] {
+  if (!fetched) return device;
+  const server = new Map(fetched.map(p => [p.id, p]));
+  const kept = device
+    .filter(p => !server.has(p.id) || (p.state !== 'synced' && p.savedBy === userId))
+    .map(p => (server.has(p.id) ? { ...p, person: { ...p.person, followUp: server.get(p.id)!.followUp } } : p));
+  const here = new Set(kept.map(p => p.id));
+  return [...kept, ...fetched.filter(p => !here.has(p.id)).map(asEntry)];
+}
+
+export interface WantedList {
+  campId: string;
+  userId: string;
+}
+export interface HeldList<T> extends WantedList {
+  /** Null when it could not be fetched */
+  people: T | null;
+}
+
+/**
+ * Holds the list of the one camp on screen that the device does not keep. It is forgotten when the camp
+ * is left: shown again later, it would put older follow-ups into the form.
+ */
+export function campListKeeper<T>(load: (want: WantedList) => Promise<T | null>, show: (held: HeldList<T> | undefined) => void) {
+  let wanted: WantedList | null = null;
+  let asked = 0;
+  let latest: Promise<void> = Promise.resolve();
+  const same = (a: WantedList | null, b: WantedList | null) => a?.campId === b?.campId && a?.userId === b?.userId;
+  return {
+    open(next: WantedList | null) {
+      if (same(wanted, next)) return;
+      wanted = next;
+      show(undefined);
+    },
+    /** Resolves once the newest answer asked for is on screen, even if this call's was overtaken. */
+    refresh(): Promise<void> {
+      const want = wanted;
+      if (!want) return Promise.resolve();
+      const ask = ++asked;
+      latest = load(want).then(people => {
+        if (ask !== asked) return latest;
+        if (same(want, wanted)) show({ ...want, people });
+      });
+      return latest;
+    },
+  };
 }
 
 export interface Found {

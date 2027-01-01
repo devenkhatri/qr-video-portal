@@ -5,8 +5,9 @@ import Link from 'next/link';
 import { openDeviceStore, type DeviceCamp, type DeviceFollowUp, type DevicePerson, type DeviceStore } from '@/lib/campDevice';
 import { newCamp, type CampFields } from '@/lib/campFields';
 import {
-  fetchAnswers, fetchCampPeople, fetchSend, findPeople, followUpOf, loadAccess, offlineReady, retryDelay, saveFollowUpOnDevice,
+  campListKeeper, fetchAnswers, fetchCampPeople, fetchSend, findPeople, followUpOf, loadAccess, offlineReady, retryDelay, saveFollowUpOnDevice,
   saveOnDevice, saveOnDevicePerson, signOut, storedAccess, syncCamps, withFetched, type Access, type Found,
+  type HeldList,
 } from '@/lib/campSync';
 import { normalizeDistrict } from '@/lib/district';
 import type { PlaceChoice } from '@/lib/campReport';
@@ -67,9 +68,10 @@ export default function CampApp() {
   /** The camp whose people are on screen */
   const [campId, setCampId] = useState<string | null>(null);
   /** The list of a camp someone else created, held for the screen only; null when it could not be fetched */
-  const [fetched, setFetched] = useState<{ campId: string; userId: string; people: DevicePersonData[] | null }>();
-  /** Which list is wanted, for a sync to fetch again */
-  const wanted = useRef<{ campId: string; userId: string } | null>(null);
+  const [fetched, setFetched] = useState<HeldList<DevicePersonData[]>>();
+  const [list] = useState(() =>
+    campListKeeper<DevicePersonData[]>(({ campId, userId }) => fetchCampPeople(fetchSend, userId, campId), setFetched)
+  );
   /** The filters and last search above the camp list, and who was opened from it */
   const [choice, setChoice] = useState<PlaceChoice>({ district: '', taluka: '', phc: '' });
   const [searched, setSearched] = useState<{ userId: string; query: string; found: Found }>();
@@ -115,14 +117,6 @@ export default function CampApp() {
     setLastSyncAt((await store.current!.get<number>('lastSyncAt')) ?? null);
   }, []);
 
-  const asked = useRef(0);
-  const fetchList = useCallback(async ({ campId, userId }: { campId: string; userId: string }) => {
-    const ask = ++asked.current;
-    const people = await fetchCampPeople(fetchSend, userId, campId);
-    // Only the latest asked for: a slower, older answer must not replace it, nor one for a camp since left
-    if (ask === asked.current && wanted.current?.campId === campId) setFetched({ campId, userId, people });
-  }, []);
-
   const sync = useCallback(async () => {
     if (!store.current) return;
     clearTimeout(retry.current);
@@ -140,14 +134,14 @@ export default function CampApp() {
       // The session ended, or became someone else's: look again at who may use the device
       if (outcome === 'signin') await show(await loadAccess(store.current, fetchSend, Date.now()));
       // Before the screen drops what was just sent, or the older values would show through
-      if (outcome === 'done' && wanted.current) await fetchList(wanted.current);
+      if (outcome === 'done' || outcome === 'retry') await list.refresh();
     } catch (error) {
       console.error('[camp] Sync failed:', error);
     } finally {
       await refresh();
       setSyncing(false);
     }
-  }, [refresh, show, fetchList]);
+  }, [refresh, show, list]);
 
   // So that this screen opens without internet, and installs to the home screen as the camp screen
   useEffect(() => {
@@ -254,9 +248,9 @@ export default function CampApp() {
 
   // A list already held stays on screen offline, with what is waiting here shown over it
   useEffect(() => {
-    wanted.current = othersCamp && user ? { campId: othersCamp, userId: user.id } : null;
-    if (wanted.current && online) void fetchList(wanted.current);
-  }, [othersCamp, user?.id, online, fetchList]); // eslint-disable-line react-hooks/exhaustive-deps
+    list.open(othersCamp && user ? { campId: othersCamp, userId: user.id } : null);
+    if (online) void list.refresh();
+  }, [othersCamp, user?.id, online, list]); // eslint-disable-line react-hooks/exhaustive-deps
 
   if (startError) {
     return (
@@ -302,9 +296,9 @@ export default function CampApp() {
     return null;
   };
 
-  const list = fetched && fetched.campId === othersCamp && fetched.userId === user.id ? fetched : undefined;
+  const held = fetched && fetched.campId === othersCamp && fetched.userId === user.id ? fetched : undefined;
   // With another's camp open, what the server has of it besides what is here
-  const listed = withFetched(people, list?.people ?? null);
+  const listed = withFetched(people, held?.people ?? null, user.id);
   // Another person's unsynced entries are not this one's to see, even as a duplicate-mobile warning
   const visiblePeople = listed.filter(p => p.state === 'synced' || p.savedBy === user.id);
 
@@ -360,7 +354,6 @@ export default function CampApp() {
     setPersonForm(null);
     setFollowing(null);
     setCampId(null);
-    setFetched(undefined);
     setSearched(undefined);
     setFirst(undefined);
     await refresh();
@@ -438,7 +431,7 @@ export default function CampApp() {
           people={listed.filter(p => p.person.campId === openCamp.id)}
           followUps={followUps}
           userId={user.id}
-          fetch={!othersCamp ? undefined : list?.people ? undefined : list || !online ? 'missing' : 'loading'}
+          fetch={!othersCamp ? undefined : held?.people ? undefined : held || !online ? 'missing' : 'loading'}
           hasQuestions={Boolean(questions)}
           first={first}
           onAdd={() => addPerson()}

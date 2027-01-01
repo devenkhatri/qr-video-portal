@@ -48,8 +48,8 @@ describe('camp report counts', () => {
   });
 
   it('bands the score by the Sheet’s limits', () => {
-    expect(of(report, 'Score')).toEqual({ '0': '156', '1-3': '23', '4 and above': '47' });
-    expect(of(summarise(PEOPLE, { screen: 2, doctor: 5 }), 'Score')).toEqual({ '0-1': '1256', '2-4': '34', '5 and above': '7' });
+    expect(of(report, 'Score')).toEqual({ '0': '156', '1 to 3': '23', '4 and above': '47' });
+    expect(of(summarise(PEOPLE, { screen: 2, doctor: 5 }), 'Score')).toEqual({ '0 to 1': '1256', '2 to 4': '34', '5 and above': '7' });
   });
 
   it('counts pending only among those needing follow-up', () => {
@@ -85,6 +85,14 @@ describe('camp report counts', () => {
   });
 });
 
+describe('score band labels', () => {
+  it('cannot be read by Excel as a date', () => {
+    for (const bands of [BANDS, { screen: 2, doctor: 5 }]) {
+      for (const { label } of summarise([], bands).find(s => s.title === 'Score')!.counts) expect(label).not.toMatch(/^\d+\s*[-/]\s*\d+$/);
+    }
+  });
+});
+
 describe('totals by taluka and PHC', () => {
   it('counts one place typed two ways as one row, and keeps an empty camp', () => {
     const camps = [
@@ -110,7 +118,7 @@ describe('the named list', () => {
   it('lists the camp’s people by screening date then name', () => {
     expect(namedRows(camp('c1'), people)).toEqual([
       ['Serial no.', 'Screening date', 'Taluka', 'Village', 'Name', 'VIA', 'Breast', 'Oral'],
-      ['1', '2027-01-02', 'Visnagar', 'Example Village', 'Person 2', 'Abnormal', 'Not done', 'Normal'],
+      ['1', '2027-01-02', 'Visnagar', 'Example Village', 'Person 2', 'Positive', 'Not done', 'Negative'],
       ['2', '2027-01-03', 'Visnagar', 'Example Village', 'Person 1', '—', '', ''],
     ]);
   });
