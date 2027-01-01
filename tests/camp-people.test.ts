@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { getPerson, listOwnPeople, saveFollowUpsAndList, savePeople } from '@/lib/campPeople';
+import { getPerson, listCampPeople, listOwnPeople, saveFollowUpsAndList, savePeople, searchPeople } from '@/lib/campPeople';
+import { recordDownload, reportData } from '@/lib/campReportData';
 import { saveCamps } from '@/lib/camps';
 import { cleanPerson, newPerson, scoreOf, type PersonFields, type ScreeningSet } from '@/lib/personFields';
 import { SCREENING_QUESTIONS } from '@/lib/screening';
@@ -474,5 +475,97 @@ describe('reader accounts for camp people', () => {
   it('makes no account for a refused person', async () => {
     await save(entry(1, { consentMsAgo: undefined }), entry(2, { campId: id(999) }));
     expect(registrations()).toEqual([]);
+  });
+});
+
+describe('finding people and report data', () => {
+  const range = { district: 'Mehsana', from: '2027-01-01', to: '2027-01-31' };
+
+  beforeEach(async () => {
+    fakeSheet.reset();
+    fakeSupabase.reset();
+    seedRegistrations();
+    await saveCamps(CREATOR, [camp], null);
+    await saveCamps(OTHER, [{ ...camp, id: id(901), date: '2027-02-10', district: ' mehsana ' }], null);
+    await savePeople(CREATOR, [entry(1, { name: 'Asha Example', mobile: '9000000011' })], null);
+    await savePeople(OTHER, [entry(2, { campId: id(901), name: 'Bina Example', mobile: '9000000022' })], null);
+  });
+
+  it('lists one camp’s people to whoever may see it', async () => {
+    expect((await listCampPeople(MANAGER, id(901))).map(p => p.name)).toEqual(['Bina Example']);
+    expect((await listCampPeople(CREATOR, id(900))).map(p => p.name)).toEqual(['Asha Example']);
+    await expect(listCampPeople(MANAGER, id(999))).rejects.toMatchObject({ status: 404, message: 'No such camp.' });
+  });
+
+  it('gives a creator nothing of another’s camp by id, search or district', async () => {
+    await expect(listCampPeople(CREATOR, id(901))).rejects.toMatchObject({ status: 404 });
+    await expect(reportData(CREATOR, { campId: id(901) })).rejects.toMatchObject({ status: 404 });
+    expect(await searchPeople(CREATOR, 'Bina')).toEqual([]);
+    const report = await reportData(CREATOR, { ...range, to: '2027-12-31' });
+    expect(report.camps.map(c => c.id)).toEqual([id(900)]);
+    expect(report.people.map(p => p.name)).toEqual(['Asha Example']);
+  });
+
+  it('searches by part of a name or mobile', async () => {
+    const names = async (q: string) => (await searchPeople(MANAGER, q)).map(p => p.name).sort();
+    expect(await names('exam')).toEqual(['Asha Example', 'Bina Example']);
+    expect(await names('  BINA   ex ')).toEqual(['Bina Example']);
+    expect(await names('00022')).toEqual(['Bina Example']);
+    expect(await names('+91 90000 00011')).toEqual(['Asha Example']);
+    expect(await names('zzz')).toEqual([]);
+  });
+
+  it('refuses a search of fewer than 3 characters', async () => {
+    for (const q of ['ab', '  a  ', '', undefined, 123]) {
+      await expect(searchPeople(MANAGER, q)).rejects.toMatchObject({ status: 400, message: 'Type at least 3 letters or digits.' });
+    }
+  });
+
+  it('takes a district report’s camps by date, ignoring capitals', async () => {
+    const all = await reportData(MANAGER, { district: 'MEHSANA', from: '2027-01-01', to: '2027-02-10' });
+    expect(all.camps.map(c => c.id).sort()).toEqual([id(900), id(901)]);
+    expect(all.people).toHaveLength(2);
+    expect(all.bands).toEqual({ screen: 1, doctor: 4 });
+    const january = await reportData(MANAGER, range);
+    expect(january.camps.map(c => c.id)).toEqual([id(900)]);
+    expect(january.people.map(p => p.name)).toEqual(['Asha Example']);
+    expect(await reportData(MANAGER, { ...range, district: 'Patan' })).toMatchObject({ camps: [], people: [] });
+  });
+
+  it('asks for a district and two dates in order', async () => {
+    for (const scope of [null, {}, { ...range, district: ' ' }, { ...range, from: '2027-02-30' }, { ...range, to: '2026-12-31' }]) {
+      await expect(reportData(MANAGER, scope)).rejects.toMatchObject({ status: 400, message: 'Choose a district and the dates.' });
+    }
+  });
+
+  it('puts no answers in a report', async () => {
+    const report = await reportData(MANAGER, { campId: id(900) });
+    expect(report.camps.map(c => c.id)).toEqual([id(900)]);
+    expect(report.people).toHaveLength(1);
+    expect(report.people[0]).not.toHaveProperty('answers');
+  });
+
+  it('records a download with the scope and nothing about the people', async () => {
+    await recordDownload(MANAGER, { campId: id(900) }, 'names', '1.2.3.4');
+    await recordDownload(MANAGER, range, 'counts', null);
+    const rows = fakeSupabase.audit.filter(a => String(a.action).startsWith('camp_report.'));
+    expect(rows).toMatchObject([
+      { action: 'camp_report.names', target_type: 'camp_report', target_id: id(900), details: { scope: { campId: id(900) } } },
+      { action: 'camp_report.counts', target_type: 'camp_report', details: { scope: range } },
+    ]);
+    expect(JSON.stringify(rows)).not.toMatch(/Asha|9000000011/);
+  });
+
+  it('refuses a download it cannot record', async () => {
+    fakeSupabase.auditFails = true;
+    await expect(recordDownload(MANAGER, { campId: id(900) }, 'counts', null)).rejects.toThrow(/audit log/);
+  });
+
+  it('records no download of another’s camp, of district names, or of an unknown kind', async () => {
+    const before = fakeSupabase.audit.length;
+    await expect(recordDownload(CREATOR, { campId: id(901) }, 'names', null)).rejects.toMatchObject({ status: 404 });
+    await expect(recordDownload(MANAGER, range, 'names', null)).rejects.toMatchObject({ status: 400 });
+    await expect(recordDownload(MANAGER, range, 'all', null)).rejects.toMatchObject({ status: 400 });
+    expect(fakeSupabase.audit).toHaveLength(before);
   });
 });

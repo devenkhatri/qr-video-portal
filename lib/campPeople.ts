@@ -107,11 +107,35 @@ function listFrom(rows: Values[], camps: Set<string>): DevicePersonData[] {
 
 const ownCamps = (actor: Staff, camps: Camp[]) => campIds(camps.filter(c => c.createdBy === actor.id));
 
+const readRows = async (): Promise<Values[]> => [...((await readTab(SPEC))?.rows.values() ?? [])].map(r => r.values);
+
+/** The people in any of these camps. Check first that the actor may see them. */
+export const peopleIn = async (camps: Camp[]): Promise<DevicePersonData[]> => listFrom(await readRows(), campIds(camps));
+
 /** The people in camps this staff member created: the ones their device keeps. */
 export async function listOwnPeople(actor: Staff): Promise<DevicePersonData[]> {
   const camps = ownCamps(actor, await listCamps(actor));
-  const tab = await readTab(SPEC);
-  return listFrom([...(tab?.rows.values() ?? [])].map(r => r.values), camps);
+  return listFrom(await readRows(), camps);
+}
+
+export async function listCampPeople(actor: Staff, campId: string): Promise<DevicePersonData[]> {
+  const camp = (await listCamps(actor)).find(c => c.id === campId);
+  if (!camp) throw new StaffError('No such camp.', 404);
+  return peopleIn([camp]);
+}
+
+const SEARCH_LIMIT = 50;
+
+/** By part of a name or mobile, in the camps the actor may see. Newest screening date first. */
+export async function searchPeople(actor: Staff, query: unknown): Promise<DevicePersonData[]> {
+  const text = typeof query === 'string' ? query.trim().replace(/\s+/g, ' ').toLowerCase() : '';
+  if (text.length < 3) throw new StaffError('Type at least 3 letters or digits.', 400);
+  // A number written with spaces or +91 is still that number
+  const digits = /^[\d+\s-]+$/.test(text) ? text.replace(/[\s-]/g, '').replace(/^\+91/, '') : '';
+  const camps = campIds(await listCamps(actor));
+  const found = (await readRows()).filter(v =>
+    v.name.replace(/\s+/g, ' ').toLowerCase().includes(text) || (digits.length >= 3 && v.mobile.includes(digits)));
+  return listFrom(found, camps).slice(0, SEARCH_LIMIT);
 }
 
 export async function getPerson(actor: Staff, id: string): Promise<PersonFields & DevicePersonData> {
@@ -124,7 +148,7 @@ export async function getPerson(actor: Staff, id: string): Promise<PersonFields 
 /** Every linked camp entry the actor may see, newest screening date first. */
 export async function listCampVisits(actor: Staff): Promise<CampVisit[]> {
   const camps = new Map((await listCamps(actor)).map(c => [c.id, c]));
-  const rows = [...((await readTab(SPEC))?.rows.values() ?? [])].map(r => r.values);
+  const rows = await readRows();
   return rows
     .filter(v => v.user_id && camps.has(v.camp_id))
     .sort((a, b) => b.screening_date.localeCompare(a.screening_date) || (b.created_at ?? '').localeCompare(a.created_at ?? ''))

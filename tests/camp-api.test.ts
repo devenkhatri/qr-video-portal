@@ -7,6 +7,9 @@ import { GET as getCamps, POST as postCamps } from '@/app/api/camp/camps/route';
 import { POST as postFollowUps } from '@/app/api/camp/follow-ups/route';
 import { GET as getMe } from '@/app/api/camp/me/route';
 import { GET as getPeople, POST as postPeople } from '@/app/api/camp/people/route';
+import { POST as postSearch } from '@/app/api/camp/people/search/route';
+import { POST as postDownload } from '@/app/api/camp/reports/download/route';
+import { POST as postReport } from '@/app/api/camp/reports/route';
 import { GET as getQuestions } from '@/app/api/camp/screening/route';
 import { GET, POST } from '@/app/api/camp/staff/route';
 import { POST as checkUser } from '@/app/api/check-user/route';
@@ -330,5 +333,58 @@ describe('when the screening tabs cannot be read', () => {
     get.mockRestore();
     expect(res.status).toBe(429);
     expect(fakeSheet.rows('camp_people')).toEqual([]);
+  });
+});
+
+describe('the camp search and report API', () => {
+  const send = (handler: typeof postSearch, path: string, body: object) =>
+    handler(request(`/api/camp/${path}`, { body }));
+  const ALL = [
+    [postSearch, 'people/search', { q: 'Test' }],
+    [postReport, 'reports', { scope: { campId: CAMP.id } }],
+    [postDownload, 'reports/download', { scope: { campId: CAMP.id }, kind: 'names' }],
+  ] as const;
+
+  beforeEach(async () => {
+    await signInAs('camp_creator');
+    await saveCamp();
+    await savePerson();
+  });
+
+  it('answers a search, a report and a download, none of them cached', async () => {
+    const replies = [];
+    for (const [handler, path, body] of ALL) {
+      const res = await send(handler, path, { as: 'u1', ...body });
+      expect(res.status, path).toBe(200);
+      expect(res.headers.get('cache-control')).toBe('no-store');
+      replies.push(await res.json());
+    }
+    expect(replies[0].people).toMatchObject([{ id: PERSON.id }]);
+    expect(replies[1]).toMatchObject({ camps: [{ id: CAMP.id }], people: [{ id: PERSON.id }], bands: { screen: 1, doctor: 4 } });
+    expect(replies[2]).toEqual({ ok: true });
+  });
+
+  it('lists one camp’s people', async () => {
+    expect((await (await peopleAs(`as=u1&camp=${CAMP.id}`)).json()).people).toMatchObject([{ id: PERSON.id }]);
+    expect((await peopleAs('as=u1&camp=00000000-0000-4000-8000-000000000999')).status).toBe(404);
+  });
+
+  it('refuses a device that thinks someone else is signed in', async () => {
+    for (const [handler, path, body] of ALL) {
+      expect((await send(handler, path, { as: 'u2', ...body })).status, path).toBe(409);
+    }
+    expect((await peopleAs(`as=u2&camp=${CAMP.id}`)).status).toBe(409);
+  });
+
+  it('keeps the search text out of the server log and the audit log', async () => {
+    const log = vi.spyOn(console, 'error').mockImplementation(() => {});
+    const before = fakeSupabase.audit.length;
+    await send(postSearch, 'people/search', { as: 'u1', q: '9000000001' });
+    expect(fakeSupabase.audit).toHaveLength(before);
+    fakeSheet.down = true;
+    const res = await send(postSearch, 'people/search', { as: 'u1', q: '9000000001' });
+    expect(res.status).toBe(500);
+    expect(inspect(log.mock.calls, { depth: 9 })).not.toContain('9000000001');
+    log.mockRestore();
   });
 });

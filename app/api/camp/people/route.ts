@@ -1,11 +1,14 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { campFail, campReply, requireStaff, SOMEONE_ELSE } from '@/lib/campAuth';
-import { getPerson, listOwnPeople, savePeopleAndList } from '@/lib/campPeople';
+import { getPerson, listCampPeople, listOwnPeople, savePeopleAndList } from '@/lib/campPeople';
 import { clientIp } from '@/lib/partnerApi/ip';
 
 export const dynamic = 'force-dynamic';
 
-/** The people this device keeps; with `id`, one person including their answers, to correct them. */
+/**
+ * The people this device keeps. With `id`, one person including their answers, to correct them; with
+ * `camp`, the people of one camp, which the device shows but does not keep.
+ */
 export async function GET(req: NextRequest) {
   try {
     const actor = await requireStaff('super_admin', 'manager', 'camp_creator');
@@ -13,7 +16,9 @@ export async function GET(req: NextRequest) {
     const query = req.nextUrl.searchParams;
     if (query.get('as') !== actor.id) return campReply(SOMEONE_ELSE, 409);
     const id = query.get('id');
-    return campReply(id ? { person: await getPerson(actor, id) } : { people: await listOwnPeople(actor) });
+    if (id) return campReply({ person: await getPerson(actor, id) });
+    const camp = query.get('camp');
+    return campReply({ people: camp ? await listCampPeople(actor, camp) : await listOwnPeople(actor) });
   } catch (error) {
     return campFail(error, 'people GET');
   }
