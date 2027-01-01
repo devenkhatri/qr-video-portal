@@ -152,7 +152,8 @@ mobile.
 - A session that has ended, but whose sign-in is within 72 hours, keeps working online as well as
   offline: the screen asks for sign-in only to sync.
 - A disabled account cannot sync or fetch, but what is already on its device stays readable for up
-  to 72 hours. Decide again in step 3, when people's health details are added.
+  to 72 hours. This stays so in step 3, with people's health details on the device
+  (confirmed 2027-01-01).
 - Every sync names who the device thinks is signed in; the server refuses it if that has changed.
 - Supported: Chrome on Android and on computers. iPhone is not tested **(assumed)**.
 - The service worker covers `/camp` only and does not cache patient data from the server.
