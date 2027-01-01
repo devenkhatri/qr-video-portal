@@ -61,7 +61,7 @@ const SPEC = {
     'person_id', 'camp_id', 'screening_date', 'name', 'age', 'sex', 'mobile', 'consent_at', 'answers', 'score',
     'check_score', 'follow_up', 'via_exam', 'breast_exam', 'oral_exam', 'tests_status', 'tests_done',
     'oncologist_opinion', 'final_outcome', 'suspected_site', 'remarks', 'created_by', 'created_by_email',
-    'created_at', 'updated_at', 'details_at', 'follow_up_times', 'user_id',
+    'created_at', 'updated_at', 'details_at', 'follow_up_times', 'user_id', 'copied_to',
   ],
 };
 
@@ -226,23 +226,30 @@ export async function savePeopleAndList(
   const changed = new Map<string, Change & { campId: string }>();
   const users = await openRegistrations(now);
 
-  /** The account this person belongs to, with the screening copied or moved as their row now says. */
-  const linked = (person: PersonFields, before: Values | undefined, after: Values): string => {
+  /**
+   * The account this person belongs to, with their screening copied or taken back as their row now says.
+   * `copied_to` names the account this entry put its result on: only that entry may remove it, as
+   * relatives on one number often have the very same answers.
+   */
+  const linked = (person: PersonFields, before: Values | undefined, after: Values): Values => {
     // Saved before accounts were linked: they agreed to the earlier consent line
-    if (before && !before.user_id) return '';
+    if (before && !before.user_id) return {};
     const previous = before ? copyOf(before, config.thresholds) : null;
+    const copy = copyOf(after, config.thresholds);
+    const moved = Boolean(before) && before!.mobile !== person.mobile;
     let userId = before?.user_id ?? '';
-    const moved = before && before.mobile !== person.mobile;
-    if (moved && previous) users.clear(userId, before!.mobile, previous);
+    let copiedTo = before?.copied_to ?? '';
+    const altered = moved || before?.name !== after.name || JSON.stringify(previous) !== JSON.stringify(copy);
+    if (copiedTo && previous && altered) {
+      users.clear(before!.mobile, previous);
+      copiedTo = '';
+    }
     if (!before || moved) {
       const camp = camps.find(c => c.id === person.campId)!;
       userId = users.link({ ...person, sex: person.sex as Sex, country: camp.country, state: camp.state, district: camp.district, campId: camp.id });
     }
-    const copy = copyOf(after, config.thresholds);
-    // The score now needs checking, so the earlier one is not to be relied on
-    if (!moved && previous && !copy) users.clear(userId, person.mobile, previous);
-    users.screen(userId, person.mobile, person.name, copy, moved ? null : previous);
-    return userId;
+    if (copy && users.screen(userId, person.mobile, person.name, copy)) copiedTo = userId;
+    return { user_id: userId, copied_to: copiedTo };
   };
 
   const save = (person: PersonFields, sent: Sent): PersonResult => {
@@ -256,7 +263,14 @@ export async function savePeopleAndList(
     if (!current && !person.answers) return refused(person.id, 'Answer the questions.');
 
     const changes = current && differing(current, person);
-    if (changes && !changes.details.length && !changes.answers) return { id: person.id, ok: true, person: toData(current!) };
+    if (changes && !changes.details.length && !changes.answers) {
+      // Sent again, perhaps because only the copy to their account failed
+      const { copied_to } = linked(person, current, current!);
+      if (copied_to && copied_to !== current!.copied_to) {
+        changed.set(person.id, { values: { ...changed.get(person.id)?.values, copied_to }, row, campId: person.campId });
+      }
+      return { id: person.id, ok: true, person: toData(current!) };
+    }
     const edited = timeAgo(sent.editedMsAgo, now);
     // Not `updated_at` alone: recording a follow-up moves that on without touching these details
     if (current && (current.details_at || current.updated_at) > edited) return refused(person.id, newerMessage(changes!), 409);
@@ -284,7 +298,7 @@ export async function savePeopleAndList(
         created_at: new Date(now).toISOString(),
       }),
     };
-    values.user_id = linked(person, current, { ...current, ...values });
+    Object.assign(values, linked(person, current, { ...current, ...values }));
     const after = { ...current, ...values };
     rows.set(person.id, after);
     changed.set(person.id, { values, row, campId: person.campId });
@@ -298,9 +312,10 @@ export async function savePeopleAndList(
   for (const [id, { row, campId }] of changed) {
     await audit(actor, ip, row ? 'camp_person.update' : 'camp_person.create', id, campId);
   }
-  // Before the people: if their write fails, sending again finds these accounts by number
-  await users.write();
+  // New accounts first, so that sending again finds them by number; results only once the people are saved
+  await users.save();
   await writeRows(SPEC, tab.headers, [...changed.values()]);
+  await users.fill();
 
   return { results, people: listFrom([...rows.values()], ownCamps(actor, camps)) };
 }

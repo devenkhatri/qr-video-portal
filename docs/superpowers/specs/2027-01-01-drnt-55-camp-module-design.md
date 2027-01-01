@@ -175,10 +175,17 @@ camps. A camp person can then sign in on the reader site with their mobile numbe
 - The row's screening columns (score, band, time, answers) are filled only when all four are empty
   and the camp person's name matches the row's name, ignoring capitals and extra spaces. A score
   marked "check score" is not copied. The time is the screening date.
-- Correcting a person's answers also updates the copy, if the row still holds exactly what this
-  person's entry put there **(assumed)**. A result the user got themselves is never replaced.
-- Correcting a mobile number links the person to the new number. The old number's row stays, but a
-  screening this entry copied there is removed **(assumed)**, so a mistyped number keeps no result.
+- Each camp entry records whether it put the result on the account. Only that entry can remove or
+  replace it, so a relative with the same answers cannot.
+- Correcting an entry's answers, screening date, name or mobile removes its copy, and copies it again
+  only if the account is empty and the name matches **(assumed)**. A result the user got themselves is
+  never replaced.
+- So correcting a name that was mistyped when the account was made removes the result from the
+  account. It stays in the camp data.
+- Correcting a mobile number links the person to the new number. The old number's row stays, without
+  the copied result.
+- Old copies are removed before the camp row is saved and new ones written after it, so a failed save
+  can leave a result missing on an account, but not a wrong one.
 - People entered before this change are not linked. They agreed to the earlier consent line.
 - The consent line becomes: "I agree that my details and answers are recorded for this health camp,
   used to contact me about follow-up, and used to create my account on this website, which is opened

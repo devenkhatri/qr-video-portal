@@ -384,6 +384,85 @@ describe('reader accounts for camp people', () => {
     expect(stored()[0].user_id).toBe(registrations()[0].user_id);
   });
 
+  const NONE = ['', '', '', ''];
+  const old = (change: Record<string, unknown> = {}) => entry(1, { editedMsAgo: 600_000, ...change });
+  const onNumber = (mobile: string) => registrations().filter(r => r.mobile === mobile);
+  /** Makes the camp tab's next writes fail, as a poor connection or a busy Sheet would */
+  const failing = (method: 'append' | 'batchUpdate', tab: string) => {
+    const real = fakeSheet.client.spreadsheets.values[method] as (args: never) => Promise<unknown>;
+    return vi.spyOn(fakeSheet.client.spreadsheets.values, method).mockImplementation((async (args: { range?: string; requestBody: { data?: { range: string }[] } }) => {
+      if ((args.range ?? args.requestBody.data?.[0].range ?? '').startsWith(tab)) throw new Error('Sheets is down');
+      return real(args as never);
+    }) as never);
+  };
+
+  it('keeps no stale result after a name correction and then new answers', async () => {
+    await save(old({ name: 'Tset Person' }));
+    await save(entry(1, { editedMsAgo: 300_000 }));
+    await save(entry(1, { answers: answers(4, 5) }));
+    expect(screening(registrations()[0])).toEqual(NONE);
+  });
+
+  it('takes the result back from someone whose name was entered by mistake', async () => {
+    seedRegistrations(['u-1', 'Test Person', '40', 'Female', '9000000001']);
+    await save(old());
+    await save(entry(1, { name: 'Someone Else' }));
+    expect(screening(registrations()[0])).toEqual(NONE);
+  });
+
+  it.each([
+    ['mobile is corrected', { mobile: '9000000002' }],
+    ['score turns into one to check', { answers: { 4: true }, deviceScore: 8 }],
+  ])('keeps the result when a relative with the same answers has their %s', async (_, change) => {
+    await save(old(), entry(2, { name: 'Relative', editedMsAgo: 600_000 }));
+    await save(entry(2, { name: 'Relative', ...change }));
+    expect(screening(onNumber('9000000001')[0])[0]).toBe('4');
+  });
+
+  it('leaves no result on a wrong number corrected before the resend of a failed save', async () => {
+    const down = failing('append', 'camp_people');
+    await expect(save(old())).rejects.toThrow('Sheets is down');
+    down.mockRestore();
+    await save(entry(1, { mobile: '9000000002' }));
+    expect(screening(onNumber('9000000001')[0])).toEqual(NONE);
+    expect(screening(onNumber('9000000002')[0])[0]).toBe('4');
+  });
+
+  it('copies the corrected answers when they change before the resend of a failed save', async () => {
+    const down = failing('append', 'camp_people');
+    await expect(save(old())).rejects.toThrow('Sheets is down');
+    down.mockRestore();
+    await save(entry(1, { answers: answers(4, 5) }));
+    expect(registrations()[0].screening_score).toBe('8');
+  });
+
+  it('copies the result on a resend when only the copy failed', async () => {
+    const down = failing('batchUpdate', 'registrations');
+    await expect(save(entry(1, { editedMsAgo: 0 }))).rejects.toThrow('Sheets is down');
+    down.mockRestore();
+    await save(entry(1, { editedMsAgo: 0 }));
+    expect(registrations()[0].screening_score).toBe('4');
+  });
+
+  it('removes the old copy even when saving the correction fails part way', async () => {
+    await save(old());
+    const down = failing('batchUpdate', 'camp_people');
+    await expect(save(entry(1, { mobile: '9000000002' }))).rejects.toThrow('Sheets is down');
+    down.mockRestore();
+    expect(screening(onNumber('9000000001')[0])).toEqual(NONE);
+    await save(entry(1, { mobile: '9000000002' }));
+    expect(screening(onNumber('9000000002')[0])[0]).toBe('4');
+  });
+
+  // Two devices syncing one new number at once make two rows, and sign-in reads the later one
+  it('removes its copy from every row of the number', async () => {
+    await save(old());
+    const [head, row] = fakeSheet.rows('registrations');
+    fakeSheet.seed('registrations', [head, row, ['u-twin', ...row.slice(1)]]);
+    await save(entry(1, { mobile: '9000000002' }));
+    expect(onNumber('9000000001').map(screening)).toEqual([NONE, NONE]);
+  });
+
   it('makes no account for a refused person', async () => {
     await save(entry(1, { consentMsAgo: undefined }), entry(2, { campId: id(999) }));
     expect(registrations()).toEqual([]);
