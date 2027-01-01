@@ -231,3 +231,9 @@ Behaviour:
 - [ ] **Step 1: Update both.** End this plan with the Android phone checks: record a follow-up in flight mode, close the app, reopen, reconnect; record VIA on one phone and breast on another, then sync both and see both in the Sheet.
 - [ ] **Step 2: Run `npm run check`.** Expected: lint clean, all tests pass, build succeeds.
 - [ ] **Step 3: Commit** `docs: camp follow-up (DRNT-63)`
+
+## Phone checks (Android, after deployment)
+
+1. In flight mode, record a follow-up, close the app, reopen it, then reconnect: it syncs and appears in the Sheet.
+2. Record VIA on one phone and breast on another for the same person, then sync both: the Sheet row has both.
+3. For a score 0 person, choose "Needed", record a Normal exam and pick a final outcome.

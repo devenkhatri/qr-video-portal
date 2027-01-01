@@ -1,6 +1,6 @@
 # Camp module (DRNT-55): design
 
-Status: approved. Steps 1 to 3 are built.
+Status: approved. Steps 1 to 4 are built.
 
 Where this differs from the Jira text, this document is newer.
 Items marked **(assumed)** were filled in without a decision. Check those first.
@@ -67,7 +67,8 @@ Camp data goes in the existing Google Sheet. Staff accounts and the audit log st
   organiser, supporter, created by, created at, updated at.
 - `camp_people` tab: person id, camp id, screening date, name, age, sex, mobile, consent time,
   answers, score, follow-up needed, VIA exam, breast exam, oral exam, tests status, tests done,
-  oncologist opinion, final outcome, suspected site, remarks, created by, created at, updated at.
+  oncologist opinion, final outcome, suspected site, remarks, created by, created at, updated at,
+  details at, follow-up times (when each follow-up field last changed).
 - Ids are made on the device. The server writes by id, so a retried sync updates the same row.
   Reads collapse any repeated id to the newest, because a Sheet cannot enforce uniqueness.
 - Geography is taken from the camp, not copied onto each person **(assumed)**.
@@ -201,6 +202,17 @@ added to the coverage map. Offline behaviour also gets a manual check on a real 
 - The shared-mobile warning checks the people on the device, not the whole Sheet.
 - A half-typed person is kept as a draft for the same user, and removed on save, cancel, sign-out or a change of user.
 - The questions start in Gujarati; the consent line is English until its translations are reviewed.
+
+**Settled while building step 4:**
+
+- A score of 1 or more is never marked Normal by itself: with "No follow-up" chosen, the outcome stays Pending until picked.
+- "No follow-up" is refused while an exam, test or opinion has a result.
+- Recording any result, Normal included, keeps the person in follow-up whatever the score.
+- VIA is shown for Female only, and for anyone who already has a VIA result.
+- Follow-up is its own screen; no draft is kept for it. Saving a new person does not open it.
+- A manager or super admin follows up only the people on their device until step 5.
+- Two devices changing different follow-up fields both keep their change. For the same field the later one wins.
+- A refused follow-up shows what the server holds; saving it again sends the device's values as new.
 
 ## Left to the builder
 

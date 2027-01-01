@@ -205,8 +205,18 @@ Offline use:
 - A person needs a consent tick to be saved. A mobile number already used by someone on the device gives a warning, not a block.
 - After syncing, the device keeps no answers, and only people in camps the signed-in person created. Name, age, sex, mobile and date can be corrected offline; answers only online.
 - A half-typed person is kept on the device until saved or cancelled, so a reload or a new sign-in does not lose it.
-- The follow-up columns stay blank until follow-up is built (DRNT-63). The audit log records who saved a person, never their details.
+- The audit log records who saved a person or their follow-up, never their details.
 - There is no delete.
+
+#### Follow-up at a camp
+
+**Follow-up** on a person records the VIA (women), breast and oral exams, tests, oncologist opinion, final outcome, suspected site and remarks. **Needs follow-up** lists those still Pending.
+
+- The score pre-selects the result: 0 is no follow-up and Normal; 1 or more is follow-up needed and Pending. Either can be changed. A score of 1 or more is never marked Normal by itself.
+- Recording any result keeps the person in follow-up, even if their answers are corrected later. "Not needed" is refused while a result is recorded.
+- A blank cell in the Sheet means nobody set it and the score decides. A blank exam, test or opinion is Pending.
+- Follow-up works offline and syncs field by field, so two phones recording different exams do not undo each other. Each field's last change is kept in `follow_up_times`.
+- A manager or super admin can follow up only people on their device until Find a person is built.
 
 ### Checks
 
