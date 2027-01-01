@@ -82,7 +82,8 @@ class FakeSheet {
     }
     values.forEach((row, i) => {
       const target = (grid[r.row + i] ??= []);
-      row.forEach((v, c) => (target[r.col + c] = String(v)));
+      // Like the real API, null leaves the cell as it was
+      row.forEach((v, c) => v !== null && (target[r.col + c] = String(v)));
     });
     for (let i = 0; i < grid.length; i++) grid[i] = Array.from(grid[i] ?? [], v => v ?? '');
   }

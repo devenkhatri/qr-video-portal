@@ -139,7 +139,9 @@ mobile.
 - An entry the server refuses stays on the device, marked with the reason.
 - The server calculates the score from the answers. If the questions changed while the device was
   offline and it cannot, it keeps the device's score and marks the person "check score".
-- If two devices edit the same person, the later save wins **(assumed)**.
+- If two devices edit the same camp or person, the later save wins **(assumed)**, by when it was
+  made, not when it synced. The older change stays on its device, marked with the newer values.
+- A failed sync is retried by itself, and when the screen is looked at again.
 - Unsynced entries are never deleted, including at sign-out, which warns first.
 - After sync, the device keeps only what follow-up needs: name, mobile, age, sex, score,
   statuses, suspected site and remarks, for camps the signed-in person created.

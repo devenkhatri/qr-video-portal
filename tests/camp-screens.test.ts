@@ -9,7 +9,7 @@ import type { DeviceCamp } from '@/lib/campDevice';
 const status = (change: Partial<SyncStatusProps> = {}) =>
   renderToStaticMarkup(
     createElement(SyncStatus, {
-      online: true, syncing: false, waiting: 0, refused: 0, lastSyncAt: null, signInNeeded: false, onSync: () => {}, ...change,
+      online: true, syncing: false, failed: false, waiting: 0, refused: 0, lastSyncAt: null, signInNeeded: false, onSync: () => {}, ...change,
     })
   );
 
@@ -39,6 +39,11 @@ describe('the sync status line', () => {
     const html = status({ refused: 1 });
     expect(html).toContain('1 refused');
     expect(html).not.toContain('Everything synced');
+  });
+
+  it('says when a sync failed and will be tried again', () => {
+    expect(status({ waiting: 1, failed: true })).toContain('Could not sync. Trying again.');
+    expect(status({ waiting: 1 })).not.toContain('Trying again');
   });
 
   it('offers sign in when the session is over', () => {

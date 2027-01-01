@@ -69,8 +69,17 @@ function open(factory: IDBFactory): Promise<IDBDatabase> {
       request.result.createObjectStore('camps', { keyPath: 'id' });
       request.result.createObjectStore('meta');
     };
-    request.onsuccess = () => resolve(request.result);
+    request.onsuccess = () => {
+      const db = request.result;
+      // A newer version of the app is upgrading the database: step aside, and load that version
+      db.onversionchange = () => {
+        db.close();
+        globalThis.location?.reload();
+      };
+      resolve(db);
+    };
     request.onerror = () => reject(request.error);
+    request.onblocked = () => reject(new Error('An older copy of this page is still open'));
   });
 }
 

@@ -2,7 +2,7 @@ import { IDBFactory } from 'fake-indexeddb';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { openDeviceStore, type DeviceCamp, type DeviceStore, type DeviceUser } from '@/lib/campDevice';
 import type { CampFields } from '@/lib/campFields';
-import { classify, loadAccess, saveOnDevice, signOut, syncCamps, type Send, type ServerBody } from '@/lib/campSync';
+import { classify, loadAccess, retryDelay, saveOnDevice, signOut, storedAccess, syncCamps, type Send, type ServerBody } from '@/lib/campSync';
 
 const HOUR = 60 * 60 * 1000;
 const NOW = 100 * HOUR;
@@ -83,6 +83,17 @@ describe('syncing', () => {
     expect(api.expected).toEqual(['u1']);
     expect(api.calls).toContain('GET /api/camp/camps?as=u1');
     expect([await stateOf(1), await stateOf(2)]).toEqual(['synced', 'synced']);
+  });
+
+  it('says how long ago each camp was edited', async () => {
+    await store.putCamp(stored(1, { changedAt: NOW - 5000 }));
+    const api = server();
+    await sync(api.send);
+    expect(api.posted[0][0]).toMatchObject({ id: id(1), editedMsAgo: 5000 });
+  });
+
+  it('waits longer after each failure, up to five minutes', () => {
+    expect([1, 2, 3, 4, 20].map(retryDelay)).toEqual([15_000, 30_000, 60_000, 120_000, 300_000]);
   });
 
   it('sends more than 50 in several requests', async () => {
@@ -220,6 +231,20 @@ describe('access', () => {
     };
     expect(await loadAccess(store, send, NOW)).toEqual({ kind: 'signin', online: true });
     expect(await store.user()).toBeNull();
+  });
+
+  it('can show what is on the device before the server has answered', async () => {
+    expect(await storedAccess(store, NOW)).toEqual({ kind: 'ready', online: true, signInNeeded: false, user: ASHA });
+    expect(await storedAccess(store, ASHA.signedInAt + 72 * HOUR)).toBeNull();
+    await signOut(store, server({ signOut: 'unreachable' }).send, NOW);
+    expect(await storedAccess(store, NOW)).toBeNull();
+  });
+
+  it('does not call a sign-out finished while the server has not confirmed it', async () => {
+    await signOut(store, server({ signOut: 'unreachable' }).send, NOW);
+    const api = server({ signOut: 'unreachable' });
+    expect(await loadAccess(store, api.send, NOW)).toEqual({ kind: 'signin', online: false });
+    expect(await store.get('signOutPending')).toBe(NOW);
   });
 
   it('signs out at once and tells the server', async () => {

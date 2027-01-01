@@ -3,6 +3,7 @@
  * to Supabase (DRNT-40) replaces this file and nothing above it.
  *
  * - A camp is written by the id its device made: sending it again updates the same row.
+ * - The later edit wins, not the later sync: `updated_at` is when the change was made on the device.
  * - A Sheet cannot enforce uniqueness, so reads keep only the newest row of each id.
  * - Columns are matched by header name; missing ones are added, and unknown ones stay with their row.
  * - Writes use RAW, so nothing typed is read as a formula.
@@ -110,8 +111,20 @@ export async function listCamps(actor: Staff): Promise<Camp[]> {
     .sort((a, b) => b.date.localeCompare(a.date) || b.createdAt.localeCompare(a.createdAt));
 }
 
-const unchanged = (before: Camp, after: CampFields) =>
-  (Object.keys(FIELD_COLUMNS) as (keyof CampFields)[]).every(field => before[field] === after[field]);
+const differing = (before: Camp, after: CampFields) =>
+  (Object.keys(FIELD_COLUMNS) as (keyof CampFields)[]).filter(field => before[field] !== after[field]);
+
+/** Names what the newer change holds, so the person can decide without losing what they typed. */
+function newerMessage(current: Camp, fields: CampFields) {
+  const values = differing(current, fields).map(f => `${f === 'phc' ? 'PHC' : FIELD_COLUMNS[f].replace('_', ' ')} is now "${current[f]}"`);
+  return `Someone saved a newer change to this camp (${values.join(', ')}). Open it, check and save again.`;
+}
+
+/** When the edit was made, from how long ago the device says it was: its clock may be wrong. */
+function editedAt(input: unknown, now: number): string {
+  const ago = Number((input as { editedMsAgo?: unknown } | null)?.editedMsAgo);
+  return new Date(now - (ago > 0 ? ago : 0)).toISOString();
+}
 
 export async function saveCamps(actor: Staff, inputs: unknown, ip: string | null): Promise<SaveResult[]> {
   if (!Array.isArray(inputs)) throw new StaffError('Send the camps to save.', 400);
@@ -131,12 +144,16 @@ export async function saveCamps(actor: Staff, inputs: unknown, ip: string | null
     const row = tab.camps.get(fields.id);
     // The same answer for "not yours" and "not there"
     if (row && !mayChange(actor, row.camp)) return { id: fields.id, ok: false, status: 404, error: 'No such camp.' };
-    if (row && unchanged(row.camp, fields)) return { id: fields.id, ok: true, camp: row.camp };
+    if (row && !differing(row.camp, fields).length) return { id: fields.id, ok: true, camp: row.camp };
+    const edited = editedAt(input, Date.parse(now));
+    if (row && row.camp.updatedAt > edited) {
+      return { id: fields.id, ok: false, status: 409, error: newerMessage(row.camp, fields) };
+    }
     const camp: Camp = {
       ...fields,
       createdBy: row?.camp.createdBy ?? actor.id,
       createdAt: row?.camp.createdAt ?? now,
-      updatedAt: now,
+      updatedAt: edited,
     };
     changed.set(camp.id, { camp, row });
     return { id: camp.id, ok: true, camp };
@@ -174,7 +191,8 @@ async function write(actor: Staff, headers: string[], changes: { camp: Camp; row
       // Only for people reading the Sheet; access goes by created_by
       ...(row ? {} : { created_by_email: actor.email }),
     };
-    return headers.map((header, i) => values[header] ?? row?.cells[i] ?? '');
+    // null leaves a cell as it is: writing back what was read would turn a formula into text
+    return headers.map(header => values[header] ?? (row ? null : ''));
   };
 
   const sheets = getSheetsClient();
@@ -194,6 +212,8 @@ async function write(actor: Staff, headers: string[], changes: { camp: Camp; row
       spreadsheetId: SHEET_ID,
       range: RANGES.camps,
       valueInputOption: 'RAW',
+      // The default writes into the cells after the table, where another request may be writing too
+      insertDataOption: 'INSERT_ROWS',
       requestBody: { values: added.map(c => cellsFor(c.camp)) },
     });
   }

@@ -158,6 +158,55 @@ describe('saving camps', () => {
   });
 });
 
+describe('two people changing one camp', () => {
+  const edited = (ago: number, change: Partial<CampFields>) => ({ ...camp(1, change), editedMsAgo: ago });
+  const DAY = 24 * 60 * 60 * 1000;
+
+  it('does not let an edit made before the newest change overwrite it', async () => {
+    await saveCamps(CREATOR, [camp(1)], null);
+    await saveCamps(MANAGER, [camp(1, { phc: 'Kadi' })], null);
+    const [result] = await saveCamps(CREATOR, [edited(DAY, { village: 'Typed yesterday' })], null);
+    expect(result).toMatchObject({ ok: false, status: 409 });
+    expect(!result.ok && result.error).toContain('PHC is now "Kadi"');
+    expect(await listCamps(MANAGER)).toMatchObject([{ phc: 'Kadi', village: '' }]);
+  });
+
+  it('takes an edit made after it', async () => {
+    await saveCamps(CREATOR, [edited(DAY, {})], null);
+    const [result] = await saveCamps(MANAGER, [edited(0, { phc: 'Kadi' })], null);
+    expect(result.ok).toBe(true);
+  });
+
+  it('dates a change by when it was made, not when it arrived', async () => {
+    const before = Date.now();
+    const [result] = await saveCamps(CREATOR, [edited(3_600_000, {})], null);
+    const updated = result.ok ? Date.parse(result.camp.updatedAt) : 0;
+    expect(before - updated).toBeGreaterThan(3_590_000);
+    expect(before - updated).toBeLessThan(3_610_000);
+  });
+});
+
+describe('writing to the Sheet', () => {
+  it('sends nothing for a column it does not know, so a formula there survives', async () => {
+    await saveCamps(CREATOR, [camp(1)], null);
+    const [header, row] = rows();
+    fakeSheet.seed('camps', [[...header, 'count'], [...row, ...Array(header.length - row.length).fill(''), '=1+1']]);
+    const update = vi.spyOn(fakeSheet.client.spreadsheets.values, 'batchUpdate');
+    await saveCamps(CREATOR, [camp(1, { village: 'Jagudan' })], null);
+    const sent = update.mock.calls[0][0].requestBody.data[0].values[0];
+    expect(sent[header.length]).toBeNull();
+    update.mockRestore();
+  });
+
+  it('adds new camps as new rows, never over what follows the table', async () => {
+    await saveCamps(CREATOR, [camp(1)], null);
+    const append = vi.spyOn(fakeSheet.client.spreadsheets.values, 'append');
+    await saveCamps(CREATOR, [camp(2)], null);
+    expect(append.mock.calls[0][0]).toMatchObject({ insertDataOption: 'INSERT_ROWS' });
+    append.mockRestore();
+  });
+});
+
 describe('listing camps', () => {
   it('shows a camp creator only their own camps', async () => {
     await saveCamps(CREATOR, [camp(1)], null);

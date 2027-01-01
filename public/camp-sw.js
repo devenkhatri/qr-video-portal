@@ -4,7 +4,6 @@
  */
 const CACHE = 'camp-shell-v1';
 const SHELL = '/camp';
-const TIMEOUT_MS = 4000;
 
 const filesNamedIn = text => [...new Set(text.match(/\/_next\/static\/[^"'\\)\s]+/g) ?? [])];
 
@@ -35,13 +34,13 @@ async function storeShell() {
   await cache.put(SHELL, page);
 }
 
-/** The network if it answers properly and soon, else the stored copy. */
-async function openShell(network) {
+/**
+ * The stored page, at once: it is complete. A newer one from the network could arrive while its files
+ * still cannot, on a weak signal, so it is used only after all of it has been stored.
+ */
+async function openShell(request) {
   const stored = await (await caches.open(CACHE)).match(SHELL);
-  if (!stored) return network;
-  const slow = new Promise(resolve => setTimeout(() => resolve(stored), TIMEOUT_MS));
-  const answer = network.then(response => (response.ok ? response : stored), () => stored);
-  return Promise.race([answer, slow]);
+  return stored ?? fetch(request);
 }
 
 async function storedFirst(request) {
@@ -69,9 +68,8 @@ self.addEventListener('fetch', event => {
   if (url.pathname.startsWith('/_next/static/')) {
     event.respondWith(storedFirst(request));
   } else if (request.mode === 'navigate' && url.pathname === SHELL) {
-    const network = fetch(request);
-    event.respondWith(openShell(network));
+    event.respondWith(openShell(request));
     // Refresh the stored copy for next time; a failure leaves the old one
-    event.waitUntil(network.then(response => (response.ok ? storeShell() : undefined)).catch(() => {}));
+    event.waitUntil(storeShell().catch(() => {}));
   }
 });

@@ -87,6 +87,17 @@ describe('the device store', () => {
     expect((await store.camp('waiting'))?.state).toBe('synced');
   });
 
+  it('steps aside for a newer version of the database instead of blocking it', async () => {
+    const factory = new IDBFactory();
+    await openDeviceStore(factory);
+    const opened = await new Promise(resolve => {
+      const request = factory.open('camp', 2);
+      request.onsuccess = () => resolve('opened');
+      request.onblocked = () => resolve('blocked');
+    });
+    expect(opened).toBe('opened');
+  });
+
   it('rejects when storage cannot be opened', async () => {
     const denied = { open: () => { throw new Error('denied'); } } as unknown as IDBFactory;
     await expect(openDeviceStore(denied)).rejects.toThrow('denied');

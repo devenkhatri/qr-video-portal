@@ -2,7 +2,7 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { createContext, runInContext } from 'node:vm';
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { describe, expect, it } from 'vitest';
 
 const ORIGIN = 'https://portal.test';
 const PAGE = '<link href="/_next/static/css/a.css"><script src="/_next/static/chunks/a.js"></script>';
@@ -28,7 +28,6 @@ function worker() {
     URL,
     Response,
     Promise,
-    setTimeout: (fn: () => void, ms: number) => setTimeout(fn, ms),
     caches: { open: async () => cache, keys: async () => [], delete: async () => true },
     fetch: (request: any) => {
       if (network.hang) return new Promise(() => {});
@@ -65,9 +64,6 @@ function worker() {
 }
 
 describe('the camp service worker', () => {
-  beforeEach(() => void vi.useFakeTimers());
-  afterEach(() => void vi.useRealTimers());
-
   it('stores the page and the files it names when installed', async () => {
     const sw = worker();
     await sw.install();
@@ -99,16 +95,26 @@ describe('the camp service worker', () => {
     expect(await (await sw.ask('/camp?from=home').reply)!.text()).toBe(PAGE);
   });
 
-  it('serves the stored page when the network takes over 4 seconds', async () => {
+  it('shows the stored page at once, without waiting for a slow network', async () => {
     const sw = worker();
     await sw.install();
     sw.network.hang = true;
-    let answered = '';
-    void sw.ask('/camp').reply!.then(async r => (answered = await r.text()));
-    await vi.advanceTimersByTimeAsync(3999);
-    expect(answered).toBe('');
-    await vi.advanceTimersByTimeAsync(1);
-    expect(answered).toBe(PAGE);
+    expect(await (await sw.ask('/camp').reply)!.text()).toBe(PAGE);
+  });
+
+  it('shows the stored page even when a newer one is there, and stores the newer for next time', async () => {
+    const sw = worker();
+    await sw.install();
+    const next = '<script src="/_next/static/chunks/new.js"></script>';
+    sw.network.answers['/camp'] = () => new Response(next);
+    // A weak signal: the page arrives, its script does not
+    const first = sw.ask('/camp');
+    expect(await (await first.reply)!.text()).toBe(PAGE);
+    await first.settled();
+    expect(await sw.text('/camp')).toBe(PAGE);
+    sw.network.answers['/_next/static/chunks/new.js'] = () => new Response('b()');
+    await sw.ask('/camp').settled();
+    expect(await (await sw.ask('/camp').reply)!.text()).toBe(next);
   });
 
   it('does not store an error page or the sign-in page of a public Wi-Fi', async () => {

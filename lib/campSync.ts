@@ -37,7 +37,7 @@ export const fetchSend: Send = async (path, init) => {
 
 export type Reply = 'synced' | 'refused' | 'signin' | 'retry';
 
-/** Refused needs a person to fix the entry; retry goes again by itself. */
+/** Refused needs a person to fix the entry; retry is sent again later without anyone doing anything. */
 export function classify(status: number): Reply {
   if (status >= 200 && status < 300) return 'synced';
   if (status === 401) return 'signin';
@@ -61,6 +61,9 @@ async function readMe(send: Send, now: number): Promise<Me> {
 }
 
 export type SyncOutcome = 'done' | 'offline' | 'signin' | 'retry';
+
+/** How long to wait before trying again, after this many failures in a row. */
+export const retryDelay = (failures: number) => Math.min(15_000 * 2 ** (failures - 1), 300_000);
 
 export function syncCamps(store: DeviceStore, send: Send, now: () => number): Promise<SyncOutcome> {
   const run = () => sync(store, send, now);
@@ -86,7 +89,8 @@ async function sync(store: DeviceStore, send: Send, now: () => number): Promise<
     for (let i = 0; i < waiting.length; i += BATCH) {
       const batch = waiting.slice(i, i + BATCH);
       // `as`: the server refuses if the session has become someone else's since we asked
-      const reply = await send('/api/camp/camps', { method: 'POST', body: { as: user.id, camps: batch.map(c => c.camp) } });
+      const camps = batch.map(c => ({ ...c.camp, editedMsAgo: Math.max(0, now() - c.changedAt) }));
+      const reply = await send('/api/camp/camps', { method: 'POST', body: { as: user.id, camps } });
       if (reply.status === 401 || reply.status === 409) return 'signin';
       // A failure of the whole request says nothing about any one entry, so all stay waiting
       if (reply.status !== 200 || !Array.isArray(reply.body?.results)) return 'retry';
@@ -122,6 +126,13 @@ export type Access =
   | { kind: 'ready'; user: DeviceUser; online: boolean; signInNeeded: boolean }
   | { kind: 'signin'; online: boolean };
 
+/** What the device can show at once, without asking the server; null if it must ask first. */
+export async function storedAccess(store: DeviceStore, now: number): Promise<Access | null> {
+  if (await store.get<number>('signOutPending')) return null;
+  const user = await store.user();
+  return withinOfflineWindow(user, now) ? { kind: 'ready', user: user!, online: true, signInNeeded: false } : null;
+}
+
 export async function loadAccess(store: DeviceStore, send: Send, now: number): Promise<Access> {
   const signedOutAt = await store.get<number>('signOutPending');
   const signOuts = await store.signOuts();
@@ -130,9 +141,9 @@ export async function loadAccess(store: DeviceStore, send: Send, now: number): P
   if (signedOutAt) {
     if (me.kind === 'unreachable' || me.kind === 'retry') return { kind: 'signin', online: me.kind === 'retry' };
     // The old session outlived a sign-out made offline; one begun since is someone signing in again
+    // Not "online" unless the server confirmed: the sign-in page must not be opened over a live session
     if (me.kind === 'user' && me.user.signedInAt <= signedOutAt) {
-      await tellServer(store, send);
-      return { kind: 'signin', online: true };
+      return { kind: 'signin', online: await tellServer(store, send) };
     }
     await store.set('signOutPending', 0);
   }

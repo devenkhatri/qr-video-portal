@@ -187,6 +187,9 @@ Camps are saved on the device first, then synced to the `camps` tab of the Googl
 Offline use:
 
 - Open `/camp` once on the device while online and signed in, before going to a camp. Add it to the home screen from Chrome's menu.
+- The screen opens from the stored copy at once. After a deployment, a device shows the new version the next time it is opened.
+- What could not be sent is tried again by itself, after 15 seconds and then less often, and when the screen is looked at again.
+- If two people change the same camp, the later change wins, however late it syncs. The older one is marked as refused on its device, with the newer values, to be checked and saved again.
 - A device keeps working for 72 hours after its last sign-in. A session that has ended shows "Sign in to sync"; nothing is lost meanwhile.
 - Unsynced entries are never deleted, including at sign-out. Only the person who saved them can send them.
 - Disabling an account stops it syncing or fetching at once, but what is already on the device stays readable there for up to 72 hours.
