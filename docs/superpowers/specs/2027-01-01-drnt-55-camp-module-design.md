@@ -1,6 +1,7 @@
 # Camp module (DRNT-55): design
 
-Status: approved. Steps 1 to 4 are built.
+Status: approved. Steps 1 to 4 are built. The reader accounts section was added on 2027-01-01 and is
+awaiting approval.
 
 Where this differs from the Jira text, this document is newer.
 Items marked **(assumed)** were filled in without a decision. Check those first.
@@ -21,7 +22,7 @@ per camp and per district.
 ## Not in this pilot
 
 AI/OMR scanning (DRNT-61), WhatsApp verification or messages to camp people, geography master
-data, printable screening forms (DRNT-21), linking camp people to reader accounts,
+data, printable screening forms (DRNT-21),
 camp photos, and the Supabase move (DRNT-40).
 
 ## Would count as failure
@@ -72,7 +73,7 @@ Camp data goes in the existing Google Sheet. Staff accounts and the audit log st
 - Ids are made on the device. The server writes by id, so a retried sync updates the same row.
   Reads collapse any repeated id to the newest, because a Sheet cannot enforce uniqueness.
 - Geography is taken from the camp, not copied onto each person **(assumed)**.
-- Camp people are not added to `registrations`.
+- Each camp person is linked to a row of `registrations` by `user_id`. See Reader accounts.
 - Sheet access must be limited to very few people: it holds health details.
 
 ## Screens
@@ -158,6 +159,48 @@ mobile.
 - Every sync names who the device thinks is signed in; the server refuses it if that has changed.
 - Supported: Chrome on Android and on computers. iPhone is not tested **(assumed)**.
 - The service worker covers `/camp` only and does not cache patient data from the server.
+
+## Reader accounts
+
+`registrations` is the master record and `camp_people` the detail: one user can have rows in many
+camps. A camp person can then sign in on the reader site with their mobile number.
+
+- The link is made when a new person syncs. An offline entry has no user id until then.
+- **One user per mobile number.** A number already registered links to that user, whatever the name.
+  Where a number has several rows, the latest is used, as sign-in does.
+- A number not registered gets a new row: name, age, sex, mobile, the camp's country, state and
+  district, type "Normal Person" **(assumed)**. Its `source` is the camp id, so the registration can be
+  traced to the camp. An existing user keeps the source they already have.
+- An existing row's details are never changed.
+- The row's screening columns (score, band, time, answers) are filled only when all four are empty
+  and the camp person's name matches the row's name, ignoring capitals and extra spaces. A score
+  marked "check score" is not copied. The time is the screening date.
+- Correcting a person's answers also updates the copy, if the row still holds exactly what this
+  person's entry put there **(assumed)**. A result the user got themselves is never replaced.
+- Correcting a mobile number links the person to the new number. The old number's row stays, but a
+  screening this entry copied there is removed **(assumed)**, so a mistyped number keeps no result.
+- People entered before this change are not linked. They agreed to the earlier consent line.
+- The consent line becomes: "I agree that my details and answers are recorded for this health camp,
+  used to contact me about follow-up, and used to create my account on this website, which is opened
+  with my mobile number." **(assumed wording)**
+- Nothing is sent to the person when the account is made.
+
+Known consequences:
+
+- Sign-in asks for a mobile number only, so anyone who types it sees the name and the copied result.
+- Camp accounts count as registrations in analytics and screening figures. Analytics "Sources" lists
+  each camp by its id.
+- Two devices syncing the same new number at the same moment can make two rows. The Users screen
+  already shows rows with one number as one person.
+
+**Admin Users screen** (super admin only, as now):
+
+- The list marks users who attended a camp.
+- Where a user joined through a camp, "Joined via" names the camp's PHC and date, not its id
+  **(assumed)**.
+- A user's details show each camp entry: date, place, the name entered there, score, follow-up,
+  VIA, breast and oral exams, tests, oncologist opinion and final outcome.
+- The CSV export gains a count of camps attended, and no health details **(assumed)**.
 
 ## Reports **(all assumed)**
 
