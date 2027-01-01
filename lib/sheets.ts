@@ -35,6 +35,8 @@ export const RANGES = {
   screeningTests: 'screening_tests!A:Z',
   screeningSettings: 'screening_settings!A:C',
   camps: 'camps!A:Z',
+  // Wider than the others: the app's own columns nearly fill A:Z
+  campPeople: 'camp_people!A:AZ',
 } as const;
 
 /** Google allows about 60 reads a minute; past that every call fails with 429 until the minute is over. */

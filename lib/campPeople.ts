@@ -1,0 +1,212 @@
+/**
+ * Server-side reads and writes of the `camp_people` tab: the people screened at camps. It holds health
+ * details, so nothing from it goes into the audit log, the server log or an address.
+ *
+ * - A person is seen and changed by whoever may see their camp.
+ * - The server scores the answers itself; the device's score is kept only when it cannot.
+ * - The later edit wins, not the later sync.
+ * - The follow-up columns are left blank until someone sets them (DRNT-63).
+ */
+import { writeRequiredAudit } from './apiLog';
+import type { Camp } from './campFields';
+import { listCamps, MAX_BATCH } from './camps';
+import { readTab, readyTab, timeAgo, writeRows, type Change, type Row } from './campTab';
+import { cleanPerson, scoreOf, type PersonFields, type ScreeningSet, type Sex } from './personFields';
+import { getScreeningConfig } from './screeningConfig';
+import { RANGES } from './sheets';
+import type { Staff } from './staffAuth';
+import { StaffError } from './staffManage';
+
+/** What a device may keep after syncing: no answers and no consent record. */
+export type DevicePersonData = Omit<PersonFields, 'answers'> & { score: number; checkScore: boolean; updatedAt: string };
+
+export type PersonResult =
+  | { id: string; ok: true; person: DevicePersonData }
+  | { id: string; ok: false; status: number; error: string };
+
+const SPEC = {
+  tab: 'camp_people',
+  range: RANGES.campPeople,
+  idColumn: 'person_id',
+  columns: [
+    'person_id', 'camp_id', 'screening_date', 'name', 'age', 'sex', 'mobile', 'consent_at', 'answers', 'score',
+    'check_score', 'follow_up', 'via_exam', 'breast_exam', 'oral_exam', 'tests_status', 'tests_done',
+    'oncologist_opinion', 'final_outcome', 'suspected_site', 'remarks', 'created_by', 'created_by_email',
+    'created_at', 'updated_at',
+  ],
+};
+
+type Values = Record<string, string>;
+
+const toData = (v: Values): DevicePersonData => ({
+  id: v.person_id,
+  campId: v.camp_id,
+  screeningDate: v.screening_date,
+  name: v.name,
+  age: Number(v.age),
+  sex: v.sex as Sex,
+  mobile: v.mobile,
+  score: Number(v.score),
+  checkScore: v.check_score === 'TRUE',
+  updatedAt: v.updated_at,
+});
+
+const writeAnswers = (answers: Record<number, boolean>) =>
+  Object.keys(answers).map(Number).sort((a, b) => a - b).map(q => `${q}:${answers[q] ? 'Y' : 'N'}`).join(',');
+
+const readAnswers = (text: string): Record<number, boolean> =>
+  Object.fromEntries(text.split(',').filter(Boolean).map(part => part.split(':')).map(([q, v]) => [q, v === 'Y']));
+
+const campIds = (camps: Camp[]) => new Set(camps.map(c => c.id));
+
+/** Newest screening date first, then the latest entered. */
+function listFrom(rows: Values[], camps: Set<string>): DevicePersonData[] {
+  return rows
+    .filter(v => camps.has(v.camp_id))
+    .sort((a, b) => b.screening_date.localeCompare(a.screening_date) || (b.created_at ?? '').localeCompare(a.created_at ?? ''))
+    .map(toData);
+}
+
+const ownCamps = (actor: Staff, camps: Camp[]) => campIds(camps.filter(c => c.createdBy === actor.id));
+
+/** The people in camps this staff member created: the ones their device keeps. */
+export async function listOwnPeople(actor: Staff): Promise<DevicePersonData[]> {
+  const camps = ownCamps(actor, await listCamps(actor));
+  const tab = await readTab(SPEC);
+  return listFrom([...(tab?.rows.values() ?? [])].map(r => r.values), camps);
+}
+
+export async function getPerson(actor: Staff, id: string): Promise<PersonFields & DevicePersonData> {
+  const visible = campIds(await listCamps(actor));
+  const row = (await readTab(SPEC))?.rows.get(id);
+  if (!row || !visible.has(row.values.camp_id)) throw new StaffError('No such person.', 404);
+  return { ...toData(row.values), answers: readAnswers(row.values.answers ?? '') };
+}
+
+/** Which details differ; `answers` is compared only when they were sent. */
+function differing(current: Values, person: PersonFields) {
+  const fields: [string, string, string][] = [
+    ['screening date', current.screening_date, person.screeningDate],
+    ['name', current.name, person.name],
+    ['age', current.age, String(person.age)],
+    ['sex', current.sex, person.sex],
+    ['mobile', current.mobile, person.mobile],
+  ];
+  return {
+    details: fields.filter(([, before, after]) => before !== after),
+    answers: Boolean(person.answers) && writeAnswers(person.answers!) !== current.answers,
+  };
+}
+
+function newerMessage(changes: ReturnType<typeof differing>) {
+  const named = changes.details.map(([name, before]) => `${name} is now "${before}"`);
+  // The answers themselves are health details, and this message is kept with the entry
+  if (changes.answers) named.push('answers differ');
+  return `Someone saved a newer change to this person (${named.join(', ')}). Open them, check and save again.`;
+}
+
+function scored(person: PersonFields, deviceScore: unknown, set: ScreeningSet) {
+  const score = scoreOf(set, person.answers!);
+  if (score !== null) return { score: String(score), check_score: 'FALSE' };
+  // The questions changed while the device was away: keep its score, and say it needs checking
+  const theirs = Number(deviceScore);
+  return Number.isInteger(theirs) && theirs >= 0 ? { score: String(theirs), check_score: 'TRUE' } : null;
+}
+
+const refused = (id: string, error: string, status = 400): PersonResult => ({ id, ok: false, status, error });
+
+const idOf = (input: unknown) => String((input as { id?: unknown } | null)?.id ?? '');
+
+interface Sent {
+  editedMsAgo?: unknown;
+  consentMsAgo?: unknown;
+  deviceScore?: unknown;
+}
+
+/** Saves, and gives the list the device keeps as it then is, from one read of each tab. */
+export async function savePeopleAndList(
+  actor: Staff,
+  inputs: unknown,
+  ip: string | null
+): Promise<{ results: PersonResult[]; people: DevicePersonData[] }> {
+  if (!Array.isArray(inputs)) throw new StaffError('Send the people to save.', 400);
+  if (inputs.length > MAX_BATCH) throw new StaffError(`Send up to ${MAX_BATCH} people at a time.`, 400);
+
+  const checked = inputs.map(input => ({ input, result: cleanPerson(input) }));
+  if (!checked.some(c => 'person' in c.result)) {
+    return { results: checked.map(c => refused(idOf(c.input), (c.result as { error: string }).error)), people: await listOwnPeople(actor) };
+  }
+
+  const camps = await listCamps(actor);
+  const visible = campIds(camps);
+  const set: ScreeningSet = await getScreeningConfig();
+  const tab = await readyTab(SPEC);
+  const rows = new Map([...tab.rows].map(([id, row]) => [id, row.values]));
+  const now = Date.now();
+  const changed = new Map<string, Change & { campId: string }>();
+
+  const save = (person: PersonFields, sent: Sent): PersonResult => {
+    const row: Row | undefined = tab.rows.get(person.id);
+    const current = row?.values;
+    // A person stays in their camp. The same answer for "not yours" and "not there"
+    if (!visible.has(person.campId) || (current && current.camp_id !== person.campId)) {
+      return refused(person.id, 'No such camp.', 404);
+    }
+    if (!current && sent.consentMsAgo === undefined) return refused(person.id, 'Tick the consent box.');
+    if (!current && !person.answers) return refused(person.id, 'Answer the questions.');
+
+    const changes = current && differing(current, person);
+    if (changes && !changes.details.length && !changes.answers) return { id: person.id, ok: true, person: toData(current!) };
+    const edited = timeAgo(sent.editedMsAgo, now);
+    if (current && current.updated_at > edited) return refused(person.id, newerMessage(changes!), 409);
+
+    const answered = !current || changes!.answers;
+    const score = answered ? scored(person, sent.deviceScore, set) : {};
+    if (!score) return refused(person.id, 'Answer the questions.');
+
+    const values: Values = {
+      person_id: person.id,
+      camp_id: person.campId,
+      screening_date: person.screeningDate,
+      name: person.name,
+      age: String(person.age),
+      sex: person.sex,
+      mobile: person.mobile,
+      ...(answered ? { answers: writeAnswers(person.answers!) } : {}),
+      ...score,
+      updated_at: edited,
+      ...(current ? {} : {
+        consent_at: timeAgo(sent.consentMsAgo, now),
+        created_by: actor.id,
+        created_by_email: actor.email,
+        created_at: new Date(now).toISOString(),
+      }),
+    };
+    const after = { ...current, ...values };
+    rows.set(person.id, after);
+    changed.set(person.id, { values, row, campId: person.campId });
+    return { id: person.id, ok: true, person: toData(after) };
+  };
+
+  const results = checked.map(({ input, result }) =>
+    'error' in result ? refused(idOf(input), result.error) : save(result.person, input as Sent)
+  );
+
+  for (const [id, { row, campId }] of changed) {
+    await writeRequiredAudit({
+      action: row ? 'camp_person.update' : 'camp_person.create',
+      targetType: 'camp_person',
+      targetId: id,
+      details: { campId },
+      ip,
+      actor: { actorId: actor.id, actorEmail: actor.email },
+    });
+  }
+  await writeRows(SPEC, tab.headers, [...changed.values()]);
+
+  return { results, people: listFrom([...rows.values()], ownCamps(actor, camps)) };
+}
+
+export async function savePeople(actor: Staff, inputs: unknown, ip: string | null): Promise<PersonResult[]> {
+  return (await savePeopleAndList(actor, inputs, ip)).results;
+}
