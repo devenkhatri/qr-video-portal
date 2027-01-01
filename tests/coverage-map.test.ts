@@ -54,6 +54,8 @@ const COVERAGE: Record<string, string> = {
   'lib/session.ts': ADMIN,
   'lib/staffAuth.ts': 'staff-auth.test.ts',
   'lib/staffLogin.ts': 'staff-login.test.ts',
+  'lib/district.ts': 'staff-manage.test.ts',
+  'lib/staffManage.ts': 'staff-manage.test.ts',
   'app/api/admin/login/code/route.ts': 'staff-login.test.ts',
   'app/api/admin/login/verify/route.ts': 'staff-login.test.ts',
   'lib/guideAdmin.ts': ADMIN,

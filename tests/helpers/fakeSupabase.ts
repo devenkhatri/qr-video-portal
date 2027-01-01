@@ -23,6 +23,11 @@ class FakeSupabase {
   auditFails = false;
   /** `profiles` (staff accounts) */
   profiles: Row[] = [];
+  /** Supabase Auth accounts made by invite, and every address an invite was sent to */
+  authUsers: Row[] = [];
+  invited: string[] = [];
+  inviteError: Row | null = null;
+  profileWriteError: Row | null = null;
   /** Set to make only writes to `whatsapp_stops` fail. */
   stopsFail = false;
   /** Sign-in: what was asked of Supabase Auth, and by how many separate clients */
@@ -64,6 +69,10 @@ class FakeSupabase {
     this.down = false;
     this.audit = [];
     this.profiles = [];
+    this.authUsers = [];
+    this.invited = [];
+    this.inviteError = null;
+    this.profileWriteError = null;
     this.auditFails = false;
     this.authCalls = [];
     this.authClients = 0;
@@ -87,7 +96,46 @@ class FakeSupabase {
     return { data: added.map(r => ({ ...r })), error: null };
   }
 
+  /** `profiles` reads all rows when awaited, or one by column */
+  private profileQuery() {
+    const all = () => (this.down ? { data: null, error: DOWN } : { data: this.profiles.map(r => ({ ...r })), error: null });
+    return {
+      then: (ok: (v: unknown) => unknown, fail?: (e: unknown) => unknown) => Promise.resolve(all()).then(ok, fail),
+      eq: (column: string, value: unknown) => ({
+        maybeSingle: async () => {
+          if (this.down) return { data: null, error: DOWN };
+          const found = this.profiles.find(r => r[column] === value);
+          return { data: found ? { ...found } : null, error: null };
+        },
+      }),
+    };
+  }
+
   client = {
+    auth: {
+      admin: {
+        inviteUserByEmail: async (email: string) => {
+          const failed = (error: Row) => ({ data: { user: null }, error });
+          if (this.down) return failed(DOWN);
+          if (this.inviteError) return failed(this.inviteError);
+          if (this.authUsers.some(u => u.email === email)) return failed({ status: 422, code: 'email_exists', message: 'exists' });
+          const user = { id: `auth-${this.nextId++}`, email };
+          this.authUsers.push(user);
+          this.invited.push(email);
+          return { data: { user: { ...user } }, error: null };
+        },
+        updateUserById: async (id: string, attributes: Row) => {
+          if (this.down) return { data: { user: null }, error: DOWN };
+          Object.assign(this.authUsers.find(u => u.id === id) ?? {}, attributes);
+          return { data: { user: { id } }, error: null };
+        },
+        deleteUser: async (id: string) => {
+          if (this.down) return { data: { user: null }, error: DOWN };
+          this.authUsers = this.authUsers.filter(u => u.id !== id);
+          return { data: { user: null }, error: null };
+        },
+      },
+    },
     rpc: async (name: string, args?: { p_partner: string }) => {
       if (this.down) return { data: null, error: DOWN };
       if (name === 'api_token_last_used') return { data: [], error: null };
@@ -110,6 +158,11 @@ class FakeSupabase {
         },
       }),
       insert: (input: Row | Row[]) => {
+        if (table === 'profiles') {
+          const error = this.down ? DOWN : this.profileWriteError;
+          if (!error) this.profiles.push(...(Array.isArray(input) ? input : [input]).map(r => ({ ...r })));
+          return Promise.resolve({ data: null, error });
+        }
         if (table === 'admin_audit') {
           if (this.down || this.auditFails) return Promise.resolve({ data: null, error: DOWN });
           this.audit.push(...(Array.isArray(input) ? input : [input]).map(r => structuredClone(r)));
@@ -130,22 +183,17 @@ class FakeSupabase {
       update: (changes: Row) => ({
         eq: async (column: string, value: unknown) => {
           if (this.down) return { error: DOWN };
+          if (table === 'profiles') {
+            if (this.profileWriteError) return { error: this.profileWriteError };
+            for (const r of this.profiles) if (r[column] === value) Object.assign(r, changes);
+            return { error: null };
+          }
           for (const r of this.rows) if (r[column] === value) Object.assign(r, changes);
           return { error: null };
         },
       }),
       select: () => {
-        if (table === 'profiles') {
-          return {
-            eq: (column: string, value: unknown) => ({
-              maybeSingle: async () => {
-                if (this.down) return { data: null, error: DOWN };
-                const found = this.profiles.find(r => r[column] === value);
-                return { data: found ? { ...found } : null, error: null };
-              },
-            }),
-          };
-        }
+        if (table === 'profiles') return this.profileQuery();
         if (table === 'admin_audit') {
           const keep: ((r: Row) => boolean)[] = [];
           const query = {
