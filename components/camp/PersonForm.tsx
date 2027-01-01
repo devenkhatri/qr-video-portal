@@ -7,7 +7,8 @@ import { sameMobile, scoreOf, SEX_NAMES, SEXES, type PersonFields, type Screenin
 import styles from './StaffPanel.module.css';
 
 export const CONSENT =
-  'I agree that my details and answers are recorded for this health camp and used to contact me about follow-up.';
+  'I agree that my details and answers are recorded for this health camp, used to contact me about follow-up, ' +
+  'and used to create my account on this website, which is opened with my mobile number.';
 
 interface Props {
   /** With `answers`, they are part of what is saved; without, the stored ones stay unless one is changed */

@@ -172,6 +172,10 @@ describe('the person form', () => {
     expect(html).not.toMatch(/<button[^>]*disabled/);
   });
 
+  it('says in the consent line that an account is made', () => {
+    expect(form({ isNew: true })).toContain('create my account on this website');
+  });
+
   it('asks for consent only for a new person', () => {
     expect(form({ isNew: false })).not.toContain('I agree that');
     expect(form({ isNew: false })).not.toContain('Save and add next');

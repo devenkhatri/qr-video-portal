@@ -10,6 +10,7 @@ import { SCREENING_QUESTIONS } from '@/lib/screening';
 import type { Staff } from '@/lib/staffAuth';
 import { fakeSheet } from './helpers/fakeSheets';
 import { fakeSupabase } from './helpers/fakeSupabase';
+import { seedRegistrations } from './helpers/registrations';
 
 vi.mock('@/lib/supabase', async () => {
   const { fakeSupabase } = await import('./helpers/fakeSupabase');
@@ -67,6 +68,7 @@ beforeEach(async () => {
   at(0);
   fakeSheet.reset();
   fakeSupabase.reset();
+  seedRegistrations();
   await saveCamps(ASHA, [camp], null);
   await savePeople(ASHA, [{ ...details, editedMsAgo: 0, consentMsAgo: 0, deviceScore: 4 }], null);
 });

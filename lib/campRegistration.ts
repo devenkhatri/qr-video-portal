@@ -39,9 +39,9 @@ export interface Registrations {
   /** The user id for this number, adding a row when there is none */
   link(person: Registrant): string;
   /** Fills N:Q when empty, or replaces them when they still hold `previous` */
-  screen(userId: string, name: string, copy: ScreeningCopy | null, previous: ScreeningCopy | null): void;
+  screen(userId: string, mobile: string, name: string, copy: ScreeningCopy | null, previous: ScreeningCopy | null): void;
   /** Empties N:Q when they still hold `copy` */
-  clear(userId: string, copy: ScreeningCopy): void;
+  clear(userId: string, mobile: string, copy: ScreeningCopy): void;
   write(): Promise<void>;
 }
 
@@ -73,7 +73,8 @@ export async function openRegistrations(now: number): Promise<Registrations> {
     for (let i = rows.length - 1; i > 0; i--) if (matches(rows[i])) return i;
     return -1;
   };
-  const rowOf = (userId: string) => latest(row => row[0] === userId);
+  // Both: the register route takes the id the browser sends, so another number can carry it
+  const rowOf = (userId: string, mobile: string) => latest(row => row[0] === userId && normalizeMobile(row[MOBILE]) === mobile);
 
   const put = (i: number, values: string[]) => {
     const row = rows[i];
@@ -94,15 +95,15 @@ export async function openRegistrations(now: number): Promise<Registrations> {
       return id;
     },
 
-    screen(userId, name, copy, previous) {
-      const i = rowOf(userId);
+    screen(userId, mobile, name, copy, previous) {
+      const i = rowOf(userId, mobile);
       if (i < 0 || !copy || !sameName(rows[i][NAME] ?? '', name)) return;
       const empty = screeningOf(rows[i]).every(cell => !cell);
       if (empty || (previous && holds(rows[i], previous))) put(i, cells(copy));
     },
 
-    clear(userId, copy) {
-      const i = rowOf(userId);
+    clear(userId, mobile, copy) {
+      const i = rowOf(userId, mobile);
       if (i > 0 && holds(rows[i], copy)) put(i, EMPTY);
     },
 

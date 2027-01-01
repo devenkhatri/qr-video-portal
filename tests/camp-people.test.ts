@@ -7,6 +7,7 @@ import type { Staff } from '@/lib/staffAuth';
 import { NO_FOLLOW_UP } from '@/lib/followUp';
 import { fakeSheet } from './helpers/fakeSheets';
 import { fakeSupabase } from './helpers/fakeSupabase';
+import { registrations, seedRegistrations } from './helpers/registrations';
 
 vi.mock('@/lib/supabase', async () => {
   const { fakeSupabase } = await import('./helpers/fakeSupabase');
@@ -84,6 +85,7 @@ const stored = () => {
 describe('people in the Sheet', () => {
   beforeEach(async () => {
     fakeSupabase.reset();
+    seedRegistrations();
     await saveCamps(CREATOR, [camp], null);
   });
 
@@ -191,6 +193,7 @@ describe('follow-up in the Sheet', () => {
   beforeEach(async () => {
     fakeSheet.reset();
     fakeSupabase.reset();
+    seedRegistrations();
     await saveCamps(CREATOR, [camp], null);
     await savePeople(CREATOR, [entry(1, { editedMsAgo: 600_000 })], null);
   });
@@ -279,10 +282,103 @@ describe('follow-up in the Sheet', () => {
   // A new Google Sheet tab has 26 columns, fewer than the app writes
   it('widens a tab that is too narrow for its columns', async () => {
     fakeSheet.reset();
+    seedRegistrations();
     fakeSheet.limit('camp_people', 1000, 26);
     await saveCamps(CREATOR, [camp], null);
     const [result] = await savePeople(CREATOR, [entry(1)], null);
     expect(result.ok).toBe(true);
     expect(fakeSheet.rows('camp_people')[0]).toContain('follow_up_times');
+  });
+});
+
+describe('reader accounts for camp people', () => {
+  const OWN = ['0', 'none', '2026-05-01T00:00:00.000Z', '1:N'];
+  const screening = (r: Record<string, string>) => [r.screening_score, r.screening_band, r.screening_at, r.screening_answers];
+  const save = (...entries: object[]) => savePeople(CREATOR, entries, null);
+
+  beforeEach(async () => {
+    fakeSupabase.reset();
+    seedRegistrations();
+    await saveCamps(CREATOR, [camp, { ...camp, id: id(901), phc: 'Second' }], null);
+  });
+
+  it('links a new person and copies the result', async () => {
+    await save(entry(1));
+    const [user] = registrations();
+    expect(stored()[0].user_id).toBe(user.user_id);
+    expect(user).toMatchObject({ mobile: '9000000001', district: 'Mehsana', state: 'Gujarat', source: id(900) });
+    expect(screening(user)).toEqual(['4', 'doctor', '2027-01-02T06:30:00.000Z', stored()[0].answers]);
+  });
+
+  it('puts one user across two camps', async () => {
+    await save(entry(1));
+    await save(entry(2, { campId: id(901) }));
+    expect(new Set(stored().map(p => p.user_id)).size).toBe(1);
+    expect(registrations()).toHaveLength(1);
+    expect(registrations()[0].source).toBe(id(900));
+  });
+
+  it('gives two people on one number in one sync one user', async () => {
+    await save(entry(1), entry(2, { name: 'Relative' }));
+    expect(new Set(stored().map(p => p.user_id)).size).toBe(1);
+    expect(registrations()).toHaveLength(1);
+  });
+
+  it('leaves a person saved before this change unlinked', async () => {
+    await save(entry(1, { editedMsAgo: 600_000 }));
+    const column = fakeSheet.rows('camp_people')[0].indexOf('user_id');
+    fakeSheet.seed('camp_people', fakeSheet.rows('camp_people').map((r, i) => r.map((v, c) => (i && c === column ? '' : v))));
+    seedRegistrations();
+    const [result] = await save(entry(1, { name: 'Corrected Name' }));
+    expect(result.ok).toBe(true);
+    expect(registrations()).toEqual([]);
+    expect(stored()[0].user_id).toBe('');
+  });
+
+  it('copies nothing for a score to check', async () => {
+    await save(entry(1, { answers: { 4: true }, deviceScore: 8 }));
+    expect(screening(registrations()[0])).toEqual(['', '', '', '']);
+  });
+
+  it('updates its copy when answers are corrected', async () => {
+    await save(entry(1, { editedMsAgo: 60_000 }));
+    await save(entry(1, { answers: answers(4, 5) }));
+    expect(registrations()[0]).toMatchObject({ screening_score: '8', screening_answers: stored()[0].answers });
+  });
+
+  it('never replaces a result the reader got themselves', async () => {
+    seedRegistrations(['u-1', 'Test Person', '40', 'Female', '9000000001', '', 'India', 'Gujarat', 'Patan', 'Nurse', '', 'qr', 'No', ...OWN]);
+    await save(entry(1, { editedMsAgo: 60_000 }));
+    await save(entry(1, { answers: answers(4, 5) }));
+    expect(stored()[0].user_id).toBe('u-1');
+    expect(screening(registrations()[0])).toEqual(OWN);
+  });
+
+  it('moves the link when the mobile is corrected, and leaves no result on the wrong number', async () => {
+    await save(entry(1, { editedMsAgo: 60_000 }));
+    await save(entry(1, { mobile: '9000000002' }));
+    const [wrong, right] = registrations();
+    expect(wrong.mobile).toBe('9000000001');
+    expect(screening(wrong)).toEqual(['', '', '', '']);
+    expect(right).toMatchObject({ mobile: '9000000002', screening_score: '4' });
+    expect(stored()[0].user_id).toBe(right.user_id);
+  });
+
+  it('makes no second user when a save is resent after the camp write failed', async () => {
+    const append = fakeSheet.client.spreadsheets.values.append;
+    const failing = vi.spyOn(fakeSheet.client.spreadsheets.values, 'append').mockImplementation(async args => {
+      if (args.range.startsWith('camp_people')) throw new Error('Sheets is down');
+      return append(args);
+    });
+    await expect(save(entry(1))).rejects.toThrow('Sheets is down');
+    failing.mockRestore();
+    await save(entry(1));
+    expect(registrations()).toHaveLength(1);
+    expect(stored()[0].user_id).toBe(registrations()[0].user_id);
+  });
+
+  it('makes no account for a refused person', async () => {
+    await save(entry(1, { consentMsAgo: undefined }), entry(2, { campId: id(999) }));
+    expect(registrations()).toEqual([]);
   });
 });

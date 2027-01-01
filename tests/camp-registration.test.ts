@@ -63,14 +63,14 @@ describe('camp registrations', () => {
   it('fills empty screening when the name matches', async () => {
     seed(row('u-1', 'Test Person'));
     const users = await open();
-    users.screen('u-1', '  test   PERSON ', copy, null);
+    users.screen('u-1', person.mobile, '  test   PERSON ', copy, null);
     await users.write();
     expect(screening(0)).toEqual(stored(copy));
   });
 
   it('fills a row added in the same batch', async () => {
     const users = await open();
-    users.screen(users.link(person), person.name, copy, null);
+    users.screen(users.link(person), person.mobile, person.name, copy, null);
     await users.write();
     expect(screening(0)).toEqual(stored(copy));
   });
@@ -78,7 +78,7 @@ describe('camp registrations', () => {
   it('leaves screening alone for another name', async () => {
     seed(row('u-1', 'Someone Else'));
     const users = await open();
-    users.screen('u-1', person.name, copy, null);
+    users.screen('u-1', person.mobile, person.name, copy, null);
     await users.write();
     expect(screening(0)).toEqual(['', '', '', '']);
   });
@@ -88,8 +88,8 @@ describe('camp registrations', () => {
     seed(row('u-1', 'Test Person', '9000000001', own));
     for (const previous of [null, copy]) {
       const users = await open();
-      users.screen('u-1', person.name, next, previous);
-      users.clear('u-1', copy);
+      users.screen('u-1', person.mobile, person.name, next, previous);
+      users.clear('u-1', person.mobile, copy);
       await users.write();
       expect(screening(0)).toEqual(own);
     }
@@ -98,7 +98,7 @@ describe('camp registrations', () => {
   it('replaces its own earlier copy', async () => {
     seed(row('u-1', 'Test Person', '9000000001', stored(copy)));
     const users = await open();
-    users.screen('u-1', person.name, next, copy);
+    users.screen('u-1', person.mobile, person.name, next, copy);
     await users.write();
     expect(screening(0)).toEqual(stored(next));
   });
@@ -106,17 +106,27 @@ describe('camp registrations', () => {
   it('clears only its own copy', async () => {
     seed(row('u-1', 'Test Person', '9000000001', stored(copy)), row('u-2', 'Test Person', '9000000002', stored(next)));
     const users = await open();
-    users.clear('u-1', copy);
-    users.clear('u-2', copy);
+    users.clear('u-1', person.mobile, copy);
+    users.clear('u-2', '9000000002', copy);
     await users.write();
     expect(screening(0)).toEqual(['', '', '', '']);
     expect(screening(1)).toEqual(stored(next));
   });
 
+  // The register route takes the id the browser sends, so another number can carry it
+  it('touches only the row that has both the user id and the number', async () => {
+    seed(row('u-1', 'Test Person'), row('u-1', 'Test Person', '9000000009'));
+    const users = await open();
+    users.screen('u-1', person.mobile, person.name, copy, null);
+    await users.write();
+    expect(screening(0)).toEqual(stored(copy));
+    expect(screening(1)).toEqual(['', '', '', '']);
+  });
+
   it('writes text as typed and keeps column R', async () => {
     seed(row('u-1', 'Test Person'));
     const users = await open();
-    users.screen('u-1', person.name, copy, null);
+    users.screen('u-1', person.mobile, person.name, copy, null);
     users.link({ ...person, name: '=1+1', mobile: '9000000003' });
     await users.write();
     expect(rows()[0][17]).toBe('Yes');

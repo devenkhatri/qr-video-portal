@@ -3,6 +3,7 @@
  * details, so nothing from it goes into the audit log, the server log or an address.
  *
  * - A person is seen and changed by whoever may see their camp.
+ * - Each new person is linked to a reader account by mobile number (campRegistration.ts).
  * - The server scores the answers itself; the device's score is kept only when it cannot.
  * - The later edit wins, not the later sync.
  * - The follow-up columns are left blank until someone sets them (DRNT-63). They are saved and judged
@@ -10,12 +11,14 @@
  */
 import { writeRequiredAudit } from './apiLog';
 import type { Camp } from './campFields';
+import { openRegistrations, type ScreeningCopy } from './campRegistration';
 import { listCamps, MAX_BATCH } from './camps';
 import { readTab, readyTab, timeAgo, writeRows, type Change, type Row } from './campTab';
 import {
   cleanChanges, FIELD_NAMES, FOLLOW_FIELDS, hasResult, type FollowField, type FollowUp,
 } from './followUp';
 import { cleanPerson, scoreOf, type PersonFields, type ScreeningSet, type Sex } from './personFields';
+import { bandFor, type BandThresholds } from './screening';
 import { getLiveScreeningConfig } from './screeningConfig';
 import { RANGES } from './sheets';
 import type { Staff } from './staffAuth';
@@ -41,7 +44,7 @@ const SPEC = {
     'person_id', 'camp_id', 'screening_date', 'name', 'age', 'sex', 'mobile', 'consent_at', 'answers', 'score',
     'check_score', 'follow_up', 'via_exam', 'breast_exam', 'oral_exam', 'tests_status', 'tests_done',
     'oncologist_opinion', 'final_outcome', 'suspected_site', 'remarks', 'created_by', 'created_by_email',
-    'created_at', 'updated_at', 'details_at', 'follow_up_times',
+    'created_at', 'updated_at', 'details_at', 'follow_up_times', 'user_id',
   ],
 };
 
@@ -131,6 +134,16 @@ function scored(person: PersonFields, deviceScore: unknown, set: ScreeningSet) {
   return Number.isInteger(theirs) && theirs >= 0 ? { score: String(theirs), check_score: 'TRUE' } : null;
 }
 
+/** What a camp row puts on the reader's account: nothing while its score needs checking. */
+const copyOf = (v: Values, thresholds: BandThresholds): ScreeningCopy | null =>
+  v.check_score === 'TRUE' ? null : {
+    score: Number(v.score),
+    band: bandFor(Number(v.score), thresholds),
+    // Noon in India, so the date shown is the screening date
+    at: `${v.screening_date}T06:30:00.000Z`,
+    answers: v.answers ?? '',
+  };
+
 const refused = (id: string, error: string, status = 400): PersonResult => ({ id, ok: false, status, error });
 
 /** The later of two ISO times */
@@ -171,11 +184,29 @@ export async function savePeopleAndList(
 
   const camps = await listCamps(actor);
   const visible = campIds(camps);
-  const set: ScreeningSet = await getLiveScreeningConfig();
+  const config = await getLiveScreeningConfig();
+  const set: ScreeningSet = config;
   const tab = await readyTab(SPEC);
   const rows = new Map([...tab.rows].map(([id, row]) => [id, row.values]));
   const now = Date.now();
   const changed = new Map<string, Change & { campId: string }>();
+  const users = await openRegistrations(now);
+
+  /** The account this person belongs to, with the screening copied or moved as their row now says. */
+  const linked = (person: PersonFields, before: Values | undefined, after: Values): string => {
+    // Saved before accounts were linked: they agreed to the earlier consent line
+    if (before && !before.user_id) return '';
+    const previous = before ? copyOf(before, config.thresholds) : null;
+    let userId = before?.user_id ?? '';
+    const moved = before && before.mobile !== person.mobile;
+    if (moved && previous) users.clear(userId, before!.mobile, previous);
+    if (!before || moved) {
+      const camp = camps.find(c => c.id === person.campId)!;
+      userId = users.link({ ...person, sex: person.sex as Sex, country: camp.country, state: camp.state, district: camp.district, campId: camp.id });
+    }
+    users.screen(userId, person.mobile, person.name, copyOf(after, config.thresholds), moved ? null : previous);
+    return userId;
+  };
 
   const save = (person: PersonFields, sent: Sent): PersonResult => {
     const row: Row | undefined = tab.rows.get(person.id);
@@ -216,6 +247,7 @@ export async function savePeopleAndList(
         created_at: new Date(now).toISOString(),
       }),
     };
+    values.user_id = linked(person, current, { ...current, ...values });
     const after = { ...current, ...values };
     rows.set(person.id, after);
     changed.set(person.id, { values, row, campId: person.campId });
@@ -229,6 +261,8 @@ export async function savePeopleAndList(
   for (const [id, { row, campId }] of changed) {
     await audit(actor, ip, row ? 'camp_person.update' : 'camp_person.create', id, campId);
   }
+  // Before the people: if their write fails, sending again finds these accounts by number
+  await users.write();
   await writeRows(SPEC, tab.headers, [...changed.values()]);
 
   return { results, people: listFrom([...rows.values()], ownCamps(actor, camps)) };

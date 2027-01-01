@@ -9,11 +9,13 @@ import { GET as getMe } from '@/app/api/camp/me/route';
 import { GET as getPeople, POST as postPeople } from '@/app/api/camp/people/route';
 import { GET as getQuestions } from '@/app/api/camp/screening/route';
 import { GET, POST } from '@/app/api/camp/staff/route';
+import { POST as checkUser } from '@/app/api/check-user/route';
 import type { Role } from '@/lib/staffAuth';
 import type { StaffRow } from '@/lib/staffManage';
 import { invalidateScreeningConfigCache } from '@/lib/screeningConfig';
 import { fakeSheet } from './helpers/fakeSheets';
 import { fakeSupabase } from './helpers/fakeSupabase';
+import { seedRegistrations } from './helpers/registrations';
 import { request } from './helpers/http';
 
 const jar = new Map<string, string>();
@@ -58,6 +60,7 @@ beforeEach(() => {
   jar.clear();
   fakeSupabase.reset();
   fakeSupabase.accounts['a@x.in'] = { id: 'u1', code: '123456' };
+  seedRegistrations();
 });
 
 describe('every camp route', () => {
@@ -165,6 +168,14 @@ const savePerson = (as = 'u1') => postPeople(request('/api/camp/people', { body:
 const peopleAs = (query = 'as=u1') => getPeople(request(`/api/camp/people?${query}`));
 
 describe('the camp people API', () => {
+  it('lets the person sign in to the reader site with their number, and see the result', async () => {
+    await signInAs('camp_creator');
+    await saveCamp();
+    await savePerson();
+    const res = await checkUser(request('/api/check-user', { body: { mobile: PERSON.mobile } }));
+    expect(await res.json()).toMatchObject({ exists: true, user: { name: 'Test Person' }, screening: { score: 4, band: 'doctor' } });
+  });
+
   it('saves a person and answers with the list, without their answers', async () => {
     await signInAs('camp_creator');
     await saveCamp();
