@@ -3,13 +3,16 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
 import CampPage from '@/app/camp/page';
 import CampList from '@/components/camp/CampList';
+import PeopleList from '@/components/camp/PeopleList';
+import PersonForm from '@/components/camp/PersonForm';
 import SyncStatus, { type SyncStatusProps } from '@/components/camp/SyncStatus';
-import type { DeviceCamp } from '@/lib/campDevice';
+import type { DeviceCamp, DevicePerson } from '@/lib/campDevice';
+import type { PersonFields, ScreeningSet } from '@/lib/personFields';
 
 const status = (change: Partial<SyncStatusProps> = {}) =>
   renderToStaticMarkup(
     createElement(SyncStatus, {
-      online: true, syncing: false, failed: false, waiting: 0, refused: 0, lastSyncAt: null, signInNeeded: false, onSync: () => {}, ...change,
+      online: true, syncing: false, failed: false, waiting: 0, refused: 0, lastSyncAt: null, signInNeeded: false, ready: false, onSync: () => {}, ...change,
     })
   );
 
@@ -20,7 +23,7 @@ const entry = (id: string, change: Partial<DeviceCamp> = {}): DeviceCamp => ({
   ...change,
 });
 const list = (camps: DeviceCamp[]) =>
-  renderToStaticMarkup(createElement(CampList, { camps, userId: 'u1', onOpen: () => {} }));
+  renderToStaticMarkup(createElement(CampList, { camps, userId: 'u1', onOpen: () => {}, onPeople: () => {} }));
 
 describe('the sync status line', () => {
   it('shows offline, the number waiting and that nothing has synced', () => {
@@ -76,5 +79,114 @@ describe('the camp page', () => {
     const html = renderToStaticMarkup(createElement(CampPage));
     expect(html).not.toContain('@');
     expect(html).not.toMatch(/Super admin|Manager|Camp creator/);
+  });
+});
+
+const SET: ScreeningSet = {
+  questions: [
+    { id: 1, weight: 1, text: { gu: 'પહેલો પ્રશ્ન', hi: 'पहला सवाल', en: 'First question' } },
+    { id: 2, weight: 4, text: { gu: 'બીજો પ્રશ્ન', hi: 'दूसरा सवाल', en: 'Second question' } },
+  ],
+};
+const fields: PersonFields = {
+  id: 'p1', campId: 'Visnagar', screeningDate: '2027-01-02', name: '', age: 0, sex: '', mobile: '', answers: { 1: false, 2: false },
+};
+const personEntry = (id: string, change: Partial<DevicePerson> = {}, person: Partial<DevicePerson['person']> = {}): DevicePerson => ({
+  id, state: 'synced', savedBy: 'u1', savedByEmail: 'asha@x.in', changedAt: 0,
+  person: { ...fields, answers: undefined, id, name: `Person ${id}`, age: 40, sex: 'female', mobile: '9000000001', score: 5, ...person },
+  ...change,
+});
+const people = (change: Partial<Parameters<typeof PeopleList>[0]> = {}) =>
+  renderToStaticMarkup(
+    createElement(PeopleList, {
+      camp: entry('Visnagar'), people: [], userId: 'u1', own: true, hasQuestions: true,
+      onAdd: () => {}, onOpen: () => {}, onBack: () => {}, ...change,
+    })
+  );
+const form = (change: Partial<Parameters<typeof PersonForm>[0]> = {}) =>
+  renderToStaticMarkup(
+    createElement(PersonForm, {
+      initial: fields, isNew: true, set: SET, lang: 'gu', answersNote: '', others: [],
+      onLang: () => {}, onChange: () => {}, onSave: async () => null, onCancel: () => {}, ...change,
+    })
+  );
+
+describe('the people in a camp', () => {
+  it('has a way in from each camp', () => {
+    expect(list([entry('Visnagar')])).toContain('People');
+  });
+
+  it('shows each person with their score and state', () => {
+    const html = people({ people: [
+      personEntry('A', { state: 'waiting' }),
+      personEntry('B', { state: 'refused', reason: 'Enter the name.' }),
+    ] });
+    for (const words of ['Person A', '40', 'Female', '9000000001', 'Score 5', 'Waiting', 'Refused: Enter the name.', 'Add person']) {
+      expect(html).toContain(words);
+    }
+  });
+
+  it("does not show another person's unsynced entries", () => {
+    const html = people({ people: [personEntry('Secret', { state: 'waiting', savedBy: 'u9', savedByEmail: 'ravi@x.in' })] });
+    expect(html).not.toContain('Person Secret');
+    expect(html).toContain('1 entry saved by ravi@x.in is waiting for them to sign in.');
+  });
+
+  it('blocks adding until the questions are on the device', () => {
+    const html = people({ hasQuestions: false });
+    expect(html).toContain('Connect to the internet once to load the screening questions.');
+    expect(html).toMatch(/<button[^>]*disabled=""[^>]*>Add person/);
+  });
+
+  it('says the list is partial in a camp someone else created', () => {
+    expect(people({ own: false })).toContain('Only entries still waiting on this device are listed');
+    expect(people()).not.toContain('Only entries still waiting');
+  });
+
+  it('says when people are waiting for their camp', () => {
+    const camp = entry('Visnagar', { state: 'refused', reason: 'Enter the district.' });
+    expect(people({ camp, people: [personEntry('A', { state: 'waiting' })] })).toContain('after the camp itself is saved');
+  });
+});
+
+describe('the person form', () => {
+  it('asks every question on one screen, preset to No, with the score', () => {
+    const html = form();
+    expect(html).toContain('પહેલો પ્રશ્ન');
+    expect(html).toContain('બીજો પ્રશ્ન');
+    expect(html.match(/aria-pressed="true"[^>]*>No</g)).toHaveLength(2);
+    expect(html).toContain('Score: <strong>0</strong>');
+    expect(html).toContain('I agree that my details and answers are recorded for this health camp');
+    for (const words of ['Save', 'Save and add next', 'English', 'हिन्दी', 'ગુજરાતી']) expect(html).toContain(words);
+  });
+
+  it('shows the questions in the language chosen', () => {
+    expect(form({ lang: 'en' })).toContain('First question');
+  });
+
+  it('warns about a mobile already used, without blocking', () => {
+    const html = form({ initial: { ...fields, mobile: '9000000001' }, others: [personEntry('A')] });
+    expect(html).toContain('This mobile number is already used by Person A.');
+    expect(html).not.toMatch(/<button[^>]*disabled/);
+  });
+
+  it('asks for consent only for a new person', () => {
+    expect(form({ isNew: false })).not.toContain('I agree that');
+    expect(form({ isNew: false })).not.toContain('Save and add next');
+  });
+
+  it('shows why answers cannot be changed when they are not here', () => {
+    const { answers: _, ...bare } = fields;
+    const html = form({ initial: bare, isNew: false, answersNote: 'Answers can be changed when online.', score: 5 });
+    expect(html).toContain('Answers can be changed when online.');
+    expect(html).not.toContain('પહેલો પ્રશ્ન');
+    expect(html).toContain('Score: <strong>5</strong>');
+  });
+});
+
+describe('ready for offline use', () => {
+  it('is said only when it is true', () => {
+    expect(status({ ready: true })).toContain('Ready for offline use');
+    expect(status()).toContain('Not ready for offline use yet');
   });
 });

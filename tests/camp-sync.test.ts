@@ -3,7 +3,7 @@ import { beforeEach, describe, expect, it } from 'vitest';
 import { openDeviceStore, type DeviceCamp, type DeviceStore, type DeviceUser } from '@/lib/campDevice';
 import type { CampFields } from '@/lib/campFields';
 import type { PersonFields, ScreeningSet } from '@/lib/personFields';
-import { classify, loadAccess, retryDelay, saveOnDevice, saveOnDevicePerson, signOut, storedAccess, syncCamps, type Send, type ServerBody } from '@/lib/campSync';
+import { classify, loadAccess, retryDelay, fetchAnswers, offlineReady, saveOnDevice, saveOnDevicePerson, signOut, storedAccess, syncCamps, type Send, type ServerBody } from '@/lib/campSync';
 
 const HOUR = 60 * 60 * 1000;
 const NOW = 100 * HOUR;
@@ -458,5 +458,34 @@ describe('people', () => {
       expect(await sync(server({ ...listing, screening }).send)).toBe('done');
       expect(await store.get('screening')).toEqual(QUESTIONS);
     }
+  });
+});
+
+describe('what the screens rely on', () => {
+  it('is ready for offline use only with the page stored and the questions here', async () => {
+    const page = async () => ({});
+    expect(await offlineReady(store, page)).toBe(false);
+    await store.set('screening', QUESTIONS);
+    expect(await offlineReady(store, async () => undefined)).toBe(false);
+    expect(await offlineReady(store, async () => Promise.reject(new Error('no caches')))).toBe(false);
+    expect(await offlineReady(store, page)).toBe(true);
+  });
+
+  it('fetches the answers of one person, or nothing when it cannot', async () => {
+    const answer = (reply: Reply) => server({ people: reply }).send;
+    expect(await fetchAnswers(answer({ status: 200, body: { person: personFields(1) } }), 'u1', id(101))).toEqual({ 1: true });
+    for (const reply of ['unreachable', { status: 401 }, { status: 404 }] as Reply[]) {
+      expect(await fetchAnswers(answer(reply), 'u1', id(101))).toBeNull();
+    }
+  });
+
+  it('keeps a half-typed person only for who is signed in', async () => {
+    await store.saveDraft('u1', { userId: 'u1' });
+    expect(await store.get('draft')).toEqual({ userId: 'u1' });
+    await store.saveDraft('u1', null);
+    expect(await store.get('draft')).toBeUndefined();
+    await store.forgetUser();
+    await store.saveDraft('u1', { userId: 'u1' });
+    expect(await store.get('draft')).toBeUndefined();
   });
 });

@@ -75,6 +75,8 @@ export interface DeviceStore {
   replaceSyncedPeople(userId: string, entries: DevicePerson[]): Promise<void>;
   /** Marks the sign-out made at `at` as finished, unless a newer one has been made since. */
   clearSignOut(at: number): Promise<void>;
+  /** Keeps a half-typed person, or with null drops it; ignored unless `userId` is signed in here. */
+  saveDraft(userId: string, draft: object | null): Promise<void>;
   get<T>(key: MetaKey): Promise<T | undefined>;
   set(key: MetaKey, value: unknown): Promise<void>;
 }
@@ -257,6 +259,13 @@ export async function openDeviceStore(factory?: IDBFactory): Promise<DeviceStore
           if (pending.result === at) meta.put(0, 'signOutPending');
         };
       }),
+    saveDraft: (userId, draft) =>
+      run('readwrite', ({ meta }) =>
+        whileSignedIn(userId, meta, () => {
+          if (draft) meta.put(draft, 'draft');
+          else meta.delete('draft');
+        })
+      ),
     get: <T,>(key: MetaKey) => run<T>('readonly', ({ meta }) => meta.get(key)),
     set: async (key, value) => void (await run('readwrite', ({ meta }) => meta.put(value, key))),
   };

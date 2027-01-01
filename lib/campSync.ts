@@ -154,7 +154,7 @@ async function keepQuestions(store: DeviceStore, send: Send) {
   }
 }
 
-interface Kind<E extends Entry, T> {
+interface Kind<E extends Entry> {
   path: string;
   field: 'camps' | 'people';
   waiting: E[];
@@ -169,7 +169,7 @@ async function sendWaiting<E extends Entry, T>(
   send: Send,
   user: DeviceUser,
   now: () => number,
-  kind: Kind<E, T>
+  kind: Kind<E>
 ): Promise<T[] | Exclude<SyncOutcome, 'done' | 'offline'>> {
   let list: T[] | undefined;
   for (let i = 0; i < kind.waiting.length; i += BATCH) {
@@ -337,5 +337,24 @@ export async function saveOnDevicePerson(
   } catch (error) {
     console.error('[campSync] Could not save on the device:', error);
     return { ok: false, error: STORAGE_FAILED };
+  }
+}
+
+/** One person's answers, to correct them; null when they cannot be fetched now. */
+export async function fetchAnswers(send: Send, userId: string, personId: string): Promise<Record<number, boolean> | null> {
+  try {
+    const { status, body } = await send(`/api/camp/people?as=${encodeURIComponent(userId)}&id=${encodeURIComponent(personId)}`);
+    return status === 200 ? body?.person?.answers ?? null : null;
+  } catch {
+    return null;
+  }
+}
+
+/** Whether the screen would open and take a person with no internet: its page stored, and the questions here. */
+export async function offlineReady(store: DeviceStore, storedPage: () => Promise<unknown>): Promise<boolean> {
+  try {
+    return Boolean(await store.get('screening')) && Boolean(await storedPage());
+  } catch {
+    return false;
   }
 }

@@ -97,3 +97,11 @@ export function scoreOf(set: ScreeningSet, answers: Record<number, boolean>): nu
   const config = { questions: set.questions, thresholds: { screen: 1, doctor: 4 } } as unknown as ScreeningConfig;
   return scoreAnswers(answers, config)?.score ?? null;
 }
+
+export const SEX_NAMES: Record<Sex, string> = { male: 'Male', female: 'Female', other: 'Other' };
+
+/** The name of someone else already using this number. Families share phones, so this only warns. */
+export function sameMobile(others: { id: string; name: string; mobile: string }[], mobile: string, id: string): string | null {
+  const digits = tenDigits(mobile);
+  return (digits && others.find(p => p.id !== id && p.mobile === digits)?.name) || null;
+}

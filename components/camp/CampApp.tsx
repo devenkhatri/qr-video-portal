@@ -2,20 +2,39 @@
 
 import { useCallback, useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
-import { openDeviceStore, type DeviceCamp, type DeviceStore } from '@/lib/campDevice';
+import { openDeviceStore, type DeviceCamp, type DevicePerson, type DeviceStore } from '@/lib/campDevice';
 import { newCamp, type CampFields } from '@/lib/campFields';
 import {
-  fetchSend, loadAccess, retryDelay, saveOnDevice, signOut, storedAccess, syncCamps, type Access,
+  fetchAnswers, fetchSend, loadAccess, offlineReady, retryDelay, saveOnDevice, saveOnDevicePerson, signOut, storedAccess,
+  syncCamps, type Access,
 } from '@/lib/campSync';
 import { normalizeDistrict } from '@/lib/district';
+import { DEFAULT_LANG, type Lang } from '@/lib/languages';
+import { newPerson, type PersonFields, type ScreeningSet } from '@/lib/personFields';
 import CampForm from './CampForm';
 import CampList from './CampList';
+import PeopleList from './PeopleList';
+import PersonForm from './PersonForm';
 import SyncStatus from './SyncStatus';
 import panel from './StaffPanel.module.css';
 import styles from '@/app/camp/camp.module.css';
 
 const ROLE_NAMES = { super_admin: 'Super admin', manager: 'Manager', camp_creator: 'Camp creator' };
 const LOGIN = '/admin/login';
+
+/** The person being typed. Also what is kept as the draft, so it survives a reload or a new sign-in. */
+interface PersonDraft {
+  fields: PersonFields;
+  isNew: boolean;
+  /** As stored, for when the answers are not here */
+  score?: number;
+  userId: string;
+}
+
+const formFields = ({ person }: DevicePerson): PersonFields => ({
+  id: person.id, campId: person.campId, screeningDate: person.screeningDate, name: person.name,
+  age: person.age, sex: person.sex, mobile: person.mobile, ...(person.answers ? { answers: person.answers } : {}),
+});
 
 /**
  * The whole camp screen. It is one page that works from what is on the device, so that one copy of it
@@ -32,6 +51,16 @@ export default function CampApp() {
   const failures = useRef(0);
   const retry = useRef<ReturnType<typeof setTimeout>>();
   const [camps, setCamps] = useState<DeviceCamp[]>([]);
+  const [people, setPeople] = useState<DevicePerson[]>([]);
+  const [questions, setQuestions] = useState<ScreeningSet>();
+  const [ready, setReady] = useState(false);
+  /** The camp whose people are on screen */
+  const [campId, setCampId] = useState<string | null>(null);
+  const [personForm, setPersonForm] = useState<PersonDraft | null>(null);
+  /** Answers fetched for the person being corrected; null when they could not be */
+  const [loaded, setLoaded] = useState<{ id: string; answers: Record<number, boolean> | null }>();
+  const [lang, setLang] = useState<Lang>(DEFAULT_LANG);
+  const restored = useRef(false);
   const [lastSyncAt, setLastSyncAt] = useState<number | null>(null);
   const [online, setOnline] = useState(true);
   const [syncing, setSyncing] = useState(false);
@@ -48,10 +77,22 @@ export default function CampApp() {
     setAccess(next);
     setOnline(next.online);
     setSignInNeeded(next.kind === 'ready' && next.signInNeeded);
+    // Once, when the person who was typing is back: after a reload or a new sign-in
+    if (next.kind === 'ready' && !restored.current) {
+      restored.current = true;
+      const draft = await store.current!.get<PersonDraft>('draft');
+      if (draft?.userId === next.user.id) {
+        setPersonForm(draft);
+        setCampId(draft.fields.campId);
+      }
+    }
   }, []);
 
   const refresh = useCallback(async () => {
     setCamps(await store.current!.camps());
+    setPeople(await store.current!.people());
+    setQuestions(await store.current!.get<ScreeningSet>('screening'));
+    setReady(await offlineReady(store.current!, async () => globalThis.caches?.match('/camp')));
     setLastSyncAt((await store.current!.get<number>('lastSyncAt')) ?? null);
   }, []);
 
@@ -67,7 +108,7 @@ export default function CampApp() {
       setFailed(again);
       failures.current = again ? failures.current + 1 : 0;
       // A weak signal can fail a request without ever firing the `online` event
-      const waiting = again && (await store.current.camps()).some(c => c.state === 'waiting');
+      const waiting = again && (await hasWaiting(store.current));
       if (waiting) retry.current = setTimeout(() => void sync(), retryDelay(failures.current));
       // The session ended, or became someone else's: look again at who may use the device
       if (outcome === 'signin') await show(await loadAccess(store.current, fetchSend, Date.now()));
@@ -102,7 +143,7 @@ export default function CampApp() {
         if (stored && active) {
           await refresh();
           setOnline(navigator.onLine);
-          setAccess(stored);
+          await show({ ...stored, online: navigator.onLine } as Access);
         }
         const first = await loadAccess(store.current, fetchSend, Date.now());
         if (!active) return;
@@ -119,18 +160,27 @@ export default function CampApp() {
         );
       }
     })();
+    // The page is stored while the service worker installs, which can finish after the first sync
+    void navigator.serviceWorker?.ready.then(() => {
+      if (active && store.current) void refresh();
+    });
     const lost = () => setOnline(false);
+    // Answers that could not be fetched are asked for again once the connection is back
+    const back = () => {
+      setLoaded(l => (l?.answers ? l : undefined));
+      void sync();
+    };
     // Picking the phone up again is a good moment to send what is waiting
     const shown = async () => {
       if (document.visibilityState !== 'visible' || !store.current) return;
-      if ((await store.current.camps()).some(c => c.state === 'waiting')) void sync();
+      if (await hasWaiting(store.current)) void sync();
     };
-    window.addEventListener('online', sync);
+    window.addEventListener('online', back);
     window.addEventListener('offline', lost);
     document.addEventListener('visibilitychange', shown);
     return () => {
       active = false;
-      window.removeEventListener('online', sync);
+      window.removeEventListener('online', back);
       window.removeEventListener('offline', lost);
       document.removeEventListener('visibilitychange', shown);
       clearTimeout(retry.current);
@@ -147,6 +197,21 @@ export default function CampApp() {
     return () => clearInterval(timer);
   }, [unfinished, finish]);
 
+  // Answers are not kept after syncing, so correcting them needs the server
+  useEffect(() => {
+    if (!personForm || personForm.isNew || personForm.fields.answers || !online) return;
+    const { userId, fields } = personForm;
+    // Asked once: asking again after a failure would not stop
+    if (loaded?.id === fields.id) return;
+    let active = true;
+    void fetchAnswers(fetchSend, userId, fields.id).then(answers => {
+      if (active) setLoaded({ id: fields.id, answers });
+    });
+    return () => {
+      active = false;
+    };
+  }, [personForm, online, loaded]);
+
   if (startError) {
     return (
       <Screen>
@@ -156,7 +221,7 @@ export default function CampApp() {
   }
   if (!access) return <Screen><p className={panel.meta}>Loading…</p></Screen>;
   if (access.kind === 'signin') {
-    const waiting = camps.filter(c => c.state !== 'synced').length;
+    const waiting = [...camps, ...people].filter(c => c.state !== 'synced').length;
     return (
       <Screen>
         {unfinished ? (
@@ -191,8 +256,33 @@ export default function CampApp() {
     return null;
   };
 
+  const openCamp = camps.find(c => c.id === campId);
+  // Another person's unsynced entries are not this one's to see, even as a duplicate-mobile warning
+  const visiblePeople = people.filter(p => p.state === 'synced' || p.savedBy === user.id);
+
+  const editPerson = (next: PersonDraft | null) => {
+    setPersonForm(next);
+    setLoaded(undefined);
+    void store.current!.saveDraft(user.id, next);
+  };
+
+  const addPerson = (date?: string) => {
+    const fields = newPerson(new Date(), openCamp!.id, questions!);
+    editPerson({ fields: date ? { ...fields, screeningDate: date } : fields, isNew: true, userId: user.id });
+  };
+
+  const savePerson = async (fields: PersonFields, consent: boolean, addNext: boolean) => {
+    const saved = await saveOnDevicePerson(store.current!, personForm!.userId, fields, questions!, consent, Date.now());
+    if (!saved.ok) return saved.error;
+    if (addNext) addPerson(fields.screeningDate);
+    else editPerson(null);
+    await refresh();
+    void sync();
+    return null;
+  };
+
   const leave = async () => {
-    const unsynced = camps.filter(c => c.state !== 'synced').length;
+    const unsynced = [...camps, ...people].filter(c => c.state !== 'synced').length;
     if (unsynced && !window.confirm(`${unsynced} entries have not synced. They stay on this device. Sign out?`)) return;
     setLeaving(true);
     clearTimeout(retry.current);
@@ -203,6 +293,8 @@ export default function CampApp() {
       return;
     }
     setForm(null);
+    setPersonForm(null);
+    setCampId(null);
     await refresh();
     setUnfinished(true);
     setAccess({ kind: 'signin', online: false });
@@ -231,14 +323,45 @@ export default function CampApp() {
         online={online}
         syncing={syncing}
         failed={failed}
-        waiting={own.filter(c => c.state === 'waiting').length}
-        refused={own.filter(c => c.state === 'refused').length}
+        waiting={[...own, ...people.filter(p => p.savedBy === user.id)].filter(c => c.state === 'waiting').length}
+        refused={[...own, ...people.filter(p => p.savedBy === user.id)].filter(c => c.state === 'refused').length}
+        ready={ready}
         lastSyncAt={lastSyncAt}
         signInNeeded={signInNeeded}
         onSync={sync}
       />
 
-      {form && form.userId === user.id ? (
+      {personForm && personForm.userId === user.id && questions ? (
+        <PersonForm
+          key={personForm.fields.id}
+          initial={personForm.fields}
+          isNew={personForm.isNew}
+          score={personForm.score}
+          set={questions}
+          lang={lang}
+          loaded={loaded?.id === personForm.fields.id ? loaded.answers ?? undefined : undefined}
+          answersNote={
+            !online || (loaded?.id === personForm.fields.id && !loaded.answers) ? 'Answers can be changed when online.' : 'Loading answers…'
+          }
+          others={visiblePeople}
+          onLang={setLang}
+          // The draft only: putting it in state too would restart the fetch of answers on every key
+          onChange={fields => void store.current!.saveDraft(user.id, { ...personForm, fields })}
+          onSave={savePerson}
+          onCancel={() => editPerson(null)}
+        />
+      ) : openCamp ? (
+        <PeopleList
+          camp={openCamp}
+          people={people.filter(p => p.person.campId === openCamp.id)}
+          userId={user.id}
+          own={openCamp.camp.createdBy ? openCamp.camp.createdBy === user.id : openCamp.savedBy === user.id}
+          hasQuestions={Boolean(questions)}
+          onAdd={() => addPerson()}
+          onOpen={entry => editPerson({ fields: formFields(entry), isNew: false, score: entry.person.score, userId: user.id })}
+          onBack={() => setCampId(null)}
+        />
+      ) : form && form.userId === user.id ? (
         <CampForm
           key={form.fields.id}
           initial={form.fields}
@@ -256,12 +379,20 @@ export default function CampApp() {
           >
             New camp
           </button>
-          <CampList camps={camps} userId={user.id} onOpen={entry => setForm({ fields: entry.camp, title: 'Edit camp', userId: user.id })} />
+          <CampList
+            camps={camps}
+            userId={user.id}
+            onOpen={entry => setForm({ fields: entry.camp, title: 'Edit camp', userId: user.id })}
+            onPeople={entry => setCampId(entry.id)}
+          />
         </>
       )}
     </Screen>
   );
 }
+
+const hasWaiting = async (store: DeviceStore) =>
+  [...(await store.camps()), ...(await store.people())].some(e => e.state === 'waiting');
 
 function Screen({ children }: { children: React.ReactNode }) {
   return (
