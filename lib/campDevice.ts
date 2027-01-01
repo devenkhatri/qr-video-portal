@@ -85,6 +85,11 @@ export interface DeviceStore {
   swapFollowUp(userId: string, entry: DeviceFollowUp, ifChangedAt: number): Promise<void>;
   /** Once the server's list holds them, if `userId` is still signed in. */
   dropSyncedFollowUps(userId: string): Promise<void>;
+  /**
+   * Puts the server's follow-up on the people here, if `userId` is still signed in. Also on those with
+   * unsent details, which stay as they are: otherwise a synced result would look lost.
+   */
+  takeFollowUps(userId: string, people: Pick<DevicePersonData, 'id' | 'followUp'>[]): Promise<void>;
   /** Marks the sign-out made at `at` as finished, unless a newer one has been made since. */
   clearSignOut(at: number): Promise<void>;
   /** Keeps a half-typed person, or with null drops it; ignored unless `userId` is signed in here. */
@@ -273,6 +278,18 @@ export async function openDeviceStore(factory?: IDBFactory): Promise<DeviceStore
     saveFollowUp: (userId, id, build) => save('followUps', userId, id, build),
     swapFollowUp: (userId, entry, ifChangedAt) => swap('followUps', userId, entry, ifChangedAt),
     dropSyncedFollowUps: userId => replace('followUps', userId, []),
+    takeFollowUps: (userId, list) =>
+      run('readwrite', ({ people, meta }) =>
+        whileSignedIn(userId, meta, () => {
+          for (const { id, followUp } of list) {
+            const current = people.get(id);
+            current.onsuccess = () => {
+              const entry: DevicePerson | undefined = current.result;
+              if (entry) people.put({ ...entry, person: { ...entry.person, followUp } });
+            };
+          }
+        })
+      ),
     clearSignOut: at =>
       run('readwrite', ({ meta }) => {
         const pending = meta.get('signOutPending');

@@ -134,7 +134,7 @@ async function sync(store: DeviceStore, send: Send, now: () => number): Promise<
       swap: store.swapPerson,
     });
     if (typeof people === 'string') return people;
-    await store.replaceSyncedPeople(user.id, people.map(person => ({ id: person.id, person, ...fromServer(user) })));
+    await keepPeople(store, user, people);
 
     const followed = await sendFollowUps(store, send, user, now);
     if (followed !== 'done') return followed;
@@ -162,8 +162,15 @@ async function keepQuestions(store: DeviceStore, send: Send) {
   }
 }
 
+async function keepPeople(store: DeviceStore, user: DeviceUser, people: DevicePersonData[]) {
+  await store.replaceSyncedPeople(user.id, people.map(person => ({ id: person.id, person, ...fromServer(user) })));
+  await store.takeFollowUps(user.id, people);
+}
+
 /** After the people: a follow-up cannot be saved before its person has reached the server. */
 async function sendFollowUps(store: DeviceStore, send: Send, user: DeviceUser, now: () => number): Promise<SyncOutcome> {
+  // Any left over from being closed mid-sync would hide newer values
+  await store.dropSyncedFollowUps(user.id);
   // Someone not on this device at all is sent: the server knows whether they are there
   const unsent = new Set((await store.people()).filter(p => !p.person.updatedAt).map(p => p.id));
   const waiting = (await store.followUps()).filter(f => f.state === 'waiting' && f.savedBy === user.id && !unsent.has(f.id));
@@ -182,7 +189,7 @@ async function sendFollowUps(store: DeviceStore, send: Send, user: DeviceUser, n
     swap: store.swapFollowUp,
   });
   if (typeof people === 'string') return people;
-  await store.replaceSyncedPeople(user.id, people.map(person => ({ id: person.id, person, ...fromServer(user) })));
+  await keepPeople(store, user, people);
   await store.dropSyncedFollowUps(user.id);
   return 'done';
 }
@@ -393,11 +400,14 @@ export async function saveFollowUpOnDevice(
   store: DeviceStore,
   /** Who the screen was showing when this was recorded */
   userId: string,
-  personId: string,
+  /** As the screen opened them */
+  opened: DevicePerson,
   chosen: FollowUp,
   /** What the screen opened with: only what differs from it is sent */
   shown: FollowUp,
-  now: number
+  now: number,
+  /** The refusal the screen was showing, if any */
+  seen?: string
 ): Promise<{ ok: true } | { ok: false; error: string }> {
   const checked = cleanChanges(chosen);
   if ('error' in checked) return { ok: false, error: checked.error };
@@ -408,8 +418,9 @@ export async function saveFollowUpOnDevice(
   try {
     const user = await store.user();
     if (!withinOfflineWindow(user, now) || user!.id !== userId) return { ok: false, error: TOO_OLD };
-    const person = (await store.people()).find(p => p.id === personId);
-    if (!person) return { ok: false, error: 'This person is no longer on this device.' };
+    const personId = opened.id;
+    // A sync can take someone off the device while their follow-up is being filled in
+    const person = (await store.people()).find(p => p.id === personId) ?? opened;
     const stored = overrides(next, person.person.score ?? 0);
     const changed: FollowField[] = FOLLOW_FIELDS.filter(f => next[f] !== shown[f] && stored[f] !== shown[f]);
     // A result recorded now keeps them in follow-up even if their answers are corrected later
@@ -417,8 +428,9 @@ export async function saveFollowUpOnDevice(
       changed.push('followUp');
     }
     const before = (await store.followUps()).find(f => f.id === personId);
-    // Saving a refused one again, even untouched, says it is right: all of it is stamped afresh
-    const again = before?.state === 'refused';
+    // Saving again after seeing the refusal, even untouched, says this is right: all of it is stamped
+    // afresh. Not seen, the old times stand, so a newer result is not overwritten unawares
+    const again = before?.state === 'refused' && before.reason === seen;
     if (!changed.length && !again) return { ok: true };
 
     const outcome = await store.saveFollowUp(userId, personId, current => {

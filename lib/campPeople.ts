@@ -255,6 +255,9 @@ function readTimes(text: string | undefined): Partial<Record<FollowField, string
   }
 }
 
+/** A resent change works out a slightly later time, by the network's delay: longer than a request may take. */
+const laterThanResend = (time: string | undefined) => (time ? new Date(Date.parse(time) + 30_000).toISOString() : '');
+
 /** Saves the follow-up fields a device changed, and gives the list it keeps as it then is. */
 export async function saveFollowUpsAndList(
   actor: Staff,
@@ -290,9 +293,15 @@ export async function saveFollowUpsAndList(
     let latest = '';
     for (const field of FOLLOW_FIELDS) {
       const value = cleaned.changes[field];
-      if (value === undefined || value === stored[field]) continue;
+      if (value === undefined) continue;
       const edited = timeAgo(sent![field].msAgo, now);
-      if ((times[field] ?? '') > edited) newer.push(FIELD_NAMES[field]);
+      if (value === stored[field]) {
+        // Entered again later, it is the latest word, and an older change must not beat it
+        if (edited > laterThanResend(times[field])) {
+          times[field] = edited;
+          latest = later(latest, edited);
+        }
+      } else if ((times[field] ?? '') > edited) newer.push(FIELD_NAMES[field]);
       else {
         accepted[field] = value;
         times[field] = edited;

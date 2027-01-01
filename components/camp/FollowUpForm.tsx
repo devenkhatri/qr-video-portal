@@ -80,7 +80,8 @@ export default function FollowUpForm(props: Props) {
     setAsking(true);
   };
 
-  if (asking) {
+  // A refusal arriving meanwhile goes back to the whole form, which shows it and what the server holds
+  if (asking && !props.refused) {
     return (
       <div className={styles.card}>
         <h2 className={styles.heading}>Saved. Final outcome for {name}?</h2>

@@ -55,8 +55,8 @@ export default function CampApp() {
   const [camps, setCamps] = useState<DeviceCamp[]>([]);
   const [people, setPeople] = useState<DevicePerson[]>([]);
   const [followUps, setFollowUps] = useState<DeviceFollowUp[]>([]);
-  /** The person whose follow-up is on screen, and who opened it */
-  const [following, setFollowing] = useState<{ id: string; userId: string } | null>(null);
+  /** The person whose follow-up is on screen, as opened, and who opened it */
+  const [following, setFollowing] = useState<{ person: DevicePerson; userId: string } | null>(null);
   const [questions, setQuestions] = useState<ScreeningSet>();
   const [ready, setReady] = useState(false);
   /** The camp whose people are on screen */
@@ -287,11 +287,16 @@ export default function CampApp() {
     return null;
   };
 
-  const followed = following?.userId === user.id ? people.find(p => p.id === following.id) : undefined;
+  // A sync can take someone off the device: the screen then keeps what it opened, not losing what is typed
+  const opened = following?.userId === user.id ? following.person : undefined;
+  const onDevice = people.find(p => p.id === opened?.id);
+  const followed = onDevice ?? opened;
   const followedQueue = followUps.find(f => f.id === followed?.id && f.savedBy === user.id);
 
+  const refusal = followedQueue?.state === 'refused' ? followedQueue.reason : undefined;
+
   const saveFollowUp = async (chosen: FollowUp, shown: FollowUp) => {
-    const saved = await saveFollowUpOnDevice(store.current!, following!.userId, following!.id, chosen, shown, Date.now());
+    const saved = await saveFollowUpOnDevice(store.current!, following!.userId, followed!, chosen, shown, Date.now(), refusal);
     if (!saved.ok) return saved.error;
     await refresh();
     void sync();
@@ -376,8 +381,8 @@ export default function CampApp() {
           score={followed.person.score ?? 0}
           checkScore={Boolean(followed.person.checkScore)}
           initial={followUpOf(followed, followedQueue)}
-          refused={followedQueue?.state === 'refused' ? followedQueue.reason : undefined}
-          saved={followedQueue?.state === 'refused' ? followUpOf(followed) : undefined}
+          refused={refusal}
+          saved={refusal && onDevice ? followUpOf(onDevice) : undefined}
           onSave={saveFollowUp}
           onClose={() => setFollowing(null)}
         />
@@ -391,7 +396,7 @@ export default function CampApp() {
           hasQuestions={Boolean(questions)}
           onAdd={() => addPerson()}
           onOpen={entry => editPerson({ fields: formFields(entry), isNew: false, score: entry.person.score, userId: user.id })}
-          onFollowUp={entry => setFollowing({ id: entry.id, userId: user.id })}
+          onFollowUp={entry => setFollowing({ person: entry, userId: user.id })}
           onBack={() => setCampId(null)}
         />
       ) : form && form.userId === user.id ? (

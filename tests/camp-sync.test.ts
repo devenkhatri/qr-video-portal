@@ -534,8 +534,8 @@ describe('follow-up', () => {
   const listing = { list: { status: 200, body: { camps: [onServer(1)] } } };
   const PERSON_ID = id(101);
   const chosen = (x: Partial<FollowUp>): FollowUp => ({ ...NO_FOLLOW_UP, ...x });
-  const record = (next: FollowUp, shown = NO_FOLLOW_UP, now = NOW) =>
-    saveFollowUpOnDevice(store, 'u1', PERSON_ID, next, shown, now);
+  const record = async (next: FollowUp, shown = NO_FOLLOW_UP, now = NOW, seen?: string) =>
+    saveFollowUpOnDevice(store, 'u1', (await personAt(1))!, next, shown, now, seen);
   const queued = async () => (await store.followUps())[0];
   const shownNow = async () => followUpOf((await personAt(1))!, await queued());
 
@@ -599,7 +599,7 @@ describe('follow-up', () => {
     await sync(server({ ...listing, postFollowUps: refused }).send);
     expect(await queued()).toMatchObject({ state: 'refused', reason: 'Newer.' });
     // Saving without changing anything says "mine is right"
-    expect(await record(await shownNow(), await shownNow(), NOW + 5000)).toEqual({ ok: true });
+    expect(await record(await shownNow(), await shownNow(), NOW + 5000, 'Newer.')).toEqual({ ok: true });
     expect(await queued()).toMatchObject({ state: 'waiting', changes: { via: { value: 'normal', at: NOW + 5000 } } });
     expect((await queued()).reason).toBeUndefined();
   });
@@ -613,5 +613,21 @@ describe('follow-up', () => {
   it('refuses after the 72 hours, as person entry does', async () => {
     expect(await record(chosen({ via: 'normal' }), NO_FOLLOW_UP, NOW + 72 * HOUR)).toMatchObject({ ok: false });
     expect(await store.followUps()).toEqual([]);
+  });
+});
+
+describe('follow-up for someone who has left the device', () => {
+  // A manager's entry in another's camp is not kept once it has synced, and that can happen mid-typing
+  it('is still saved and sent', async () => {
+    await store.putCamp(stored(1, { state: 'synced', camp: onServer(1) }));
+    await save(1);
+    const opened = (await personAt(1))!;
+    await sync(server({ list: { status: 200, body: { camps: [onServer(1)] } }, postPeople: { status: 200, body: { results: [{ id: id(101), ok: true, person: personData(personFields(1)) }], people: [] } } }).send);
+    expect(await personAt(1)).toBeUndefined();
+    const next = { ...NO_FOLLOW_UP, via: 'normal' };
+    expect(await saveFollowUpOnDevice(store, 'u1', opened, next, NO_FOLLOW_UP, NOW)).toEqual({ ok: true });
+    const api = server({ list: { status: 200, body: { camps: [onServer(1)] } } });
+    await sync(api.send);
+    expect(api.postedFollowUps[0][0]).toMatchObject({ id: id(101), campId: id(1) });
   });
 });
