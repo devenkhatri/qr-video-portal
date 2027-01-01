@@ -1,5 +1,6 @@
 import { readdirSync } from 'node:fs';
 import { join, relative } from 'node:path';
+import { inspect } from 'node:util';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { POST as verify } from '@/app/api/admin/login/verify/route';
 import { GET as getCamps, POST as postCamps } from '@/app/api/camp/camps/route';
@@ -223,5 +224,28 @@ describe('the camp people API', () => {
     invalidateScreeningConfigCache();
     expect(res.headers.get('cache-control')).toBe('no-store');
     expect(await res.json()).toEqual({ questions: [{ id: 1, weight: 1, text: { en: 'One', gu: 'One', hi: 'One' } }] });
+  });
+});
+
+describe('the server log', () => {
+  // A Google error carries the request it was for, and its message can quote a value from it
+  it('gets no names, numbers or answers when saving a person fails', async () => {
+    await signInAs('camp_creator');
+    await saveCamp();
+    const failure = Object.assign(new Error('Invalid value at data.values: "Test Person"'), {
+      code: 400,
+      config: { body: JSON.stringify(PERSON) },
+      response: { data: { values: ['Test Person', '9000000001', '4:Y'] } },
+    });
+    const append = vi.spyOn(fakeSheet.client.spreadsheets.values, 'append').mockRejectedValue(failure);
+    const log = vi.spyOn(console, 'error').mockImplementation(() => {});
+    const res = await savePerson();
+    append.mockRestore();
+    const logged = inspect(log.mock.calls, { depth: Infinity });
+    log.mockRestore();
+    expect(res.status).toBe(500);
+    expect(logged).toContain('people POST');
+    expect(logged).toContain('400');
+    for (const secret of ['Test Person', '9000000001', '4:Y']) expect(logged).not.toContain(secret);
   });
 });

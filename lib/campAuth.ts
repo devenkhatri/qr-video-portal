@@ -23,6 +23,9 @@ export function campFail(error: unknown, where: string) {
   if (error instanceof StaffError) return campReply({ error: error.message }, error.status);
   if (error instanceof LogStoreError) return campReply({ error: error.message }, 503);
   if (isQuotaError(error)) return campReply({ error: QUOTA_MESSAGE }, 429);
-  console.error(`[camp] ${where}:`, error);
+  // Never the error itself, nor its message: a Google error carries what was being written, and that
+  // is people's names, numbers and health answers. The stack's file lines say where it failed
+  const { name, code, status, stack } = (error ?? {}) as { name?: string; code?: unknown; status?: unknown; stack?: string };
+  console.error(`[camp] ${where}:`, { name, code, status, at: stack?.split('\n').filter(line => /^\s+at /.test(line)) });
   return campReply({ error: 'Something went wrong. Please try again.' }, 500);
 }
