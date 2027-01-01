@@ -53,6 +53,8 @@ export interface DeviceStore {
   swapCamp(userId: string, entry: DeviceCamp, ifChangedAt: number): Promise<void>;
   /** Replaces the synced camps with the server's list, leaving unsynced ones, if `userId` is still signed in. */
   replaceSynced(userId: string, entries: DeviceCamp[]): Promise<void>;
+  /** Marks the sign-out made at `at` as finished, unless a newer one has been made since. */
+  clearSignOut(at: number): Promise<void>;
   get<T>(key: MetaKey): Promise<T | undefined>;
   set(key: MetaKey, value: unknown): Promise<void>;
 }
@@ -193,6 +195,13 @@ export async function openDeviceStore(factory?: IDBFactory): Promise<DeviceStore
           };
         })
       ),
+    clearSignOut: at =>
+      run('readwrite', (_, meta) => {
+        const pending = meta.get('signOutPending');
+        pending.onsuccess = () => {
+          if (pending.result === at) meta.put(0, 'signOutPending');
+        };
+      }),
     get: <T,>(key: MetaKey) => run<T>('readonly', (_, meta) => meta.get(key)),
     set: async (key, value) => void (await run('readwrite', (_, meta) => meta.put(value, key))),
   };

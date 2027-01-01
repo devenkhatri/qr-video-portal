@@ -143,9 +143,9 @@ export async function loadAccess(store: DeviceStore, send: Send, now: number): P
     // The old session outlived a sign-out made offline; one begun since is someone signing in again
     // Not "online" unless the server confirmed: the sign-in page must not be opened over a live session
     if (me.kind === 'user' && me.user.signedInAt <= signedOutAt) {
-      return { kind: 'signin', online: await tellServer(store, send) };
+      return { kind: 'signin', online: await tellServer(store, send, signedOutAt) };
     }
-    await store.set('signOutPending', 0);
+    await store.clearSignOut(signedOutAt);
   }
 
   // Not "online" while a sign-out is unconfirmed: opening the sign-in page would cut the request off
@@ -200,11 +200,11 @@ export async function saveOnDevice(
 }
 
 /** False leaves the sign-out pending, to be done when the connection returns. */
-async function tellServer(store: DeviceStore, send: Send): Promise<boolean> {
+async function tellServer(store: DeviceStore, send: Send, signedOutAt: number): Promise<boolean> {
   try {
     const { status } = await send('/api/admin/login', { method: 'DELETE' });
     if (status !== 200) return false;
-    await store.set('signOutPending', 0);
+    await store.clearSignOut(signedOutAt);
     return true;
   } catch {
     return false;
@@ -219,5 +219,5 @@ export async function signOut(store: DeviceStore, send: Send, now: number): Prom
   // Marked first, so anything that finds the user gone also finds the sign-out unfinished
   await store.set('signOutPending', now);
   await store.forgetUser();
-  return tellServer(store, send);
+  return tellServer(store, send, now);
 }

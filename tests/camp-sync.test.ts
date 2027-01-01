@@ -262,6 +262,19 @@ describe('access', () => {
     }
   });
 
+  it('keeps the mark of a newer sign-out made while an older one was being settled', async () => {
+    await signOut(store, server({ signOut: 'unreachable' }).send, NOW - 2 * HOUR);
+    await store.setUser(ASHA); // signed in again since
+    const api = server();
+    const send: Send = async (path, init) => {
+      const reply = await api.send(path, init);
+      if (path === '/api/camp/me') await signOut(store, server({ signOut: 'unreachable' }).send, NOW);
+      return reply;
+    };
+    expect(await loadAccess(store, send, NOW)).toEqual({ kind: 'signin', online: false });
+    expect(await store.get('signOutPending')).toBe(NOW);
+  });
+
   it('signs out at once and tells the server', async () => {
     await store.putCamp(stored(1));
     const api = server();
