@@ -1,6 +1,6 @@
 # Camp module (DRNT-55): design
 
-Status: draft, waiting for approval.
+Status: approved. Steps 1 and 2 are built.
 
 Where this differs from the Jira text, this document is newer.
 Items marked **(assumed)** were filled in without a decision. Check those first.
@@ -86,6 +86,9 @@ Also, **(assumed)** from the sample reports:
 - Camp type: women, men or all.
 - Organiser and supporter, optional, printed in report headings.
 
+A saved camp can be corrected by its creator, a manager or a super admin. There is no delete
+**(assumed)**.
+
 **Add person:**
 
 - Screening date, filled with today's date and editable, because a camp's entries can span days
@@ -144,6 +147,11 @@ mobile.
   to the server. A device that is offline keeps working for up to 72 hours after its last
   sign-in. After that, entry is blocked until sign-in, and waiting entries are kept.
 - Sign-in itself needs internet. Each device is opened online once before a camp.
+- A session that has ended, but whose sign-in is within 72 hours, keeps working online as well as
+  offline: the screen asks for sign-in only to sync.
+- A disabled account cannot sync or fetch, but what is already on its device stays readable for up
+  to 72 hours. Decide again in step 3, when people's health details are added.
+- Every sync names who the device thinks is signed in; the server refuses it if that has changed.
 - Supported: Chrome on Android and on computers. iPhone is not tested **(assumed)**.
 - The service worker covers `/camp` only and does not cache patient data from the server.
 

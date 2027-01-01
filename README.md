@@ -95,6 +95,10 @@ One row per user type, saved from Admin → WhatsApp → Content plan: `user_typ
 
 One row per point sent to a reader: mobile, user id and type, point, kind (`scheduled`, `selected`, `default`, `broadcast`), India date and status. `whatsapp_stops` holds the numbers that sent STOP, checked just before each send. Create both with [`supabase/migrations/0004_whatsapp_sends.sql`](./supabase/migrations/0004_whatsapp_sends.sql).
 
+### `camps` (written by the app)
+
+One row per camp: `camp_id`, `date`, `country`, `state`, `district`, `taluka`, `phc`, `village`, `camp_type`, `organiser`, `supporter`, `created_by`, `created_by_email`, `created_at`, `updated_at`. Do not change `camp_id` or `created_by`: they decide which row a device updates and who may see it. Extra columns you add are left alone. See [Camps](#camps).
+
 ### `analytics` (written by the app)
 
 `event_id, video_id, user_id, watched_at, language`
@@ -173,6 +177,21 @@ select id, 'super_admin', 'Their name', lower(email) from auth.users where email
 ```
 
 Limits: from one network address, 3 code requests a minute and 20 a day for an email, and 5 code tries a minute. Higher limits apply to each email and each address overall (`lib/staffLogin.ts`). Resend's free plan sends 100 emails a day, and Supabase allows 30 an hour.
+
+### Camps
+
+`/camp` lists camps and creates or corrects them, on a phone or computer, with or without internet. There is no delete. A manager or super admin sees every camp; a camp creator sees and changes only their own.
+
+Camps are saved on the device first, then synced to the `camps` tab of the Google Sheet, which the app creates on the first save. The status line shows online or offline, what is waiting and the last sync. **From this feature on, the Sheet holds camp data, and later steps add people's health details: share it with as few people as possible.**
+
+Offline use:
+
+- Open `/camp` once on the device while online and signed in, before going to a camp. Add it to the home screen from Chrome's menu.
+- A device keeps working for 72 hours after its last sign-in. A session that has ended shows "Sign in to sync"; nothing is lost meanwhile.
+- Unsynced entries are never deleted, including at sign-out. Only the person who saved them can send them.
+- Disabling an account stops it syncing or fetching at once, but what is already on the device stays readable there for up to 72 hours.
+- Supported: Chrome on Android and on computers. iPhone is not tested.
+- The offline copy is set up by [`public/camp-sw.js`](./public/camp-sw.js), in production builds only.
 
 ### Checks
 
