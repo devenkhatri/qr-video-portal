@@ -1,4 +1,4 @@
-/* Admin shell: top bar everywhere, section tabs on top (desktop) or bottom (mobile) */
+/* Admin shell: top bar everywhere, section tabs on top (desktop) or in a side menu (phone) */
 .shell {
   min-height: 100vh;
   min-height: 100dvh;
@@ -96,10 +96,9 @@
 
 .signOutText { display: none; }
 
-/* On narrow phones the brand name needs the room; the site link is reachable from the guidebook itself */
-@media (max-width: 479px) {
-  .viewSite { display: none; }
-}
+/* On phones these live in the side menu */
+.deskOnly { display: none; }
+
 /* The smallest phones: the logo makes way, so the name stays readable */
 @media (max-width: 359px) {
   .mark { display: none; }
@@ -110,68 +109,14 @@
 .spin { animation: spin 0.9s linear infinite; }
 @keyframes spin { to { transform: rotate(360deg); } }
 
-/* Desktop section tabs (hidden on mobile; the bottom bar takes over) */
+/* Desktop section tabs (hidden on phones; the side menu takes over) */
 .tabs { display: none; }
 
 .content {
   max-width: 1200px;
   margin: 0 auto;
-  padding: var(--space-5) var(--space-4) calc(88px + env(safe-area-inset-bottom));
+  padding: var(--space-5) var(--space-4) calc(var(--space-12) + env(safe-area-inset-bottom));
 }
-
-/* Mobile bottom navigation */
-.bottomNav {
-  position: fixed;
-  inset: auto 0 0 0;
-  z-index: 60;
-  display: grid;
-  /* Equal columns; on narrow phones they stop at a readable width and the bar scrolls sideways */
-  grid-auto-flow: column;
-  grid-auto-columns: minmax(64px, 1fr);
-  overflow-x: auto;
-  scrollbar-width: none;
-  padding-bottom: env(safe-area-inset-bottom);
-  background: rgb(var(--rgb-bar) / 0.92);
-  backdrop-filter: blur(16px);
-  -webkit-backdrop-filter: blur(16px);
-  border-top: 1px solid var(--color-border);
-}
-
-.bottomItem {
-  position: relative;
-  white-space: nowrap;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  gap: 3px;
-  min-height: 60px;
-  border: 0;
-  background: transparent;
-  color: var(--color-text-dim);
-  font: inherit;
-  font-size: 0.7rem;
-  font-weight: 600;
-  cursor: pointer;
-  -webkit-tap-highlight-color: transparent;
-  transition: color 0.15s ease;
-}
-
-.bottomItem::before {
-  content: '';
-  position: absolute;
-  top: 0;
-  left: 28%;
-  right: 28%;
-  height: 2px;
-  border-radius: 0 0 4px 4px;
-  background: var(--color-primary);
-  transform: scaleX(0);
-  transition: transform 0.2s ease;
-}
-
-.bottomActive { color: var(--color-primary); }
-.bottomActive::before { transform: scaleX(1); }
 
 /* Tablet and up: tabs move to the top bar */
 @media (min-width: 768px) {
@@ -218,10 +163,11 @@
   }
 
   .signOutText { display: inline; }
+  .menuBtn { display: none; }
+  .deskOnly { display: inline-flex; }
   .action { padding: 0 var(--space-3); }
 
   .content { padding: var(--space-8) var(--space-6) var(--space-12); }
-  .bottomNav { display: none; }
 }
 
 /* Between 768 and 1023px the labels alone fit; the icons would push the last tabs out */
@@ -232,5 +178,5 @@
 
 @media (prefers-reduced-motion: reduce) {
   .spin { animation: none; }
-  .bottomItem::before, .action, .tab { transition: none; }
+  .action, .tab { transition: none; }
 }

@@ -98,11 +98,11 @@
 
 .emptyBtn { margin-top: var(--space-4); }
 
-/* Floating add button: above the mobile bottom nav */
+/* Floating add button */
 .fab {
   position: fixed;
   right: var(--space-4);
-  bottom: calc(76px + env(safe-area-inset-bottom));
+  bottom: calc(16px + env(safe-area-inset-bottom));
   z-index: 55;
   display: inline-flex;
   align-items: center;
@@ -124,7 +124,7 @@
   position: fixed;
   left: var(--space-4);
   right: calc(var(--space-4) + 68px);
-  bottom: calc(76px + env(safe-area-inset-bottom));
+  bottom: calc(16px + env(safe-area-inset-bottom));
   z-index: 56;
   box-shadow: 0 12px 32px rgb(var(--rgb-shadow) / calc(0.45 * var(--shadow-k)));
   animation: toastIn 0.25s ease both;

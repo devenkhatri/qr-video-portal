@@ -3,7 +3,7 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { GET as getUser } from '@/app/api/admin/users/[id]/route';
 import { GET as getUsers } from '@/app/api/admin/users/route';
-import AdminShell from '@/components/admin/AdminShell';
+import AdminShell, { ADMIN_TABS } from '@/components/admin/AdminShell';
 import CampVisits from '@/components/admin/CampVisits';
 import type { CampVisit } from '@/lib/campPeople';
 import { NO_FOLLOW_UP } from '@/lib/followUp';
@@ -127,5 +127,27 @@ describe('the admin header', () => {
     const props = { active: 'users' as const, onTabChange: noop, onRefresh: noop, refreshing: false, onLogout: noop };
     const out = renderToStaticMarkup(createElement(AdminShell, { ...props, children: null }));
     expect(out).toMatch(/<a[^>]*href="\/camp"[^>]*>.*?Camps<\/span><\/a>/);
+  });
+});
+
+describe('the admin side menu', () => {
+  const noop = () => {};
+  const out = renderToStaticMarkup(createElement(AdminShell,
+    { active: 'users', onTabChange: noop, onRefresh: noop, refreshing: false, onLogout: noop, children: null }));
+  const menu = out.match(/<dialog[\s\S]*<\/dialog>/)?.[0] ?? '';
+
+  it('has a button that opens it', () => {
+    expect(out).toMatch(/<button[^>]*id="admin-menu-btn"[^>]*>/);
+    const button = out.match(/<button[^>]*id="admin-menu-btn"[^>]*>/)![0];
+    expect(button).toContain('aria-label="Open menu"');
+    expect(button).toContain('aria-expanded="false"');
+  });
+
+  it.each([...ADMIN_TABS.map(t => t.label), 'Camps', 'Staff', 'View the guidebook', 'Sign out'])('lists %s', label => {
+    expect(menu).toContain(`<span>${label}</span>`);
+  });
+
+  it('marks the open section', () => {
+    expect(menu).toMatch(/aria-current="page"[^>]*>(?:(?!<\/button>).)*<span>Users<\/span>/);
   });
 });

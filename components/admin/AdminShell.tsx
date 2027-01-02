@@ -1,10 +1,11 @@
 'use client';
 
-import { useEffect, useRef, type ReactNode } from 'react';
+import { useCallback, useState, type ReactNode } from 'react';
 import Link from 'next/link';
 import ThemeSwitch from '@/components/ThemeSwitch';
 import { useSiteName } from '@/components/SiteNameProvider';
-import { IconActivity, IconChart, IconChat, IconEdit, IconExternal, IconHeart, IconKey, IconLogout, IconMap, IconQr, IconRefresh, IconSettings, IconUsers } from './icons';
+import { IconActivity, IconChart, IconChat, IconEdit, IconExternal, IconHeart, IconKey, IconLogout, IconMap, IconMenu, IconQr, IconRefresh, IconSettings, IconUsers } from './icons';
+import SideMenu from './SideMenu';
 import styles from './AdminShell.module.css';
 
 export type AdminTab = 'analytics' | 'users' | 'screening' | 'chapters' | 'content' | 'whatsapp' | 'partners' | 'api' | 'settings';
@@ -33,17 +34,24 @@ interface AdminShellProps {
 
 export default function AdminShell({ active, onTabChange, onRefresh, refreshing, onLogout, children }: AdminShellProps) {
   const siteName = useSiteName();
-  const bottomNav = useRef<HTMLElement>(null);
-
-  // The bottom bar scrolls on narrow phones: keep the open section's button in sight
-  useEffect(() => {
-    bottomNav.current?.querySelector('[aria-current]')?.scrollIntoView({ inline: 'nearest', block: 'nearest' });
-  }, [active]);
+  const [menuOpen, setMenuOpen] = useState(false);
+  // Stable, so the menu's screen-width listener is added once
+  const closeMenu = useCallback(() => setMenuOpen(false), []);
 
   return (
     <div className={styles.shell} data-staff>
       <header className={styles.topbar}>
         <div className={styles.topInner}>
+          <button
+            type="button"
+            id="admin-menu-btn"
+            className={`${styles.action} ${styles.menuBtn}`}
+            onClick={() => setMenuOpen(true)}
+            aria-label="Open menu"
+            aria-expanded={menuOpen}
+          >
+            <IconMenu size={22} />
+          </button>
           <Link href="/admin" className={styles.brand} aria-label={`${siteName} admin`}>
             <span className={styles.mark} aria-hidden="true">
               <IconQr size={18} />
@@ -84,18 +92,18 @@ export default function AdminShell({ active, onTabChange, onRefresh, refreshing,
             >
               <IconRefresh size={18} className={refreshing ? styles.spin : undefined} />
             </button>
-            <Link href="/camp" className={styles.action} aria-label="Camps" title="Camps">
+            <Link href="/camp" className={`${styles.action} ${styles.deskOnly}`} aria-label="Camps" title="Camps">
               <IconMap size={18} />
               <span className={styles.signOutText}>Camps</span>
             </Link>
-            <Link href="/camp/staff" className={styles.action} aria-label="Staff accounts" title="Staff accounts">
+            <Link href="/camp/staff" className={`${styles.action} ${styles.deskOnly}`} aria-label="Staff accounts" title="Staff accounts">
               <IconUsers size={18} />
               <span className={styles.signOutText}>Staff</span>
             </Link>
-            <Link href="/" className={`${styles.action} ${styles.viewSite}`} target="_blank" rel="noreferrer" aria-label="View the guidebook" title="View the guidebook">
+            <Link href="/" className={`${styles.action} ${styles.deskOnly}`} target="_blank" rel="noreferrer" aria-label="View the guidebook" title="View the guidebook">
               <IconExternal size={18} />
             </Link>
-            <button type="button" className={`${styles.action} ${styles.signOut}`} onClick={onLogout} aria-label="Sign out" title="Sign out">
+            <button type="button" className={`${styles.action} ${styles.deskOnly}`} onClick={onLogout} aria-label="Sign out" title="Sign out">
               <IconLogout size={18} />
               <span className={styles.signOutText}>Sign out</span>
             </button>
@@ -105,21 +113,14 @@ export default function AdminShell({ active, onTabChange, onRefresh, refreshing,
 
       <main className={styles.content}>{children}</main>
 
-      {/* Mobile bottom tab bar: reachable with a thumb */}
-      <nav ref={bottomNav} className={styles.bottomNav} aria-label="Admin sections">
-        {TABS.map(({ id, label, Icon }) => (
-          <button
-            key={id}
-            type="button"
-            className={`${styles.bottomItem} ${active === id ? styles.bottomActive : ''}`}
-            aria-current={active === id ? 'page' : undefined}
-            onClick={() => onTabChange(id)}
-          >
-            <Icon size={22} />
-            <span>{label}</span>
-          </button>
-        ))}
-      </nav>
+      <SideMenu
+        open={menuOpen}
+        active={active}
+        sections={TABS}
+        onSelect={onTabChange}
+        onClose={closeMenu}
+        onLogout={onLogout}
+      />
     </div>
   );
 }
