@@ -120,6 +120,11 @@
   box-shadow: inset 0 0 0 1px rgb(var(--rgb-primary) / 0.35);
 }
 
+/* Fingers need the full 44px; a mouse keeps the tighter control */
+@media (pointer: coarse) {
+  .segment { min-height: 44px; }
+}
+
 /* Pills */
 .pill {
   display: inline-flex;
