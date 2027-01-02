@@ -9,7 +9,8 @@ import FindPerson, { searchOf, SearchResults } from '@/components/camp/FindPerso
 import FollowUpForm from '@/components/camp/FollowUpForm';
 import PeopleList from '@/components/camp/PeopleList';
 import PersonForm, { CONSENT, showFromStart } from '@/components/camp/PersonForm';
-import ReportView, { copyText, countsFile, fullText, namesFile, PeopleBehind, summaryText } from '@/components/camp/ReportView';
+import ReportView, { CopyNotice, copyText, countsFile, fullText, namesFile, PeopleBehind, summaryText } from '@/components/camp/ReportView';
+import { ask } from '@/components/camp/Reports';
 import SyncStatus, { type SyncStatusProps } from '@/components/camp/SyncStatus';
 import type { DeviceCamp, DevicePerson } from '@/lib/campDevice';
 import type { DevicePersonData } from '@/lib/campPeople';
@@ -582,5 +583,37 @@ describe('the report as a WhatsApp message', () => {
     // Some phones refuse once the copy is no longer the direct result of a tap
     expect(await copyText('hello', { writeText: async () => { throw new Error('NotAllowedError'); } })).toBe(false);
     expect(await copyText('hello', undefined)).toBe(false);
+  });
+});
+
+describe('a copy that takes long', () => {
+  it('gives up on a request that is never answered, so the buttons come back', async () => {
+    vi.useFakeTimers();
+    vi.stubGlobal('fetch', (_: string, init: RequestInit) =>
+      new Promise((_resolve, reject) => init.signal?.addEventListener('abort', () => reject(new Error('aborted'))))
+    );
+    const reply = ask('/api/camp/reports/download', {}, 20_000);
+    await vi.advanceTimersByTimeAsync(20_000);
+    expect(await reply).toEqual({ error: 'The server did not answer in time. Please try again.' });
+    vi.unstubAllGlobals();
+    vi.useRealTimers();
+  });
+
+  const notice = (props: Parameters<typeof CopyNotice>[0]) => renderToStaticMarkup(createElement(CopyNotice, props));
+
+  it('says it is working, then that the text is on the clipboard', () => {
+    expect(notice({ busy: true, onCopy: () => {} })).toContain('Please wait');
+    const done = notice({ busy: false, message: { text: 'Report', copied: true }, onCopy: () => {} });
+    expect(done).toContain('✓ Copied to clipboard. Paste it into WhatsApp.');
+    expect(done).toContain('role="status"');
+    expect(done).not.toContain('<textarea');
+  });
+
+  it('shows the text and a Copy button when the clipboard refused it', () => {
+    const html = notice({ busy: false, message: { text: 'Report', copied: false }, onCopy: () => {} });
+    expect(html).toContain('Not copied yet');
+    expect(html).toContain('>Copy</button>');
+    expect(html).toContain('Report</textarea>');
+    expect(notice({ busy: false, onCopy: () => {} })).toBe('');
   });
 });

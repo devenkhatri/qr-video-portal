@@ -24,6 +24,13 @@
 .table { width: 100%; border-collapse: collapse; font-size: 0.85rem; }
 .table th, .table td { padding: 0.35rem 0.6rem; border: 1px solid var(--color-border); text-align: left; vertical-align: top; }
 .paperOnly { display: none; }
+.copied {
+  padding: 0.6rem 0.75rem;
+  border: 1px solid var(--color-success);
+  border-radius: var(--radius-md);
+  background: var(--color-success-subtle);
+  font-weight: 600;
+}
 .message {
   width: 100%;
   margin-top: var(--space-2);

@@ -9,19 +9,28 @@ import panel from './StaffPanel.module.css';
 
 const OFFLINE = 'Reports need internet. Check your connection and try again.';
 
-/** The reply, or why there is none. */
-async function ask<T>(path: string, body?: unknown): Promise<{ data: T } | { error: string }> {
+const NO_ANSWER = 'The server did not answer in time. Please try again.';
+/** The report's buttons wait for the record of a copy or download, so that wait has an end */
+const RECORD_MS = 20_000;
+
+/** The reply, or why there is none. With `ms`, gives up after that long. */
+export async function ask<T>(path: string, body?: unknown, ms?: number): Promise<{ data: T } | { error: string }> {
+  const giveUp = new AbortController();
+  const timer = ms ? setTimeout(() => giveUp.abort(), ms) : undefined;
   try {
     const res = await fetch(path, {
       method: body ? 'POST' : 'GET',
       headers: body ? { 'Content-Type': 'application/json' } : undefined,
       body: body ? JSON.stringify(body) : undefined,
       cache: 'no-store',
+      signal: giveUp.signal,
     });
     const data = await res.json().catch(() => null);
     return res.ok && data ? { data: data as T } : { error: data?.error || 'Something went wrong. Please try again.' };
   } catch {
-    return { error: OFFLINE };
+    return { error: giveUp.signal.aborted ? NO_ANSWER : OFFLINE };
+  } finally {
+    clearTimeout(timer);
   }
 }
 
@@ -100,7 +109,7 @@ export default function Reports({ userId, district, campId }: { userId: string; 
           key={JSON.stringify(report.scope)}
           {...report}
           onRecord={async kind => {
-            const reply = await ask('/api/camp/reports/download', { as: userId, scope: report.scope, kind });
+            const reply = await ask('/api/camp/reports/download', { as: userId, scope: report.scope, kind }, RECORD_MS);
             return 'error' in reply ? reply.error : null;
           }}
         />

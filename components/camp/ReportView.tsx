@@ -97,6 +97,27 @@ export async function copyText(text: string, clipboard: Pick<Clipboard, 'writeTe
   }
 }
 
+/** What is happening after a button: waiting, copied, or the text to copy by hand. */
+export function CopyNotice({ busy, message, onCopy }: {
+  busy: boolean;
+  message?: { text: string; copied: boolean };
+  onCopy: (text: string) => void;
+}) {
+  if (busy) return <p className={panel.meta} role="status">Please wait…</p>;
+  if (!message) return null;
+  if (message.copied) {
+    return <p className={styles.copied} role="status">✓ Copied to clipboard. Paste it into WhatsApp.</p>;
+  }
+  return (
+    <div>
+      <p className={panel.error} role="alert">Not copied yet. Press Copy, or select the text below.</p>
+      {/* A second tap: some phones copy only as the direct result of one */}
+      <button type="button" className={panel.primary} onClick={() => onCopy(message.text)}>Copy</button>
+      <textarea className={styles.message} readOnly rows={10} value={message.text} aria-label="Report text" />
+    </div>
+  );
+}
+
 function save(name: string, text: string) {
   const url = URL.createObjectURL(new Blob([text], { type: 'text/csv;charset=utf-8' }));
   const link = document.createElement('a');
@@ -149,6 +170,7 @@ export default function ReportView({ scope, camps, people, bands, onRecord }: Pr
   const record = async (kind: Kind, then: () => void) => {
     setBusy(true);
     setError('');
+    setMessage(undefined);
     const failed = await onRecord(kind);
     setBusy(false);
     if (failed) setError(failed);
@@ -212,20 +234,9 @@ export default function ReportView({ scope, camps, people, bands, onRecord }: Pr
           )}
         </div>
         {error && <p className={panel.error} role="alert">{error}</p>}
-        {message && (
-          <div className={styles.screenOnly}>
-            <p className={panel.meta} role="status">
-              {message.copied ? 'Copied. Paste it into WhatsApp.' : 'Not copied yet. Press Copy, or select the text below.'}
-            </p>
-            {!message.copied && (
-              <>
-                {/* A second tap: some phones copy only as the direct result of one */}
-                <button type="button" className={panel.primary} onClick={() => void copy(message.text)}>Copy</button>
-                <textarea className={styles.message} readOnly rows={10} value={message.text} aria-label="Report text" />
-              </>
-            )}
-          </div>
-        )}
+        <div className={styles.screenOnly}>
+          <CopyNotice busy={busy} message={message} onCopy={text => void copy(text)} />
+        </div>
       </div>
 
       {summarise(people, bands).map(section => (
