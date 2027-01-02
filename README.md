@@ -204,7 +204,7 @@ Offline use:
 
 - The questions and weights are the live ones from the Sheet. A device keeps a copy from its last sync, so it can ask and score without internet.
 - The server scores the answers again. If the questions changed while the device was offline and it cannot, it keeps the device's score and sets `check_score` to TRUE.
-- A person needs a consent tick to be saved. A mobile number already used by someone on the device gives a warning, not a block.
+- A person needs a consent tick to be saved. The consent line is shown in the language chosen for the questions. A mobile number already used by someone on the device gives a warning, not a block.
 - After syncing, the device keeps no answers, and only people in camps the signed-in person created or was assigned. Name, age, sex, mobile and date can be corrected offline; answers only online. The list of any other camp is fetched when it is opened, and is not kept.
 - A half-typed person is kept on the device until saved or cancelled, so a reload or a new sign-in does not lose it.
 - The audit log records who saved a person or their follow-up, never their details.

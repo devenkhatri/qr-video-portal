@@ -6,9 +6,18 @@ import { LANGUAGES, type Lang } from '@/lib/languages';
 import { sameMobile, scoreOf, SEX_NAMES, SEXES, type PersonFields, type ScreeningSet, type Sex } from '@/lib/personFields';
 import styles from './StaffPanel.module.css';
 
-export const CONSENT =
-  'I agree that my details and answers are recorded for this health camp, used to contact me about follow-up, ' +
-  'and used to create my account on this website, which is opened with my mobile number.';
+/** Shown in the language chosen for the questions. Approved wording: ask before changing any of it. */
+export const CONSENT: Record<Lang, string> = {
+  gu:
+    'હું સંમત છું કે મારી વિગતો અને જવાબો આ આરોગ્ય કેમ્પ માટે નોંધવામાં આવે, ફોલો-અપ બાબતે મારો સંપર્ક કરવા માટે વપરાય, ' +
+    'અને આ વેબસાઇટ પર મારું એકાઉન્ટ બનાવવા માટે વપરાય, જે મારા મોબાઇલ નંબરથી ખૂલે છે.',
+  hi:
+    'मैं सहमत हूँ कि मेरी जानकारी और उत्तर इस स्वास्थ्य शिविर के लिए दर्ज किए जाएँ, फ़ॉलो-अप के बारे में मुझसे संपर्क करने के लिए उपयोग किए जाएँ, ' +
+    'और इस वेबसाइट पर मेरा खाता बनाने के लिए उपयोग किए जाएँ, जो मेरे मोबाइल नंबर से खुलता है।',
+  en:
+    'I agree that my details and answers are recorded for this health camp, used to contact me about follow-up, ' +
+    'and used to create my account on this website, which is opened with my mobile number.',
+};
 
 interface Props {
   /** With `answers`, they are part of what is saved; without, the stored ones stay unless one is changed */
@@ -141,7 +150,7 @@ export default function PersonForm(props: Props) {
       {isNew && (
         <label className={styles.consent}>
           <input type="checkbox" checked={consent} onChange={e => change({}, e.target.checked)} />
-          <span>{CONSENT}</span>
+          <span lang={lang}>{CONSENT[lang]}</span>
         </label>
       )}
       {error && <p className={styles.error} role="alert">{error}</p>}

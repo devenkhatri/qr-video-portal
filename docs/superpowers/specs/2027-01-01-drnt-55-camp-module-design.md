@@ -263,7 +263,7 @@ added to the coverage map. Offline behaviour also gets a manual check on a real 
 - A manager adding to a camp someone else created sees its list only online (step 5).
 - The shared-mobile warning checks the people on the device, not the whole Sheet.
 - A half-typed person is kept as a draft for the same user, and removed on save, cancel, sign-out or a change of user.
-- The questions start in Gujarati; the consent line is English until its translations are reviewed.
+- The questions start in Gujarati, and the consent line is shown in the same language. The three wordings were approved on 2027-01-02; changing one needs approval again.
 
 **Settled while building step 4:**
 

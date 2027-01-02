@@ -8,7 +8,7 @@ import CampList from '@/components/camp/CampList';
 import FindPerson, { searchOf, SearchResults } from '@/components/camp/FindPerson';
 import FollowUpForm from '@/components/camp/FollowUpForm';
 import PeopleList from '@/components/camp/PeopleList';
-import PersonForm, { showFromStart } from '@/components/camp/PersonForm';
+import PersonForm, { CONSENT, showFromStart } from '@/components/camp/PersonForm';
 import ReportView, { countsFile, namesFile, PeopleBehind } from '@/components/camp/ReportView';
 import SyncStatus, { type SyncStatusProps } from '@/components/camp/SyncStatus';
 import type { DeviceCamp, DevicePerson } from '@/lib/campDevice';
@@ -170,7 +170,7 @@ describe('the person form', () => {
     expect(html).toContain('બીજો પ્રશ્ન');
     expect(html.match(/aria-pressed="true"[^>]*>No</g)).toHaveLength(2);
     expect(html).toContain('Score: <strong>0</strong>');
-    expect(html).toContain('I agree that my details and answers are recorded for this health camp');
+    expect(html).toContain(CONSENT.gu);
     for (const words of ['Save', 'Save and add next', 'English', 'हिन्दी', 'ગુજરાતી']) expect(html).toContain(words);
   });
 
@@ -185,11 +185,11 @@ describe('the person form', () => {
   });
 
   it('says in the consent line that an account is made', () => {
-    expect(form({ isNew: true })).toContain('create my account on this website');
+    expect(form({ isNew: true, lang: 'en' })).toContain('create my account on this website');
   });
 
   it('asks for consent only for a new person', () => {
-    expect(form({ isNew: false })).not.toContain('I agree that');
+    for (const text of Object.values(CONSENT)) expect(form({ isNew: false })).not.toContain(text);
     expect(form({ isNew: false })).not.toContain('Save and add next');
   });
 
@@ -499,5 +499,24 @@ describe('the next person after Save and add next', () => {
     expect(scrollIntoView).toHaveBeenCalledWith({ block: 'start' });
     // Called with null when the form goes away
     expect(() => showFromStart(null)).not.toThrow();
+  });
+});
+
+describe('the consent line', () => {
+  it('is shown in the language chosen for the questions', () => {
+    for (const lang of ['gu', 'hi', 'en'] as const) {
+      const html = form({ lang });
+      expect(html).toContain(`<span lang="${lang}">${CONSENT[lang]}</span>`);
+      expect(Object.values(CONSENT).filter(text => html.includes(text))).toHaveLength(1);
+    }
+  });
+
+  // The approved wording: a change to it needs Dr. Nirav's approval again
+  it('reads as approved in each language', () => {
+    expect(CONSENT).toEqual({
+      en: 'I agree that my details and answers are recorded for this health camp, used to contact me about follow-up, and used to create my account on this website, which is opened with my mobile number.',
+      gu: 'હું સંમત છું કે મારી વિગતો અને જવાબો આ આરોગ્ય કેમ્પ માટે નોંધવામાં આવે, ફોલો-અપ બાબતે મારો સંપર્ક કરવા માટે વપરાય, અને આ વેબસાઇટ પર મારું એકાઉન્ટ બનાવવા માટે વપરાય, જે મારા મોબાઇલ નંબરથી ખૂલે છે.',
+      hi: 'मैं सहमत हूँ कि मेरी जानकारी और उत्तर इस स्वास्थ्य शिविर के लिए दर्ज किए जाएँ, फ़ॉलो-अप के बारे में मुझसे संपर्क करने के लिए उपयोग किए जाएँ, और इस वेबसाइट पर मेरा खाता बनाने के लिए उपयोग किए जाएँ, जो मेरे मोबाइल नंबर से खुलता है।',
+    });
   });
 });
