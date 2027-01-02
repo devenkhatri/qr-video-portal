@@ -542,10 +542,25 @@ describe('finding people and report data', () => {
     expect(await reportData(MANAGER, { ...range, district: 'Patan' })).toMatchObject({ camps: [], people: [] });
   });
 
-  it('asks for a district and two dates in order', async () => {
-    for (const scope of [null, {}, { ...range, district: ' ' }, { ...range, from: '2027-02-30' }, { ...range, to: '2026-12-31' }]) {
-      await expect(reportData(MANAGER, scope)).rejects.toMatchObject({ status: 400, message: 'Choose a district and the dates.' });
+  it('takes every district the person may see when none is chosen', async () => {
+    const dates = { from: '2027-01-01', to: '2027-02-10' };
+    for (const district of ['', '  ', undefined]) {
+      const all = await reportData(MANAGER, { ...dates, district });
+      expect(all.camps.map(c => c.id).sort(), String(district)).toEqual([id(900), id(901)]);
     }
+    const own = await reportData(CREATOR, { ...dates, district: '' });
+    expect(own.camps.map(c => c.id)).toEqual([id(900)]);
+  });
+
+  it('asks for two dates in order', async () => {
+    for (const scope of [null, {}, { ...range, district: 'x'.repeat(61) }, { ...range, from: '2027-02-30' }, { ...range, to: '2026-12-31' }]) {
+      await expect(reportData(MANAGER, scope)).rejects.toMatchObject({ status: 400, message: 'Choose the dates.' });
+    }
+  });
+
+  it('records a download of all districts', async () => {
+    await recordDownload(MANAGER, { ...range, district: '' }, 'counts', null);
+    expect(fakeSupabase.audit.at(-1)).toMatchObject({ action: 'camp_report.counts', target_id: 'all', details: { scope: { ...range, district: '' } } });
   });
 
   it('puts no answers in a report', async () => {

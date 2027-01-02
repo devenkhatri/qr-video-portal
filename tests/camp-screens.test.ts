@@ -10,7 +10,7 @@ import FollowUpForm from '@/components/camp/FollowUpForm';
 import PeopleList from '@/components/camp/PeopleList';
 import PersonForm, { CONSENT, showFromStart } from '@/components/camp/PersonForm';
 import ReportView, { CopyNotice, copyText, countsFile, fullText, namesFile, PeopleBehind, shortText, summaryText } from '@/components/camp/ReportView';
-import { ask } from '@/components/camp/Reports';
+import Reports, { ask } from '@/components/camp/Reports';
 import SyncStatus, { type SyncStatusProps } from '@/components/camp/SyncStatus';
 import type { DeviceCamp, DevicePerson } from '@/lib/campDevice';
 import type { DevicePersonData } from '@/lib/campPeople';
@@ -357,6 +357,24 @@ const view = (change: Partial<Parameters<typeof ReportView>[0]> = {}) =>
   renderToStaticMarkup(
     createElement(ReportView, { scope: CAMP_SCOPE, camps: [reportCamp], people: reportPeople, bands: BANDS, onRecord: async () => null, ...change })
   );
+
+describe('a report across all districts', () => {
+  const scope = { ...DISTRICT_SCOPE, district: '' };
+
+  it('says so on screen, in the file and in the copied text', () => {
+    expect(view({ scope })).toContain('<dt>District</dt><dd>All</dd>');
+    expect(countsFile(scope, [reportCamp], reportPeople, BANDS)).toContain('"District","All"');
+    expect(summaryText(scope, [reportCamp], reportPeople, BANDS)).toContain('District: All');
+  });
+
+  it('does not ask for a district', () => {
+    const form = renderToStaticMarkup(createElement(Reports, { userId: 'u1', district: '' }));
+    const district = form.match(/District<input[^>]*>/)![0];
+    expect(district).not.toContain('required');
+    expect(district).toContain('placeholder="All"');
+    expect(form.match(/<input[^>]*required[^>]*>/g)).toHaveLength(2);
+  });
+});
 
 describe('the camp report', () => {
   it('shows each section with its numbers', () => {

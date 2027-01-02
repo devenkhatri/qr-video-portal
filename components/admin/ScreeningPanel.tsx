@@ -100,10 +100,10 @@ function ScreeningResults({ refreshKey, onFetchingChange }: Props) {
   // Completed is the total; the three cards after it split it by risk, so they add up to it.
   // Each card is also the filter for the list below.
   const kpis = [
-    { id: 'all' as Filter, label: 'Completed', value: data.taken, Icon: IconUsers, tone: '#4F9CF9' },
-    { id: 'doctor' as Filter, label: `High risk · see a doctor (${ranges.doctor})`, value: data.bands.doctor, Icon: IconAlert, tone: '#E74C3C' },
-    { id: 'screen' as Filter, label: `Medium · get screened (${ranges.screen})`, value: data.bands.screen, Icon: IconHeart, tone: '#F39C12' },
-    { id: 'none' as Filter, label: `No risk (${ranges.none})`, value: data.bands.none, Icon: IconCheck, tone: '#2ECC71' },
+    { id: 'all' as Filter, label: 'Completed', value: data.taken, Icon: IconUsers, tone: 'var(--chart-1)' },
+    { id: 'doctor' as Filter, label: `High risk · see a doctor (${ranges.doctor})`, value: data.bands.doctor, Icon: IconAlert, tone: 'var(--chart-red)' },
+    { id: 'screen' as Filter, label: `Medium · get screened (${ranges.screen})`, value: data.bands.screen, Icon: IconHeart, tone: 'var(--chart-4)' },
+    { id: 'none' as Filter, label: `No risk (${ranges.none})`, value: data.bands.none, Icon: IconCheck, tone: 'var(--chart-2)' },
   ];
 
   return (

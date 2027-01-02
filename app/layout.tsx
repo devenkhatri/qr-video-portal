@@ -1,3 +1,4 @@
+import { THEME_SCRIPT } from '@/lib/theme';
 import type { Metadata, Viewport } from 'next';
 import SourceCapture from '@/components/SourceCapture';
 import FloatingActions from '@/components/FloatingActions';
@@ -81,8 +82,12 @@ export default async function RootLayout({
 }) {
   const { site_name: siteName } = await getSettings();
 
+  // The script sets data-theme before React starts, so the server and browser differ on <html>
   return (
-    <html lang="en" className={inter.className}>
+    <html lang="en" className={inter.className} suppressHydrationWarning>
+      <head>
+        <script dangerouslySetInnerHTML={{ __html: THEME_SCRIPT }} />
+      </head>
       <body
         className={`${notoGujarati.variable} ${notoDevanagari.variable}`}
         style={{

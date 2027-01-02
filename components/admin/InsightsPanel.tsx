@@ -15,6 +15,7 @@ import {
 } from 'chart.js';
 import { Bar, Line } from 'react-chartjs-2';
 import { IconBook, IconChart, IconUsers } from './icons';
+import { useChartColours } from './useChartColours';
 import ui from '../ui.module.css';
 import base from './AnalyticsPanel.module.css';
 import styles from './InsightsPanel.module.css';
@@ -49,16 +50,15 @@ interface Insights {
   sources: { source: string; registrations: number; activated: number; views: number; avgPoints: number }[];
 }
 
-const LANG_META: Record<string, { label: string; color: string }> = {
-  gu: { label: 'Gujarati', color: '#4F9CF9' },
-  hi: { label: 'Hindi', color: '#F39C12' },
-  en: { label: 'English', color: '#2ECC71' },
-  unknown: { label: 'Unknown', color: '#6B7280' },
+const LANG_META: Record<string, { label: string; color: 'blue' | 'amber' | 'green' | 'grey' }> = {
+  gu: { label: 'Gujarati', color: 'blue' },
+  hi: { label: 'Hindi', color: 'amber' },
+  en: { label: 'English', color: 'green' },
+  unknown: { label: 'Unknown', color: 'grey' },
 };
 
 const pct = (n: number) => `${Math.round(n * 100)}%`;
 const shortDate = (iso: string) => new Date(`${iso}T00:00:00`).toLocaleDateString('en-IN', { day: 'numeric', month: 'short' });
-const GRID = 'rgba(255,255,255,0.05)';
 
 function Card({ title, sub, children, wide }: { title: string; sub?: string; children: ReactNode; wide?: boolean }) {
   return (
@@ -74,6 +74,7 @@ const Empty = ({ text }: { text: string }) => <p className={ui.empty}>{text}</p>
 
 /* ---- Growth (option 4) ---- */
 function Growth({ daily }: { daily: Insights['daily'] }) {
+  const colours = useChartColours();
   const [range, setRange] = useState<7 | 30 | 90>(30);
   const rows = daily.slice(-range);
   const totals = useMemo(
@@ -91,7 +92,7 @@ function Growth({ daily }: { daily: Insights['daily'] }) {
     },
     scales: {
       x: { grid: { display: false }, border: { display: false }, ticks: { maxTicksLimit: 6, maxRotation: 0 } },
-      y: { beginAtZero: true, ticks: { precision: 0 }, grid: { color: GRID }, border: { display: false } },
+      y: { beginAtZero: true, ticks: { precision: 0 }, grid: { color: colours.grid }, border: { display: false } },
     },
   };
 
@@ -117,10 +118,10 @@ function Growth({ daily }: { daily: Insights['daily'] }) {
         ))}
       </div>
       <div className={styles.lineWrap} role="img" aria-label={`Daily registrations, views and active users for the last ${range} days`}>
-        <Line
+        <Line key={colours.text}
           data={{
             labels: rows.map(r => shortDate(r.date)),
-            datasets: [line('Registrations', 'registrations', '#2ECC71', true), line('Views', 'views', '#4F9CF9'), line('Active users', 'activeUsers', '#F39C12')],
+            datasets: [line('Registrations', 'registrations', colours.green, true), line('Views', 'views', colours.blue), line('Active users', 'activeUsers', colours.amber)],
           }}
           options={options}
         />
@@ -132,12 +133,12 @@ function Growth({ daily }: { daily: Insights['daily'] }) {
 /* ---- Engagement (option 3) ---- */
 function Engagement({ e }: { e: Insights['engagement'] }) {
   const tiles = [
-    { label: 'Activation rate', value: pct(e.activationRate), hint: `${e.activated} of ${e.registered} registered users opened something`, tone: '#2ECC71' },
-    { label: 'Active, last 7 days', value: String(e.active7), hint: 'Readers with any view this week', tone: '#4F9CF9' },
-    { label: 'Active, last 30 days', value: String(e.active30), hint: 'Readers with any view this month', tone: '#7C8CF8' },
-    { label: 'Never viewed', value: String(e.neverViewed), hint: 'Registered, but never read a page', tone: '#E67E8A' },
-    { label: 'Avg points read', value: String(e.avgPointsPerReader), hint: `${e.avgViewsPerReader} views per reader on average`, tone: '#F39C12' },
-    { label: 'Came back', value: pct(e.returningRate), hint: `${e.returningReaders} readers on 2+ different days`, tone: '#9B59B6' },
+    { label: 'Activation rate', value: pct(e.activationRate), hint: `${e.activated} of ${e.registered} registered users opened something`, tone: 'var(--chart-2)' },
+    { label: 'Active, last 7 days', value: String(e.active7), hint: 'Readers with any view this week', tone: 'var(--chart-1)' },
+    { label: 'Active, last 30 days', value: String(e.active30), hint: 'Readers with any view this month', tone: 'var(--chart-7)' },
+    { label: 'Never viewed', value: String(e.neverViewed), hint: 'Registered, but never read a page', tone: 'var(--chart-6)' },
+    { label: 'Avg points read', value: String(e.avgPointsPerReader), hint: `${e.avgViewsPerReader} views per reader on average`, tone: 'var(--chart-4)' },
+    { label: 'Came back', value: pct(e.returningRate), hint: `${e.returningReaders} readers on 2+ different days`, tone: 'var(--chart-3)' },
   ];
   return (
     <>
@@ -174,6 +175,7 @@ function Engagement({ e }: { e: Insights['engagement'] }) {
 
 /* ---- Funnel (option 6) ---- */
 function Funnel({ funnel }: { funnel: Insights['funnel'] }) {
+  const colours = useChartColours();
   const rows = funnel.filter(f => f.opened > 0);
   if (rows.length === 0) return <Empty text="No chapter reading yet." />;
   const height = Math.max(220, rows.length * 62 + 60);
@@ -183,7 +185,7 @@ function Funnel({ funnel }: { funnel: Insights['funnel'] }) {
     maintainAspectRatio: false,
     plugins: { legend: { position: 'bottom', labels: { usePointStyle: true, boxWidth: 8, boxHeight: 8, padding: 14 } }, tooltip: { padding: 10, cornerRadius: 8 } },
     scales: {
-      x: { beginAtZero: true, ticks: { precision: 0 }, grid: { color: GRID }, border: { display: false } },
+      x: { beginAtZero: true, ticks: { precision: 0 }, grid: { color: colours.grid }, border: { display: false } },
       y: { grid: { display: false }, border: { display: false }, ticks: { autoSkip: false } },
     },
   };
@@ -193,7 +195,7 @@ function Funnel({ funnel }: { funnel: Insights['funnel'] }) {
   return (
     <>
       <div style={{ height }} role="img" aria-label="Readers who opened, half-read and finished each chapter">
-        <Bar data={{ labels: rows.map(r => r.title), datasets: [ds('Opened', 'opened', '#4F9CF9'), ds('Read half or more', 'half', '#F39C12'), ds('Finished', 'completed', '#2ECC71')] }} options={options} />
+        <Bar key={colours.text} data={{ labels: rows.map(r => r.title), datasets: [ds('Opened', 'opened', colours.blue), ds('Read half or more', 'half', colours.amber), ds('Finished', 'completed', colours.green)] }} options={options} />
       </div>
       <p className={ui.cardSub} style={{ marginTop: 'var(--space-3)' }}>
         Finished = viewed every point of the chapter. Chapters nobody opened are hidden.
@@ -229,7 +231,7 @@ function Segments({ seg }: { seg: Insights['segments'] }) {
                   const n = seg.cells[ci][ti];
                   const share = t.readers ? n / t.readers : 0;
                   return (
-                    <td key={t.type} style={{ background: `rgba(79,156,249,${(share * 0.75).toFixed(2)})` }} title={`${n} of ${t.readers} readers`}>
+                    <td key={t.type} style={{ background: `rgb(var(--rgb-primary) / ${(share * 0.75).toFixed(2)})` }} title={`${n} of ${t.readers} readers`}>
                       {n > 0 ? pct(share) : '·'}
                     </td>
                   );
@@ -245,6 +247,7 @@ function Segments({ seg }: { seg: Insights['segments'] }) {
 
 /* ---- Language mix (option 5) ---- */
 function LanguageMix({ mix }: { mix: Insights['languageMix'] }) {
+  const colours = useChartColours();
   const [by, setBy] = useState<'byUserType' | 'byState'>('byUserType');
   const rows = mix[by];
   const langs = Array.from(new Set(rows.flatMap(r => Object.keys(r.langs))));
@@ -254,7 +257,7 @@ function LanguageMix({ mix }: { mix: Insights['languageMix'] }) {
     maintainAspectRatio: false,
     plugins: { legend: { position: 'bottom', labels: { usePointStyle: true, boxWidth: 8, boxHeight: 8, padding: 14 } }, tooltip: { padding: 10, cornerRadius: 8 } },
     scales: {
-      x: { stacked: true, beginAtZero: true, ticks: { precision: 0 }, grid: { color: GRID }, border: { display: false } },
+      x: { stacked: true, beginAtZero: true, ticks: { precision: 0 }, grid: { color: colours.grid }, border: { display: false } },
       y: { stacked: true, grid: { display: false }, border: { display: false }, ticks: { autoSkip: false } },
     },
   };
@@ -268,13 +271,13 @@ function LanguageMix({ mix }: { mix: Insights['languageMix'] }) {
         <Empty text="No reading activity yet." />
       ) : (
         <div style={{ height: Math.max(200, rows.length * 44 + 70) }} role="img" aria-label="Page views by language">
-          <Bar
+          <Bar key={colours.text}
             data={{
               labels: rows.map(r => r.label),
               datasets: langs.map(l => ({
                 label: LANG_META[l]?.label ?? l,
                 data: rows.map(r => r.langs[l] || 0),
-                backgroundColor: LANG_META[l]?.color ?? '#6B7280',
+                backgroundColor: colours[LANG_META[l]?.color ?? 'grey'],
                 borderSkipped: false as const,
                 barThickness: 18,
               })),
@@ -346,17 +349,17 @@ function QuizResults({ stats }: { stats: QuizStats | null }) {
   return (
     <>
       <div className={styles.metrics}>
-        <div className={`${ui.card} ${styles.metric}`} style={{ ['--tone' as string]: '#4F9CF9' }}>
+        <div className={`${ui.card} ${styles.metric}`} style={{ ['--tone' as string]: 'var(--chart-1)' }}>
           <span className={base.kpiLabel}>Answers</span>
           <span className={styles.metricValue}>{stats.attempts}</span>
           <span className={styles.metricHint}>First answer to each question</span>
         </div>
-        <div className={`${ui.card} ${styles.metric}`} style={{ ['--tone' as string]: '#9B59B6' }}>
+        <div className={`${ui.card} ${styles.metric}`} style={{ ['--tone' as string]: 'var(--chart-3)' }}>
           <span className={base.kpiLabel}>Readers who tried</span>
           <span className={styles.metricValue}>{stats.readers}</span>
           <span className={styles.metricHint}>Distinct readers</span>
         </div>
-        <div className={`${ui.card} ${styles.metric}`} style={{ ['--tone' as string]: '#2ECC71' }}>
+        <div className={`${ui.card} ${styles.metric}`} style={{ ['--tone' as string]: 'var(--chart-2)' }}>
           <span className={base.kpiLabel}>Right first time</span>
           <span className={styles.metricValue}>{pct(stats.accuracy)}</span>
           <span className={styles.metricHint}>Across all questions</span>

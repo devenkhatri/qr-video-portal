@@ -11,6 +11,7 @@ import { describe, expect, it } from 'vitest';
 const ADMIN = 'admin.test.ts';
 
 const COVERAGE: Record<string, string> = {
+  'lib/theme.ts': 'theme.test.ts',
   'app/api/check-user/route.ts': 'registration.test.ts',
   'app/api/register/route.ts': 'registration.test.ts',
   'app/api/track-view/route.ts': 'registration.test.ts',

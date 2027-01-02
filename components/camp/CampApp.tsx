@@ -2,6 +2,8 @@
 
 import { useCallback, useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
+import StaffShell, { MenuButton } from '@/components/StaffShell';
+import ThemeSwitch from '@/components/ThemeSwitch';
 import { openDeviceStore, type DeviceCamp, type DeviceFollowUp, type DevicePerson, type DeviceStore } from '@/lib/campDevice';
 import { newCamp, worksOn, type CampFields } from '@/lib/campFields';
 import {
@@ -367,145 +369,157 @@ export default function CampApp() {
     setLeaving(false);
   };
 
+  // Only from a list: a form keeps what is typed until it is saved or cancelled
+  const backToList = () => {
+    if (personForm || following || form) return;
+    setCampId(null);
+    setFirst(undefined);
+    setAssigning(null);
+  };
+
   return (
-    <Screen>
-      <header className={styles.bar}>
-        <div>
-          <h1 className={styles.title}>Camps</h1>
-          <p className={styles.muted}>
-            {user.email} · {ROLE_NAMES[user.role]}
-            {user.district ? ` · ${user.district}` : ''}
-          </p>
-        </div>
-        <div className={styles.actions}>
-          {online && <Link href="/camp/reports" className={styles.btn}>Reports</Link>}
-          {user.role !== 'camp_creator' && online && <Link href="/camp/staff" className={styles.btn}>Staff</Link>}
-          <button type="button" className={styles.btn} onClick={leave} disabled={leaving}>
-            {leaving ? 'Signing out…' : 'Sign out'}
-          </button>
-        </div>
-      </header>
+    <StaffShell role={user.role} online={online} current="camps" onCurrent={backToList}>
+      <Screen>
+        <header className={styles.bar}>
+          <div className={styles.lead}>
+            <MenuButton />
+            <div>
+              <h1 className={styles.title}>Camps</h1>
+              <p className={styles.muted}>
+                {user.email} · {ROLE_NAMES[user.role]}
+                {user.district ? ` · ${user.district}` : ''}
+              </p>
+            </div>
+          </div>
+          <div className={styles.actions}>
+            <ThemeSwitch />
+            <button type="button" className={styles.btn} onClick={leave} disabled={leaving}>
+              {leaving ? 'Signing out…' : 'Sign out'}
+            </button>
+          </div>
+        </header>
 
-      <SyncStatus
-        online={online}
-        syncing={syncing}
-        failed={failed}
-        waiting={[...ownCamps, ...[...people, ...followUps].filter(p => p.savedBy === user.id)].filter(c => c.state === 'waiting').length}
-        refused={[...ownCamps, ...[...people, ...followUps].filter(p => p.savedBy === user.id)].filter(c => c.state === 'refused').length}
-        ready={ready}
-        lastSyncAt={lastSyncAt}
-        signInNeeded={signInNeeded}
-        onSync={sync}
-      />
+        <SyncStatus
+          online={online}
+          syncing={syncing}
+          failed={failed}
+          waiting={[...ownCamps, ...[...people, ...followUps].filter(p => p.savedBy === user.id)].filter(c => c.state === 'waiting').length}
+          refused={[...ownCamps, ...[...people, ...followUps].filter(p => p.savedBy === user.id)].filter(c => c.state === 'refused').length}
+          ready={ready}
+          lastSyncAt={lastSyncAt}
+          signInNeeded={signInNeeded}
+          onSync={sync}
+        />
 
-      {personForm && personForm.userId === user.id && questions ? (
-        <PersonForm
-          key={personForm.fields.id}
-          initial={personForm.fields}
-          isNew={personForm.isNew}
-          score={personForm.score}
-          set={questions}
-          lang={lang}
-          loaded={loaded?.id === personForm.fields.id ? loaded.answers ?? undefined : undefined}
-          answersNote={
-            !online || (loaded?.id === personForm.fields.id && !loaded.answers) ? 'Answers can be changed when online.' : 'Loading answers…'
-          }
-          others={visiblePeople}
-          onLang={setLang}
-          // The draft only: putting it in state too would restart the fetch of answers on every key
-          onChange={fields => void store.current!.saveDraft(user.id, { ...personForm, fields })}
-          onSave={savePerson}
-          onCancel={() => editPerson(null)}
-        />
-      ) : followed ? (
-        <FollowUpForm
-          key={followed.id}
-          name={followed.person.name}
-          sex={followed.person.sex}
-          score={followed.person.score ?? 0}
-          checkScore={Boolean(followed.person.checkScore)}
-          initial={followUpOf(followed, followedQueue)}
-          refused={refusal}
-          saved={refusal && onDevice ? followUpOf(onDevice) : undefined}
-          onSave={saveFollowUp}
-          onClose={() => setFollowing(null)}
-        />
-      ) : openCamp ? (
-        <PeopleList
-          camp={openCamp}
-          people={listed.filter(p => p.person.campId === openCamp.id)}
-          followUps={followUps}
-          userId={user.id}
-          fetch={!othersCamp ? undefined : held?.people ? undefined : held || !online ? 'missing' : 'loading'}
-          hasQuestions={Boolean(questions)}
-          first={first}
-          onAdd={() => addPerson()}
-          onOpen={entry => editPerson({ fields: formFields(entry), isNew: false, score: entry.person.score, known: entry.person, userId: user.id })}
-          onFollowUp={entry => setFollowing({ person: entry, userId: user.id })}
-          onBack={() => {
-            setCampId(null);
-            setFirst(undefined);
-          }}
-        />
-      ) : assigning && assigning.userId === user.id ? (
-        <AssignCreators
-          key={assigning.camp.id}
-          userId={user.id}
-          campId={assigning.camp.id}
-          name={`${day(assigning.camp.camp.date)} · ${assigning.camp.camp.phc}`}
-          onClose={() => setAssigning(null)}
-          onSaved={() => {
-            setAssigning(null);
-            void sync();
-          }}
-        />
-      ) : form && form.userId === user.id ? (
-        <CampForm
-          key={form.fields.id}
-          initial={form.fields}
-          title={form.title}
-          districts={[...districts.values()]}
-          onSave={save}
-          onCancel={() => setForm(null)}
-        />
-      ) : (
-        <>
-          <button
-            type="button"
-            className={panel.primary}
-            onClick={() => setForm({ fields: newCamp(new Date(), user.district), title: 'New camp', userId: user.id })}
-          >
-            New camp
-          </button>
-          <Stranded {...strandedOf(camps, people, followUps, user.id)} />
-          <FindPerson
-            // Nothing typed or found is carried over to someone else who signs in
-            key={user.id}
-            camps={camps.filter(c => c.state === 'synced' || c.savedBy === user.id)}
-            choice={choice}
-            onChoice={setChoice}
-            onSearch={query => findPeople(fetchSend, user.id, query, people)}
-            onOpen={person => {
-              setCampId(person.campId);
-              setFirst(person.id);
-            }}
-            last={searchOf(searched, user.id)}
-            // Under the id of whoever asked, so that a late answer is never taken for someone else's
-            onSearched={last => setSearched(last && { ...last, userId: user.id })}
+        {personForm && personForm.userId === user.id && questions ? (
+          <PersonForm
+            key={personForm.fields.id}
+            initial={personForm.fields}
+            isNew={personForm.isNew}
+            score={personForm.score}
+            set={questions}
+            lang={lang}
+            loaded={loaded?.id === personForm.fields.id ? loaded.answers ?? undefined : undefined}
+            answersNote={
+              !online || (loaded?.id === personForm.fields.id && !loaded.answers) ? 'Answers can be changed when online.' : 'Loading answers…'
+            }
+            others={visiblePeople}
+            onLang={setLang}
+            // The draft only: putting it in state too would restart the fetch of answers on every key
+            onChange={fields => void store.current!.saveDraft(user.id, { ...personForm, fields })}
+            onSave={savePerson}
+            onCancel={() => editPerson(null)}
           />
-          <CampList
-            online={online}
-            choice={choice}
-            camps={camps}
+        ) : followed ? (
+          <FollowUpForm
+            key={followed.id}
+            name={followed.person.name}
+            sex={followed.person.sex}
+            score={followed.person.score ?? 0}
+            checkScore={Boolean(followed.person.checkScore)}
+            initial={followUpOf(followed, followedQueue)}
+            refused={refusal}
+            saved={refusal && onDevice ? followUpOf(onDevice) : undefined}
+            onSave={saveFollowUp}
+            onClose={() => setFollowing(null)}
+          />
+        ) : openCamp ? (
+          <PeopleList
+            camp={openCamp}
+            people={listed.filter(p => p.person.campId === openCamp.id)}
+            followUps={followUps}
             userId={user.id}
-            role={user.role}
-            onAssign={entry => setAssigning({ camp: entry, userId: user.id })}
-            onOpen={entry => setForm({ fields: entry.camp, title: 'Edit camp', userId: user.id })}
-            onPeople={entry => setCampId(entry.id)}
+            fetch={!othersCamp ? undefined : held?.people ? undefined : held || !online ? 'missing' : 'loading'}
+            hasQuestions={Boolean(questions)}
+            first={first}
+            onAdd={() => addPerson()}
+            onOpen={entry => editPerson({ fields: formFields(entry), isNew: false, score: entry.person.score, known: entry.person, userId: user.id })}
+            onFollowUp={entry => setFollowing({ person: entry, userId: user.id })}
+            onBack={() => {
+              setCampId(null);
+              setFirst(undefined);
+            }}
           />
-        </>
-      )}
-    </Screen>
+        ) : assigning && assigning.userId === user.id ? (
+          <AssignCreators
+            key={assigning.camp.id}
+            userId={user.id}
+            campId={assigning.camp.id}
+            name={`${day(assigning.camp.camp.date)} · ${assigning.camp.camp.phc}`}
+            onClose={() => setAssigning(null)}
+            onSaved={() => {
+              setAssigning(null);
+              void sync();
+            }}
+          />
+        ) : form && form.userId === user.id ? (
+          <CampForm
+            key={form.fields.id}
+            initial={form.fields}
+            title={form.title}
+            districts={[...districts.values()]}
+            onSave={save}
+            onCancel={() => setForm(null)}
+          />
+        ) : (
+          <>
+            <button
+              type="button"
+              className={panel.primary}
+              onClick={() => setForm({ fields: newCamp(new Date(), user.district), title: 'New camp', userId: user.id })}
+            >
+              New camp
+            </button>
+            <Stranded {...strandedOf(camps, people, followUps, user.id)} />
+            <FindPerson
+              // Nothing typed or found is carried over to someone else who signs in
+              key={user.id}
+              camps={camps.filter(c => c.state === 'synced' || c.savedBy === user.id)}
+              choice={choice}
+              onChoice={setChoice}
+              onSearch={query => findPeople(fetchSend, user.id, query, people)}
+              onOpen={person => {
+                setCampId(person.campId);
+                setFirst(person.id);
+              }}
+              last={searchOf(searched, user.id)}
+              // Under the id of whoever asked, so that a late answer is never taken for someone else's
+              onSearched={last => setSearched(last && { ...last, userId: user.id })}
+            />
+            <CampList
+              online={online}
+              choice={choice}
+              camps={camps}
+              userId={user.id}
+              role={user.role}
+              onAssign={entry => setAssigning({ camp: entry, userId: user.id })}
+              onOpen={entry => setForm({ fields: entry.camp, title: 'Edit camp', userId: user.id })}
+              onPeople={entry => setCampId(entry.id)}
+            />
+          </>
+        )}
+      </Screen>
+    </StaffShell>
   );
 }
 
@@ -514,7 +528,7 @@ const hasWaiting = async (store: DeviceStore) =>
 
 function Screen({ children }: { children: React.ReactNode }) {
   return (
-    <main className={styles.main}>
+    <main className={styles.main} data-staff>
       <div className={styles.wrap}>{children}</div>
     </main>
   );

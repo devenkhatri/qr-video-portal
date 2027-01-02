@@ -7,7 +7,7 @@
   display: flex;
   align-items: flex-end;
   justify-content: center;
-  background: rgba(3, 6, 14, 0.72);
+  background: rgb(var(--rgb-scrim) / 0.72);
   backdrop-filter: blur(6px);
   -webkit-backdrop-filter: blur(6px);
   animation: fadeIn 0.2s ease both;
@@ -21,7 +21,7 @@
   background: var(--color-surface);
   border-top: 1px solid var(--color-border-hover);
   border-radius: var(--radius-xl) var(--radius-xl) 0 0;
-  box-shadow: 0 -16px 60px rgba(0, 0, 0, 0.5);
+  box-shadow: 0 -16px 60px rgb(var(--rgb-shadow) / calc(0.5 * var(--shadow-k)));
   padding-bottom: env(safe-area-inset-bottom);
   animation: slideUp 0.28s cubic-bezier(0.2, 0.8, 0.2, 1) both;
 }
@@ -34,7 +34,7 @@
   height: 4px;
   margin: 10px auto 0;
   border-radius: 4px;
-  background: rgba(255, 255, 255, 0.18);
+  background: rgb(var(--rgb-overlay) / 0.18);
 }
 
 .modalHeader {
@@ -61,7 +61,7 @@
   color: var(--color-text-muted);
   cursor: pointer;
 }
-.closeBtn:hover { background: rgba(255, 255, 255, 0.07); color: var(--color-text); }
+.closeBtn:hover { background: rgb(var(--rgb-overlay) / 0.07); color: var(--color-text); }
 
 .qrWrap {
   display: flex;
@@ -73,7 +73,7 @@
   width: min(100%, 300px);
   height: auto;
   border-radius: var(--radius-md);
-  box-shadow: 0 10px 32px rgba(0, 0, 0, 0.4);
+  box-shadow: 0 10px 32px rgb(var(--rgb-shadow) / calc(0.4 * var(--shadow-k)));
 }
 
 .qrLoading {
@@ -83,7 +83,7 @@
   width: min(100%, 300px);
   aspect-ratio: 330 / 420;
   border-radius: var(--radius-md);
-  background: rgba(255, 255, 255, 0.04);
+  background: rgb(var(--rgb-overlay) / 0.04);
   color: var(--color-text-muted);
   font-size: 0.85rem;
 }
@@ -130,23 +130,23 @@
 
 .btnDownload {
   background: var(--gradient-primary);
-  color: #fff;
-  box-shadow: 0 6px 18px rgba(79, 156, 249, 0.28);
+  color: var(--color-on-primary);
+  box-shadow: 0 6px 18px rgb(var(--rgb-primary) / calc(0.28 * var(--glow-k)));
 }
-.btnDownload:hover:not(:disabled) { box-shadow: 0 8px 24px rgba(79, 156, 249, 0.4); }
+.btnDownload:hover:not(:disabled) { box-shadow: 0 8px 24px rgb(var(--rgb-primary) / calc(0.4 * var(--glow-k))); }
 .btnDownload:disabled { opacity: 0.45; cursor: not-allowed; }
 
 .btnCopyUrl {
-  background: rgba(255, 255, 255, 0.04);
+  background: rgb(var(--rgb-overlay) / 0.04);
   border-color: var(--color-border-hover);
   color: var(--color-text);
 }
 .btnCopyUrl:hover { border-color: var(--color-primary); color: var(--color-primary); }
 
 .btnCopied {
-  background: rgba(46, 204, 113, 0.14) !important;
-  color: #58d68d !important;
-  border-color: rgba(46, 204, 113, 0.4) !important;
+  background: rgb(var(--rgb-success) / 0.14) !important;
+  color: var(--color-success-text) !important;
+  border-color: rgb(var(--rgb-success) / 0.4) !important;
 }
 
 @keyframes fadeIn { from { opacity: 0; } to { opacity: 1; } }
@@ -159,7 +159,7 @@
     max-height: calc(100dvh - 3rem);
     border: 1px solid var(--color-border-hover);
     border-radius: var(--radius-xl);
-    box-shadow: 0 32px 80px rgba(0, 0, 0, 0.6);
+    box-shadow: 0 32px 80px rgb(var(--rgb-shadow) / calc(0.6 * var(--shadow-k)));
     padding-bottom: 0;
   }
   .modal::before { display: none; }
@@ -195,7 +195,7 @@
 .btnShare {
   display: flex; width: 100%; align-items: center; justify-content: center; gap: 0.5rem;
   min-height: 48px; border-radius: var(--radius-md);
-  border: 1px solid var(--color-border-hover); background: rgba(255, 255, 255, 0.04);
+  border: 1px solid var(--color-border-hover); background: rgb(var(--rgb-overlay) / 0.04);
   color: var(--color-text); font: inherit; font-size: 0.9rem; font-weight: 650; cursor: pointer;
   transition: border-color 0.15s ease, color 0.15s ease;
 }
@@ -205,7 +205,7 @@
 .shareChip {
   display: inline-flex; align-items: center; min-height: 40px; padding: 0 var(--space-4);
   border-radius: var(--radius-full); border: 1px solid var(--color-border-hover);
-  background: rgba(255, 255, 255, 0.04); color: var(--color-text);
+  background: rgb(var(--rgb-overlay) / 0.04); color: var(--color-text);
   font: inherit; font-size: 0.85rem; font-weight: 600; text-decoration: none; cursor: pointer;
   transition: border-color 0.15s ease, color 0.15s ease;
 }

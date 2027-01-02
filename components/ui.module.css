@@ -14,11 +14,11 @@
 
 /* Cards */
 .card {
-  background: linear-gradient(180deg, rgba(255, 255, 255, 0.035), rgba(255, 255, 255, 0.015)), var(--color-surface);
+  background: linear-gradient(180deg, rgb(var(--rgb-overlay) / calc(0.035 * var(--glow-k))), rgb(var(--rgb-overlay) / calc(0.015 * var(--glow-k)))), var(--color-surface);
   border: 1px solid var(--color-border);
   border-radius: var(--radius-lg);
   padding: var(--space-4);
-  box-shadow: 0 1px 0 rgba(255, 255, 255, 0.04) inset, 0 8px 24px rgba(0, 0, 0, 0.25);
+  box-shadow: 0 1px 0 rgb(var(--rgb-overlay) / 0.04) inset, 0 8px 24px rgb(var(--rgb-shadow) / calc(0.25 * var(--shadow-k)));
 }
 
 .cardTitle {
@@ -59,13 +59,13 @@
 
 .btnPrimary {
   background: var(--gradient-primary);
-  color: #fff;
-  box-shadow: 0 6px 18px rgba(79, 156, 249, 0.25);
+  color: var(--color-on-primary);
+  box-shadow: 0 6px 18px rgb(var(--rgb-primary) / calc(0.25 * var(--glow-k)));
 }
-.btnPrimary:hover:not(:disabled) { box-shadow: 0 8px 24px rgba(79, 156, 249, 0.38); }
+.btnPrimary:hover:not(:disabled) { box-shadow: 0 8px 24px rgb(var(--rgb-primary) / calc(0.38 * var(--glow-k))); }
 
 .btnSecondary {
-  background: rgba(255, 255, 255, 0.04);
+  background: rgb(var(--rgb-overlay) / 0.04);
   border-color: var(--color-border-hover);
   color: var(--color-text);
 }
@@ -75,7 +75,7 @@
   background: transparent;
   color: var(--color-text-muted);
 }
-.btnGhost:hover:not(:disabled) { background: rgba(255, 255, 255, 0.06); color: var(--color-text); }
+.btnGhost:hover:not(:disabled) { background: rgb(var(--rgb-overlay) / 0.06); color: var(--color-text); }
 
 .btnIcon {
   width: 44px;
@@ -95,7 +95,7 @@
   padding: 3px;
   gap: 2px;
   border-radius: var(--radius-md);
-  background: rgba(255, 255, 255, 0.05);
+  background: rgb(var(--rgb-overlay) / 0.05);
   border: 1px solid var(--color-border);
 }
 
@@ -117,7 +117,12 @@
 .segmentActive {
   background: var(--color-primary-subtle);
   color: var(--color-primary);
-  box-shadow: inset 0 0 0 1px rgba(79, 156, 249, 0.35);
+  box-shadow: inset 0 0 0 1px rgb(var(--rgb-primary) / 0.35);
+}
+
+/* Fingers need the full 44px; a mouse keeps the tighter control */
+@media (pointer: coarse) {
+  .segment { min-height: 44px; }
 }
 
 /* Pills */
@@ -127,15 +132,15 @@
   gap: 0.3rem;
   padding: 0.15rem 0.6rem;
   border-radius: var(--radius-full);
-  background: rgba(255, 255, 255, 0.06);
+  background: rgb(var(--rgb-overlay) / 0.06);
   color: var(--color-text-muted);
   font-size: 0.72rem;
   font-weight: 600;
   line-height: 1.5;
   white-space: nowrap;
 }
-.pillWarn { background: rgba(243, 156, 18, 0.16); color: #f5b041; }
-.pillOk { background: rgba(46, 204, 113, 0.14); color: #58d68d; }
+.pillWarn { background: rgb(var(--rgb-warning) / 0.16); color: var(--color-warning-text); }
+.pillOk { background: rgb(var(--rgb-success) / 0.14); color: var(--color-success-text); }
 
 /* Notices */
 .notice {
@@ -145,19 +150,19 @@
   padding: var(--space-3) var(--space-4);
   border-radius: var(--radius-md);
   border: 1px solid var(--color-border);
-  background: rgba(255, 255, 255, 0.03);
+  background: rgb(var(--rgb-overlay) / 0.03);
   color: var(--color-text-muted);
   font-size: 0.85rem;
   line-height: 1.55;
 }
-.noticeInfo { border-color: rgba(79, 156, 249, 0.3); background: rgba(79, 156, 249, 0.08); color: #b9d6fb; }
-.noticeSuccess { border-color: rgba(46, 204, 113, 0.3); background: rgba(46, 204, 113, 0.09); color: #7fe0a8; }
-.noticeError { border-color: rgba(231, 76, 60, 0.35); background: rgba(231, 76, 60, 0.1); color: #ff9d92; }
+.noticeInfo { border-color: rgb(var(--rgb-primary) / 0.3); background: rgb(var(--rgb-primary) / 0.08); color: var(--color-primary-soft); }
+.noticeSuccess { border-color: rgb(var(--rgb-success) / 0.3); background: rgb(var(--rgb-success) / 0.09); color: var(--color-success-soft); }
+.noticeError { border-color: rgb(var(--rgb-error) / 0.35); background: rgb(var(--rgb-error) / 0.1); color: var(--color-error-text); }
 
 /* Loading skeleton */
 .skeleton {
   border-radius: var(--radius-md);
-  background: linear-gradient(90deg, rgba(255, 255, 255, 0.04) 25%, rgba(255, 255, 255, 0.09) 37%, rgba(255, 255, 255, 0.04) 63%);
+  background: linear-gradient(90deg, rgb(var(--rgb-overlay) / 0.04) 25%, rgb(var(--rgb-overlay) / 0.09) 37%, rgb(var(--rgb-overlay) / 0.04) 63%);
   background-size: 400% 100%;
   animation: shimmer 1.4s ease infinite;
 }

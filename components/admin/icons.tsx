@@ -23,6 +23,15 @@ function Svg({ size = 20, children, ...rest }: IconProps) {
   );
 }
 
+export const IconMenu = (p: IconProps) => (
+  <Svg {...p}><path d="M4 7h16M4 12h16M4 17h16" /></Svg>
+);
+export const IconSun = (p: IconProps) => (
+  <Svg {...p}><circle cx="12" cy="12" r="4" /><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4" /></Svg>
+);
+export const IconMoon = (p: IconProps) => (
+  <Svg {...p}><path d="M20 14.5A8.5 8.5 0 0 1 9.5 4a8.5 8.5 0 1 0 10.5 10.5Z" /></Svg>
+);
 export const IconChart = (p: IconProps) => (
   <Svg {...p}><path d="M4 20V10M10 20V4M16 20v-7M22 20H2" /></Svg>
 );
@@ -89,6 +98,9 @@ export const IconPlay = (p: IconProps) => (
 );
 export const IconUsers = (p: IconProps) => (
   <Svg {...p}><circle cx="9" cy="8" r="3.2" /><path d="M3 20a6 6 0 0 1 12 0M16 4.5a3.2 3.2 0 0 1 0 6M18 14.5a6 6 0 0 1 3 5.5" /></Svg>
+);
+export const IconBadge = (p: IconProps) => (
+  <Svg {...p}><rect x="4" y="5" width="16" height="16" rx="2" /><path d="M10 3h4v4h-4zM8.5 17a3.5 3.5 0 0 1 7 0" /><circle cx="12" cy="11.5" r="1.8" /></Svg>
 );
 export const IconBook = (p: IconProps) => (
   <Svg {...p}><path d="M4 5a2 2 0 0 1 2-2h13v16H6a2 2 0 0 0-2 2V5zM4 19a2 2 0 0 1 2-2h13" /></Svg>

@@ -1,0 +1,27 @@
+/* Camp, reports and staff screens: the side menu beside the page from tablet width */
+.shell > main { min-width: 0; }
+
+.menuBtn {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 44px;
+  height: 44px;
+  border: 1px solid var(--color-border-hover);
+  border-radius: var(--radius-md);
+  background: var(--color-surface);
+  color: inherit;
+  cursor: pointer;
+}
+
+@media (min-width: 768px) {
+  .shell { display: flex; align-items: flex-start; }
+  .shell > main { flex: 1; }
+  .menuBtn { display: none; }
+}
+
+@media print {
+  .shell { display: block; }
+  .shell > aside { display: none; }
+}

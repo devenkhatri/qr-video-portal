@@ -3,7 +3,8 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { GET as getUser } from '@/app/api/admin/users/[id]/route';
 import { GET as getUsers } from '@/app/api/admin/users/route';
-import AdminShell from '@/components/admin/AdminShell';
+import AdminShell, { ADMIN_TABS } from '@/components/admin/AdminShell';
+import { startsCollapsed } from '@/components/admin/SideBar';
 import CampVisits from '@/components/admin/CampVisits';
 import type { CampVisit } from '@/lib/campPeople';
 import { NO_FOLLOW_UP } from '@/lib/followUp';
@@ -127,5 +128,98 @@ describe('the admin header', () => {
     const props = { active: 'users' as const, onTabChange: noop, onRefresh: noop, refreshing: false, onLogout: noop };
     const out = renderToStaticMarkup(createElement(AdminShell, { ...props, children: null }));
     expect(out).toMatch(/<a[^>]*href="\/camp"[^>]*>.*?Camps<\/span><\/a>/);
+  });
+});
+
+describe('the admin side menu', () => {
+  const noop = () => {};
+  const out = renderToStaticMarkup(createElement(AdminShell,
+    { active: 'users', onTabChange: noop, onRefresh: noop, refreshing: false, onLogout: noop, children: null }));
+  const menu = out.match(/<dialog[\s\S]*<\/dialog>/)?.[0] ?? '';
+
+  it('has a button that opens it', () => {
+    expect(out).toMatch(/<button[^>]*id="admin-menu-btn"[^>]*>/);
+    const button = out.match(/<button[^>]*id="admin-menu-btn"[^>]*>/)![0];
+    expect(button).toContain('aria-label="Open menu"');
+    expect(button).toContain('aria-expanded="false"');
+  });
+
+  it.each([...ADMIN_TABS.map(t => t.label), 'Camps', 'Staff', 'View the guidebook', 'Sign out'])('lists %s', label => {
+    expect(menu).toContain(`<span>${label}</span>`);
+  });
+
+  it('marks the open section', () => {
+    expect(menu).toMatch(/aria-current="page"[^>]*>(?:(?!<\/button>).)*<span>Users<\/span>/);
+  });
+});
+
+describe('the admin sidebar on wide screens', () => {
+  const noop = () => {};
+  const out = renderToStaticMarkup(createElement(AdminShell,
+    { active: 'users', onTabChange: noop, onRefresh: noop, refreshing: false, onLogout: noop, children: null }));
+  const side = out.match(/<aside[\s\S]*<\/aside>/)?.[0] ?? '';
+
+  it('holds every section, outside the top bar', () => {
+    for (const { id, label } of ADMIN_TABS) {
+      expect(side).toContain(`id="tab-btn-${id}"`);
+      expect(side).toContain(`<span>${label}</span>`);
+    }
+    expect(out.match(/<header[\s\S]*<\/header>/)![0]).not.toContain('tab-btn-');
+  });
+
+  it('has a button that collapses it', () => {
+    expect(side).toMatch(/<button[^>]*aria-label="Collapse menu"[^>]*aria-expanded="true"/);
+  });
+});
+
+describe('whether the sidebar starts collapsed', () => {
+  const saved = (value: string | null) => () => ({ getItem: () => value });
+
+  it('keeps the saved choice on any width', () => {
+    expect(startsCollapsed(saved('yes'), false)).toBe(true);
+    expect(startsCollapsed(saved('no'), true)).toBe(false);
+  });
+
+  it('is collapsed on a narrower screen with nothing saved', () => {
+    expect(startsCollapsed(saved(null), true)).toBe(true);
+    expect(startsCollapsed(saved(null), false)).toBe(false);
+  });
+
+  it('goes by the width when storage is blocked', () => {
+    expect(startsCollapsed(() => { throw new Error('blocked'); }, false)).toBe(false);
+  });
+});
+
+describe('the grouped admin menu', () => {
+  const noop = () => {};
+  const out = renderToStaticMarkup(createElement(AdminShell,
+    { active: 'users', onTabChange: noop, onRefresh: noop, refreshing: false, onLogout: noop, children: null }));
+  const text = (html: string) => [...html.matchAll(/<(?:span|h2)[^>]*>([^<]+)<\/(?:span|h2)>/g)].map(m => m[1]);
+  const GROUPED = [
+    'Overview', 'Analytics', 'Users',
+    'Guidebook', 'Chapters', 'Content', 'Screening',
+    'Outreach', 'Camps', 'Reports', 'WhatsApp',
+    'Partner API', 'Partners', 'API usage',
+    'Admin', 'Staff', 'Settings',
+  ];
+
+  it('keeps like items together in the sidebar', () => {
+    expect(text(out.match(/<aside[\s\S]*<\/aside>/)![0])).toEqual(GROUPED);
+  });
+
+  it('gives every entry its own icon, so the collapsed sidebar can be told apart', () => {
+    const nav = out.match(/<nav aria-label="Admin sections">[\s\S]*?<\/nav>/)![0];
+    const icons = [...nav.matchAll(/<svg[^>]*>([\s\S]*?)<\/svg>/g)].map(m => m[1]);
+    expect(icons).toHaveLength(12);
+    expect(new Set(icons).size).toBe(icons.length);
+  });
+
+  it('has the same groups in the phone menu', () => {
+    const menu = out.match(/<nav aria-label="Menu sections">[\s\S]*?<\/nav>/)?.[0] ?? '';
+    expect(text(menu)).toEqual(GROUPED);
+  });
+
+  it('no longer repeats camps and staff in the top bar', () => {
+    expect(out.match(/<header[\s\S]*<\/header>/)![0]).not.toContain('href="/camp');
   });
 });

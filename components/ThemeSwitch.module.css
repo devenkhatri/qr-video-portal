@@ -1,0 +1,18 @@
+.switch {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 44px;
+  height: 44px;
+  border: 0;
+  border-radius: var(--radius-md);
+  background: transparent;
+  color: var(--color-text-muted);
+  cursor: pointer;
+}
+.switch:hover { background: rgb(var(--rgb-overlay) / 0.07); color: var(--color-text); }
+
+@media print {
+  .switch { display: none; }
+}

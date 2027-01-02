@@ -3,35 +3,84 @@
    ============================================ */
 
 :root {
+  /* Colour channels: rgb(var(--rgb-primary) / 0.35) gives any strength of one colour */
+  --rgb-bg: 10 15 30;
+  --rgb-surface: 17 24 39;
+  --rgb-surface-2: 26 34 54;
+  --rgb-bar: 14 20 36;
+  --rgb-primary: 79 156 249;
+  --rgb-primary-dark: 43 126 232;
+  --rgb-accent: 155 89 182;
+  --rgb-success: 46 204 113;
+  --rgb-error: 231 76 60;
+  --rgb-warning: 243 156 18;
+  --rgb-overlay: 255 255 255; /* washes over a surface */
+  --rgb-shadow: 0 0 0;
+  --rgb-scrim: 3 6 14; /* behind pop-ups */
+  --glow-k: 1; /* strength of coloured glows and sheens */
+  --shadow-k: 1; /* strength of drop shadows */
+
   /* Color Palette */
-  --color-bg: #0A0F1E;
-  --color-surface: #111827;
-  --color-surface-2: #1A2236;
-  --color-border: rgba(255, 255, 255, 0.08);
-  --color-border-hover: rgba(255, 255, 255, 0.18);
+  --color-bg: rgb(var(--rgb-bg));
+  --color-bg-mid: #0D1628;
+  --color-surface: rgb(var(--rgb-surface));
+  --color-surface-2: rgb(var(--rgb-surface-2));
+  --color-surface-3: #2A3140;
+  --color-border: rgb(var(--rgb-overlay) / 0.08);
+  --color-border-hover: rgb(var(--rgb-overlay) / 0.18);
 
   /* Brand Colors */
-  --color-primary: #4F9CF9;
-  --color-primary-dark: #2B7EE8;
-  --color-primary-glow: rgba(79, 156, 249, 0.25);
-  --color-primary-subtle: rgba(79, 156, 249, 0.1);
-  --color-success-subtle: rgba(46, 204, 113, 0.1);
-  --color-accent: #9B59B6;
+  --color-primary: rgb(var(--rgb-primary));
+  --color-primary-dark: rgb(var(--rgb-primary-dark));
+  --color-primary-glow: rgb(var(--rgb-primary) / 0.25);
+  --color-primary-subtle: rgb(var(--rgb-primary) / 0.1);
+  --color-primary-soft: #B9D6FB;
+  --color-success-subtle: rgb(var(--rgb-success) / 0.1);
+  --color-accent: rgb(var(--rgb-accent));
 
   /* Text */
   --color-text: #F9FAFB;
+  --color-text-soft: #D1D5DB;
   --color-text-muted: #9CA3AF;
   --color-text-dim: #6B7280;
+  --color-neutral: #8A8F98;
+  --color-on-primary: #FFFFFF; /* on a filled button */
 
   /* Status */
-  --color-success: #2ECC71;
-  --color-error: #E74C3C;
-  --color-warning: #F39C12;
+  --color-success: rgb(var(--rgb-success));
+  --color-success-text: #58D68D;
+  --color-success-soft: #7FE0A8;
+  --color-on-success: #06210F;
+  --color-error: rgb(var(--rgb-error));
+  --color-error-text: #FF9D92;
+  --color-error-strong: #FF7B6E;
+  --color-danger: #C0392B;
+  --color-danger-hover: #A93226;
+  --color-warning: rgb(var(--rgb-warning));
+  --color-warning-text: #F5B041;
+  --color-warning-soft: #F8C471;
+
+  /* Charts: hex, because the chart code adds its own see-through ending */
+  --chart-text: #9CA3AF;
+  --chart-grid: rgba(255,255,255,0.05);
+  --chart-border: rgba(255,255,255,0.06);
+  --chart-red: #E74C3C;
+  --chart-grey: #6B7280;
+  --chart-1: #4F9CF9;
+  --chart-2: #2ECC71;
+  --chart-3: #9B59B6;
+  --chart-4: #F39C12;
+  --chart-5: #1ABC9C;
+  --chart-6: #E67E8A;
+  --chart-7: #7C8CF8;
+  --chart-8: #E67E22;
+  --chart-9: #00BCD4;
+  --chart-10: #8BC34A;
 
   /* Gradients */
-  --gradient-hero: linear-gradient(135deg, #0A0F1E 0%, #111827 50%, #0D1628 100%);
-  --gradient-card: linear-gradient(135deg, #1A2236 0%, #111827 100%);
-  --gradient-primary: linear-gradient(135deg, #4F9CF9 0%, #2B7EE8 100%);
+  --gradient-hero: linear-gradient(135deg, rgb(var(--rgb-bg)) 0%, rgb(var(--rgb-surface)) 50%, var(--color-bg-mid) 100%);
+  --gradient-card: linear-gradient(135deg, var(--color-surface-2) 0%, var(--color-surface) 100%);
+  --gradient-primary: linear-gradient(135deg, var(--color-primary) 0%, var(--color-primary-dark) 100%);
 
   /* Spacing */
   --space-1: 4px;
@@ -52,8 +101,8 @@
   --radius-full: 9999px;
 
   /* Shadows */
-  --shadow-card: 0 4px 24px rgba(0, 0, 0, 0.4);
-  --shadow-glow: 0 0 40px rgba(79, 156, 249, 0.15);
+  --shadow-card: 0 4px 24px rgb(var(--rgb-shadow) / calc(0.4 * var(--shadow-k)));
+  --shadow-glow: 0 0 40px rgb(var(--rgb-primary) / calc(0.15 * var(--glow-k)));
 
   /* Typography */
   --font: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
@@ -63,6 +112,72 @@
   --font-size-lg: 20px;
   --font-size-xl: 28px;
   --font-size-2xl: 36px;
+}
+
+/*
+ * Light theme, for staff screens only. It needs the chosen theme on <html> and a data-staff screen inside
+ * it, so public pages never change and nothing has to be cleaned up when moving between them.
+ */
+:root[data-theme='light']:has([data-staff]) {
+  color-scheme: light;
+
+  --rgb-bg: 245 246 247;
+  --rgb-surface: 255 255 255;
+  --rgb-surface-2: 238 240 242;
+  --rgb-bar: 255 255 255;
+  --rgb-primary: 15 110 102;
+  --rgb-primary-dark: 11 86 79;
+  --rgb-accent: 109 58 134;
+  --rgb-success: 20 108 55;
+  --rgb-error: 179 38 30;
+  --rgb-warning: 138 75 0;
+  --rgb-overlay: 22 24 29;
+  --rgb-shadow: 22 24 29;
+  --rgb-scrim: 22 24 29;
+  --glow-k: 0;
+  --shadow-k: 0.25;
+
+  --color-bg-mid: #EEF0F2;
+  --color-surface-3: #E3E6EA;
+  --color-border: #D9DDE2;
+  --color-border-hover: #B9C0C8;
+  --color-primary-soft: #0B564F;
+  --color-text: #16181D;
+  --color-text-soft: #333A44;
+  --color-text-muted: #555D68;
+  --color-text-dim: #5F6772;
+  --color-neutral: #5F6772;
+  --color-on-primary: #FFFFFF;
+  --color-success-text: #146C37;
+  --color-success-soft: #146C37;
+  --color-on-success: #FFFFFF;
+  --color-error-text: #B3261E;
+  --color-error-strong: #B3261E;
+  --color-danger: #B3261E;
+  --color-danger-hover: #8F1E18;
+  --color-warning-text: #8A4B00;
+  --color-warning-soft: #8A4B00;
+
+  --chart-text: #555D68;
+  --chart-grid: rgba(22,24,29,0.08);
+  --chart-border: rgba(22,24,29,0.1);
+  --chart-red: #B3261E;
+  --chart-grey: #5F6772;
+  --chart-1: #0F6E66;
+  --chart-2: #1E7B3F;
+  --chart-3: #6D3A86;
+  --chart-4: #A35A00;
+  --chart-5: #0E7C8C;
+  --chart-6: #A8425A;
+  --chart-7: #3F4FA8;
+  --chart-8: #9C4A12;
+  --chart-9: #1565A0;
+  --chart-10: #55701F;
+
+  /* Flat: one colour each */
+  --gradient-hero: linear-gradient(var(--color-bg), var(--color-bg));
+  --gradient-card: linear-gradient(var(--color-surface), var(--color-surface));
+  --gradient-primary: linear-gradient(var(--color-primary), var(--color-primary));
 }
 
 /* Reset */

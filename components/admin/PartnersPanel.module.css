@@ -26,7 +26,7 @@
 .tokens tr:last-child td { border-bottom: 0; }
 .tokens code { font-size: 0.85rem; }
 .rowActions { text-align: right; white-space: nowrap; }
-.dangerText { color: #ff9d92 !important; }
+.dangerText { color: var(--color-error-text) !important; }
 .noTokens { color: var(--color-text-muted); font-size: 0.88rem; }
 
 @media (max-width: 639px) {
@@ -52,9 +52,9 @@
   position: fixed;
   left: var(--space-4);
   right: var(--space-4);
-  bottom: calc(76px + env(safe-area-inset-bottom));
+  bottom: calc(16px + env(safe-area-inset-bottom));
   z-index: 56;
-  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.45);
+  box-shadow: 0 12px 32px rgb(var(--rgb-shadow) / calc(0.45 * var(--shadow-k)));
 }
 
 /* ---------- Dialogs ---------- */
@@ -65,18 +65,18 @@
 .langChecks { display: flex; flex-wrap: wrap; gap: var(--space-2) var(--space-5); }
 .mono { font-family: ui-monospace, SFMono-Regular, Menlo, monospace !important; font-size: 0.9rem !important; }
 .para { line-height: 1.6; font-size: 0.95rem; }
-.btnDanger { background: #c0392b; color: #fff; border-color: transparent; }
-.btnDanger:hover:not(:disabled) { background: #a93226; }
+.btnDanger { background: var(--color-danger); color: var(--color-on-primary); border-color: transparent; }
+.btnDanger:hover:not(:disabled) { background: var(--color-danger-hover); }
 
 /* Token reveal: the one screen that must not be dismissed by accident */
-.reveal { border-color: rgba(243, 156, 18, 0.55) !important; }
+.reveal { border-color: rgb(var(--rgb-warning) / 0.55) !important; }
 .warnNotice {
   display: flex;
   gap: var(--space-3);
   align-items: flex-start;
-  border-color: rgba(243, 156, 18, 0.45);
-  background: rgba(243, 156, 18, 0.1);
-  color: #f8c471;
+  border-color: rgb(var(--rgb-warning) / 0.45);
+  background: rgb(var(--rgb-warning) / 0.1);
+  color: var(--color-warning-soft);
   line-height: 1.55;
 }
 .warnNotice svg { flex: none; margin-top: 2px; }
@@ -95,7 +95,7 @@
   cursor: text;
 }
 .copyBtn { min-height: 52px; font-size: 1rem; }
-.btnCopied { background: var(--color-success) !important; color: #06210f !important; border-color: transparent !important; }
+.btnCopied { background: var(--color-success) !important; color: var(--color-on-success) !important; border-color: transparent !important; }
 .facts { display: grid; gap: var(--space-2); font-size: 0.88rem; }
 .facts div { display: flex; flex-wrap: wrap; gap: var(--space-1) var(--space-3); }
 .facts dt { color: var(--color-text-dim); min-width: 10rem; }
