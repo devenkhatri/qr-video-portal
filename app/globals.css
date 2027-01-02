@@ -114,6 +114,72 @@
   --font-size-2xl: 36px;
 }
 
+/*
+ * Light theme, for staff screens only. It needs the chosen theme on <html> and a data-staff screen inside
+ * it, so public pages never change and nothing has to be cleaned up when moving between them.
+ */
+:root[data-theme='light']:has([data-staff]) {
+  color-scheme: light;
+
+  --rgb-bg: 245 246 247;
+  --rgb-surface: 255 255 255;
+  --rgb-surface-2: 238 240 242;
+  --rgb-bar: 255 255 255;
+  --rgb-primary: 15 110 102;
+  --rgb-primary-dark: 11 86 79;
+  --rgb-accent: 109 58 134;
+  --rgb-success: 20 108 55;
+  --rgb-error: 179 38 30;
+  --rgb-warning: 138 75 0;
+  --rgb-overlay: 22 24 29;
+  --rgb-shadow: 22 24 29;
+  --rgb-scrim: 22 24 29;
+  --glow-k: 0;
+  --shadow-k: 0.25;
+
+  --color-bg-mid: #EEF0F2;
+  --color-surface-3: #E3E6EA;
+  --color-border: #D9DDE2;
+  --color-border-hover: #B9C0C8;
+  --color-primary-soft: #0B564F;
+  --color-text: #16181D;
+  --color-text-soft: #333A44;
+  --color-text-muted: #555D68;
+  --color-text-dim: #5F6772;
+  --color-neutral: #5F6772;
+  --color-on-primary: #FFFFFF;
+  --color-success-text: #146C37;
+  --color-success-soft: #146C37;
+  --color-on-success: #FFFFFF;
+  --color-error-text: #B3261E;
+  --color-error-strong: #B3261E;
+  --color-danger: #B3261E;
+  --color-danger-hover: #8F1E18;
+  --color-warning-text: #8A4B00;
+  --color-warning-soft: #8A4B00;
+
+  --chart-text: #555D68;
+  --chart-grid: rgba(22,24,29,0.08);
+  --chart-border: rgba(22,24,29,0.1);
+  --chart-red: #B3261E;
+  --chart-grey: #5F6772;
+  --chart-1: #0F6E66;
+  --chart-2: #1E7B3F;
+  --chart-3: #6D3A86;
+  --chart-4: #A35A00;
+  --chart-5: #0E7C8C;
+  --chart-6: #A8425A;
+  --chart-7: #3F4FA8;
+  --chart-8: #9C4A12;
+  --chart-9: #1565A0;
+  --chart-10: #55701F;
+
+  /* Flat: one colour each */
+  --gradient-hero: linear-gradient(var(--color-bg), var(--color-bg));
+  --gradient-card: linear-gradient(var(--color-surface), var(--color-surface));
+  --gradient-primary: linear-gradient(var(--color-primary), var(--color-primary));
+}
+
 /* Reset */
 *, *::before, *::after {
   box-sizing: border-box;

@@ -40,7 +40,7 @@ export default function AdminShell({ active, onTabChange, onRefresh, refreshing,
   }, [active]);
 
   return (
-    <div className={styles.shell}>
+    <div className={styles.shell} data-staff>
       <header className={styles.topbar}>
         <div className={styles.topInner}>
           <Link href="/admin" className={styles.brand} aria-label={`${siteName} admin`}>

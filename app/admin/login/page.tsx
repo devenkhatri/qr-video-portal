@@ -70,7 +70,7 @@ export default function AdminLoginPage() {
   };
 
   return (
-    <main className={styles.main}>
+    <main className={styles.main} data-staff>
       <div className={styles.card}>
         <span className={styles.mark} aria-hidden="true">
           <IconQr size={26} />

@@ -17,7 +17,7 @@ export default async function StaffPage() {
   if (staff.role === 'camp_creator') redirect('/camp');
 
   return (
-    <main className={styles.main}>
+    <main className={styles.main} data-staff>
       <SessionWatch need="isStaff" />
       <div className={styles.wrap}>
         <header className={styles.bar}>

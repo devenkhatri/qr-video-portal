@@ -16,7 +16,7 @@ export default async function ReportsPage({ searchParams }: { searchParams: { ca
   if (!staff) redirect('/admin/login');
 
   return (
-    <main className={styles.main}>
+    <main className={styles.main} data-staff>
       <SessionWatch need="isStaff" />
       <div className={styles.wrap}>
         <header className={styles.bar}>

@@ -514,7 +514,7 @@ const hasWaiting = async (store: DeviceStore) =>
 
 function Screen({ children }: { children: React.ReactNode }) {
   return (
-    <main className={styles.main}>
+    <main className={styles.main} data-staff>
       <div className={styles.wrap}>{children}</div>
     </main>
   );
