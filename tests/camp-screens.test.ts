@@ -2,6 +2,7 @@ import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
 import CampPage from '@/app/camp/page';
+import { AssignList } from '@/components/camp/AssignCreators';
 import CampList from '@/components/camp/CampList';
 import FindPerson, { searchOf, SearchResults } from '@/components/camp/FindPerson';
 import FollowUpForm from '@/components/camp/FollowUpForm';
@@ -417,5 +418,37 @@ describe('the camp report', () => {
     expect(at(false)).not.toContain('Report');
     // Not yet on the server, so there is nothing to report
     expect(at(true, entry('Visnagar', { state: 'waiting' }))).not.toContain('Report');
+  });
+});
+
+describe('sharing a camp', () => {
+  const made = (change: Record<string, unknown> = {}) =>
+    entry('Visnagar', { camp: { ...entry('Visnagar').camp, createdBy: 'u9', createdAt: '2027-01-02T00:00:00.000Z', ...change } });
+  const shown = (camp: DeviceCamp, props: Record<string, unknown>) =>
+    renderToStaticMarkup(createElement(CampList, { camps: [camp], userId: 'u1', onOpen: () => {}, onPeople: () => {}, onAssign: () => {}, online: true, ...props }));
+
+  it('offers Assign to a manager or super admin, for a camp the server has, when online', () => {
+    for (const role of ['manager', 'super_admin']) expect(shown(made(), { role })).toContain('>Assign<');
+    expect(shown(made(), { role: 'camp_creator' })).not.toContain('>Assign<');
+    expect(shown(made(), { role: 'manager', online: false })).not.toContain('>Assign<');
+    expect(shown(made({ createdAt: undefined }), { role: 'manager' })).not.toContain('>Assign<');
+  });
+
+  it('says a camp is shared, and keeps Edit from someone it is only shared with', () => {
+    const html = shown(made({ assignedTo: ['u1'] }), { role: 'camp_creator' });
+    expect(html).toContain('Shared with you');
+    expect(html).not.toContain('>Edit<');
+    expect(html).toContain('>People<');
+    expect(shown(made({ createdBy: 'u1' }), { role: 'camp_creator' })).toContain('>Edit<');
+    expect(shown(made(), { role: 'manager' })).toContain('>Edit<');
+  });
+
+  it('ticks who already has the camp', () => {
+    const creators = [{ id: 'a', name: 'Asha', email: 'asha@x.in' }, { id: 'b', name: 'Ravi', email: 'ravi@x.in' }];
+    const html = renderToStaticMarkup(createElement(AssignList, { creators, chosen: ['b'], onToggle: () => {} }));
+    expect(html).toContain('Asha');
+    expect(html.match(/checked=""/g)).toHaveLength(1);
+    expect(renderToStaticMarkup(createElement(AssignList, { creators: [], chosen: [], onToggle: () => {} })))
+      .toContain('No other camp creators to assign.');
   });
 });

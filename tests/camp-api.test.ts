@@ -3,6 +3,7 @@ import { join, relative } from 'node:path';
 import { inspect } from 'node:util';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { POST as verify } from '@/app/api/admin/login/verify/route';
+import { GET as getAssign, POST as postAssign } from '@/app/api/camp/camps/assign/route';
 import { GET as getCamps, POST as postCamps } from '@/app/api/camp/camps/route';
 import { POST as postFollowUps } from '@/app/api/camp/follow-ups/route';
 import { GET as getMe } from '@/app/api/camp/me/route';
@@ -75,7 +76,7 @@ describe('every camp route', () => {
     }
   });
 
-  it.each(['staff/route.ts', 'staff/[id]/route.ts', 'staff/[id]/resend/route.ts'])('%s refuses a camp creator', async file => {
+  it.each(['camps/assign/route.ts', 'staff/route.ts', 'staff/[id]/route.ts', 'staff/[id]/resend/route.ts'])('%s refuses a camp creator', async file => {
     await signInAs('camp_creator');
     for (const [method, handler] of await handlers(file)) {
       expect((await call(handler, file, method)).status, `${method} ${file}`).toBe(403);
@@ -135,6 +136,20 @@ describe('the camp API', () => {
     const listed = await listCampsAs();
     expect(listed.headers.get('cache-control')).toBe('no-store');
     expect((await listed.json()).camps).toMatchObject([{ phc: 'Jagudan', createdBy: 'u1' }]);
+  });
+
+  it('a manager assigns a camp creator to a camp', async () => {
+    await signInAs('manager');
+    await saveCamp();
+    fakeSupabase.profiles.push({ id: 'u2', email: 'b@x.in', full_name: 'B', role: 'camp_creator', district: null, disabled_at: null });
+    const url = `/api/camp/camps/assign`;
+    const offered = await getAssign(request(`${url}?as=u1&camp=${CAMP.id}`));
+    expect(offered.headers.get('cache-control')).toBe('no-store');
+    expect(await offered.json()).toEqual({ creators: [{ id: 'u2', name: 'B', email: 'b@x.in' }], assigned: [] });
+    const saved = await postAssign(request(url, { body: { as: 'u1', campId: CAMP.id, creators: ['u2'] } }));
+    expect(await saved.json()).toEqual({ assigned: ['u2'] });
+    expect((await postAssign(request(url, { body: { as: 'u9', campId: CAMP.id, creators: [] } }))).status).toBe(409);
+    expect((await getAssign(request(`${url}?as=u9&camp=${CAMP.id}`))).status).toBe(409);
   });
 
   it('refuses a device that thinks someone else is signed in', async () => {

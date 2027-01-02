@@ -44,8 +44,9 @@ camp photos, and the Supabase move (DRNT-40).
 |---|---|---|---|
 | Invite staff | managers and camp creators | camp creators | nobody |
 | Create camps | yes | yes | yes |
-| See and follow up people | all | all | own camps |
-| Reports | all districts | all districts | own camps **(assumed)** |
+| Assign camp creators to a camp | yes | yes | no |
+| See and follow up people | all | all | own and assigned camps |
+| Reports | all districts | all districts | own and assigned camps **(assumed)** |
 | Guidebook admin, partners, analytics | yes | no | no |
 
 - Sign-in is the existing emailed code. Invited staff get the sign-in page address, not a link.
@@ -58,6 +59,16 @@ camp photos, and the Supabase move (DRNT-40).
   creators in every district, and have no district. A camp creator's district is optional.
 - Where a camp creator has a district, it is filled into new camps, editable **(assumed)**;
   otherwise they type it.
+
+**Assigned camps (added 2027-01-02).** A manager or super admin can give a camp to several camp
+creators. Its creator always keeps it.
+
+- Assigned camp creators add people, follow them up, search and see the camp's reports, named list
+  included **(assumed)**. Their device keeps the camp's people for offline use, as for their own.
+- They cannot change the camp's date or place **(assumed)**.
+- Assigning needs internet and is recorded. Held in the `assigned_to` column of the `camps` tab.
+- A removed person loses the camp at their next sync. Until then, up to 72 hours offline, it stays on
+  their device, and what they had not sent is refused and kept there.
 
 ## Data
 

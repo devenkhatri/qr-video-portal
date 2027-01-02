@@ -180,7 +180,9 @@ Limits: from one network address, 3 code requests a minute and 20 a day for an e
 
 ### Camps
 
-`/camp` lists camps and creates or corrects them, on a phone or computer, with or without internet. There is no delete. A manager or super admin sees every camp; a camp creator sees and changes only their own.
+`/camp` lists camps and creates or corrects them, on a phone or computer, with or without internet. There is no delete. A manager or super admin sees every camp; a camp creator sees the ones they created or were assigned, and changes only the ones they created.
+
+A manager or super admin can **Assign** a camp to several other camp creators (needs internet). They add, follow up and search its people and see its report, but cannot change the camp's date or place. Its creator always keeps it. Someone removed loses it at their next sync; entries they had not sent by then are refused and stay on their device. The list is kept in the `assigned_to` column of the `camps` tab.
 
 Camps are saved on the device first, then synced to the `camps` tab of the Google Sheet, which the app creates on the first save. The status line shows online or offline, what is waiting and the last sync. **The Sheet holds camp data and people's names, mobile numbers and screening answers: share it with as few people as possible.**
 
@@ -203,7 +205,7 @@ Offline use:
 - The questions and weights are the live ones from the Sheet. A device keeps a copy from its last sync, so it can ask and score without internet.
 - The server scores the answers again. If the questions changed while the device was offline and it cannot, it keeps the device's score and sets `check_score` to TRUE.
 - A person needs a consent tick to be saved. A mobile number already used by someone on the device gives a warning, not a block.
-- After syncing, the device keeps no answers, and only people in camps the signed-in person created. Name, age, sex, mobile and date can be corrected offline; answers only online. The list of a camp someone else created is fetched when it is opened, and is not kept.
+- After syncing, the device keeps no answers, and only people in camps the signed-in person created or was assigned. Name, age, sex, mobile and date can be corrected offline; answers only online. The list of any other camp is fetched when it is opened, and is not kept.
 - A half-typed person is kept on the device until saved or cancelled, so a reload or a new sign-in does not lose it.
 - The audit log records who saved a person or their follow-up, never their details.
 - There is no delete.
@@ -221,7 +223,7 @@ Offline use:
 
 Above the camp list, **District**, **Taluka** and **PHC** narrow the camps, and a search box finds people by part of a name or mobile number (at least 3 characters, first 50 matches). Opening a result opens that camp with the person first.
 
-- A manager or super admin can open and follow up people in any camp; a camp creator only in their own.
+- A manager or super admin can open and follow up people in any camp; a camp creator only in those they created or were assigned.
 - Without internet, only the people on the device are searched, and the screen says so. Another creator's camp lists only entries still waiting on the device, unless it was already on screen.
 
 #### Reports

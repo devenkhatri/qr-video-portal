@@ -26,6 +26,8 @@ export interface CampFields {
 
 export interface Camp extends CampFields {
   createdBy: string;
+  /** Camp creators a manager or super admin has also given this camp to, by staff id */
+  assignedTo?: string[];
   createdAt: string;
   updatedAt: string;
 }
@@ -94,3 +96,7 @@ export function newCamp(now: Date, district: string | null): CampFields {
     supporter: '',
   };
 }
+
+/** Whether this is one of their own camps: they created it, or it was assigned to them. */
+export const worksOn = (camp: { createdBy?: string; assignedTo?: string[] }, userId: string): boolean =>
+  camp.createdBy === userId || Boolean(camp.assignedTo?.includes(userId));

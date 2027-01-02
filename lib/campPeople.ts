@@ -10,7 +10,7 @@
  *   field by field, so two devices recording different exams do not undo each other.
  */
 import { writeRequiredAudit } from './apiLog';
-import { SEARCH_LIMIT, type Camp } from './campFields';
+import { SEARCH_LIMIT, type Camp, worksOn } from './campFields';
 import { openRegistrations, type ScreeningCopy } from './campRegistration';
 import { listCamps, MAX_BATCH } from './camps';
 import { readTab, readyTab, timeAgo, writeRows, type Change, type Row } from './campTab';
@@ -105,14 +105,14 @@ function listFrom(rows: Values[], camps: Set<string>): DevicePersonData[] {
     .map(toData);
 }
 
-const ownCamps = (actor: Staff, camps: Camp[]) => campIds(camps.filter(c => c.createdBy === actor.id));
+const ownCamps = (actor: Staff, camps: Camp[]) => campIds(camps.filter(c => worksOn(c, actor.id)));
 
 const readRows = async (): Promise<Values[]> => [...((await readTab(SPEC))?.rows.values() ?? [])].map(r => r.values);
 
 /** The people in any of these camps. Check first that the actor may see them. */
 export const peopleIn = async (camps: Camp[]): Promise<DevicePersonData[]> => listFrom(await readRows(), campIds(camps));
 
-/** The people in camps this staff member created: the ones their device keeps. */
+/** The people in camps this staff member created or was assigned: the ones their device keeps. */
 export async function listOwnPeople(actor: Staff): Promise<DevicePersonData[]> {
   const camps = ownCamps(actor, await listCamps(actor));
   return listFrom(await readRows(), camps);

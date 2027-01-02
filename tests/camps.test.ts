@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { cleanCamp, localDate, newCamp, type CampFields } from '@/lib/campFields';
-import { listCamps, saveCamps } from '@/lib/camps';
+import { assignCamp, assignable, listCamps, saveCamps } from '@/lib/camps';
 import type { Staff } from '@/lib/staffAuth';
 import { fakeSheet } from './helpers/fakeSheets';
 import { fakeSupabase } from './helpers/fakeSupabase';
@@ -232,5 +232,94 @@ describe('listing camps', () => {
 
   it('is empty before the tab exists', async () => {
     expect(await listCamps(MANAGER)).toEqual([]);
+  });
+});
+
+describe('sharing a camp with more camp creators', () => {
+  const profile = (who: Staff, change: Record<string, unknown> = {}) =>
+    ({ id: who.id, email: who.email, full_name: who.id, role: who.role, district: who.district, disabled_at: null, updated_at: '', ...change });
+  const THIRD: Staff = { ...CREATOR, id: 'u-third', email: 'third@x.in' };
+  const GONE: Staff = { ...CREATOR, id: 'u-gone', email: 'gone@x.in' };
+  const assign = (ids: unknown, actor: Staff = MANAGER) => assignCamp(actor, id(1), ids, null);
+
+  beforeEach(async () => {
+    fakeSupabase.profiles = [CREATOR, OTHER, THIRD, MANAGER].map(p => profile(p));
+    fakeSupabase.profiles.push(profile(GONE, { disabled_at: '2027-01-01T00:00:00.000Z' }));
+    await saveCamps(CREATOR, [camp(1)], null);
+  });
+
+  it('shows the camp to everyone assigned, and still to its creator', async () => {
+    await assign([OTHER.id, THIRD.id]);
+    for (const who of [CREATOR, OTHER, THIRD]) {
+      expect(await listCamps(who)).toMatchObject([{ id: id(1), assignedTo: [OTHER.id, THIRD.id] }]);
+    }
+  });
+
+  it('takes the camp away from someone no longer assigned', async () => {
+    await assign([OTHER.id, THIRD.id]);
+    await assign([THIRD.id]);
+    expect(await listCamps(OTHER)).toEqual([]);
+    expect(await listCamps(THIRD)).toHaveLength(1);
+    await assign([]);
+    expect(await listCamps(THIRD)).toEqual([]);
+    expect(await listCamps(CREATOR)).toHaveLength(1);
+  });
+
+  it('does not let someone assigned change the camp itself', async () => {
+    await assign([OTHER.id]);
+    const results = await saveCamps(OTHER, [camp(1, { taluka: 'Kadi' })], null);
+    expect(results).toMatchObject([{ ok: false, status: 403, error: 'Only a manager or whoever created this camp can change it.' }]);
+    expect((await listCamps(CREATOR))[0].taluka).toBe('Visnagar');
+  });
+
+  it('keeps who is assigned when the camp is corrected', async () => {
+    await assign([OTHER.id]);
+    await saveCamps(CREATOR, [camp(1, { taluka: 'Kadi' })], null);
+    expect(await listCamps(OTHER)).toMatchObject([{ taluka: 'Kadi', assignedTo: [OTHER.id] }]);
+  });
+
+  it('is for a manager or super admin only', async () => {
+    await expect(assign([OTHER.id], CREATOR)).rejects.toMatchObject({ status: 403 });
+    expect(await listCamps(OTHER)).toEqual([]);
+    await assign([OTHER.id], { ...MANAGER, role: 'super_admin' });
+    expect(await listCamps(OTHER)).toHaveLength(1);
+  });
+
+  it('takes only active camp creators, and drops the camp creator from the list', async () => {
+    for (const bad of [MANAGER.id, GONE.id, 'u-nobody']) {
+      await expect(assign([bad])).rejects.toMatchObject({ status: 400, message: 'Choose from the active camp creators.' });
+    }
+    await expect(assign('u-other')).rejects.toMatchObject({ status: 400 });
+    await assign([CREATOR.id, OTHER.id, OTHER.id]);
+    expect((await listCamps(MANAGER))[0].assignedTo).toEqual([OTHER.id]);
+  });
+
+  it('lets someone disabled since stay on the list, so the others can still be changed', async () => {
+    await assign([OTHER.id]);
+    fakeSupabase.profiles.find(p => p.id === OTHER.id)!.disabled_at = '2027-01-01T00:00:00.000Z';
+    await assign([OTHER.id, THIRD.id]);
+    expect((await listCamps(MANAGER))[0].assignedTo).toEqual([OTHER.id, THIRD.id]);
+    const { creators } = await assignable(MANAGER, id(1));
+    expect(creators.map(c => c.id).sort()).toEqual([OTHER.id, THIRD.id]);
+  });
+
+  it('records who was added and removed, and saves nothing if it cannot', async () => {
+    await assign([OTHER.id]);
+    await assign([THIRD.id]);
+    expect(fakeSupabase.audit.at(-1)).toMatchObject({
+      action: 'camp.assign', target_id: id(1), actor_id: MANAGER.id, details: { added: [THIRD.id], removed: [OTHER.id] },
+    });
+    fakeSupabase.auditFails = true;
+    await expect(assign([OTHER.id])).rejects.toThrow('could not be recorded');
+    expect(await listCamps(THIRD)).toHaveLength(1);
+  });
+
+  it('lists who can be chosen, without the camp creator', async () => {
+    const { creators, assigned } = await assignable(MANAGER, id(1));
+    expect(creators.map(c => c.id).sort()).toEqual([OTHER.id, THIRD.id]);
+    expect(assigned).toEqual([]);
+    await expect(assignable(CREATOR, id(1))).rejects.toMatchObject({ status: 403 });
+    await expect(assignable(MANAGER, id(2))).rejects.toMatchObject({ status: 404, message: 'No such camp.' });
+    await expect(assignCamp(MANAGER, id(2), [], null)).rejects.toMatchObject({ status: 404 });
   });
 });

@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { getPerson, listCampPeople, listOwnPeople, saveFollowUpsAndList, savePeople, searchPeople } from '@/lib/campPeople';
 import { recordDownload, reportData } from '@/lib/campReportData';
-import { saveCamps } from '@/lib/camps';
+import { assignCamp, saveCamps } from '@/lib/camps';
 import { cleanPerson, newPerson, scoreOf, type PersonFields, type ScreeningSet } from '@/lib/personFields';
 import { SCREENING_QUESTIONS } from '@/lib/screening';
 import type { Staff } from '@/lib/staffAuth';
@@ -577,5 +577,40 @@ describe('finding people and report data', () => {
     await expect(recordDownload(MANAGER, range, 'names', null)).rejects.toMatchObject({ status: 400 });
     await expect(recordDownload(MANAGER, range, 'all', null)).rejects.toMatchObject({ status: 400 });
     expect(fakeSupabase.audit).toHaveLength(before);
+  });
+});
+
+describe('a camp shared with another camp creator', () => {
+  const OWNER: Staff = { id: 'u-creator', email: 'creator@x.in', role: 'camp_creator', district: 'Mehsana' };
+  const HELPER: Staff = { ...OWNER, id: 'u-helper', email: 'helper@x.in' };
+  const BOSS: Staff = { id: 'u-manager', email: 'manager@x.in', role: 'manager', district: null };
+  const send = (who: Staff, n: number) => savePeople(who, [entry(n)], null);
+
+  beforeEach(async () => {
+    fakeSupabase.reset();
+    seedRegistrations();
+    fakeSupabase.profiles = [{ id: HELPER.id, email: HELPER.email, full_name: 'H', role: 'camp_creator', district: null, disabled_at: null }];
+    await saveCamps(OWNER, [{
+      id: id(900), date: '2027-01-02', country: 'India', state: 'Gujarat', district: 'Mehsana', taluka: 'Visnagar',
+      phc: 'Jagudan', village: '', campType: 'all', organiser: '', supporter: '',
+    }], null);
+    await send(OWNER, 1);
+  });
+
+  it('gives them its people, search, follow-up and report until they are removed', async () => {
+    expect((await send(HELPER, 2))[0]).toMatchObject({ ok: false, status: 404 });
+    await assignCamp(BOSS, id(900), [HELPER.id], null);
+
+    expect((await send(HELPER, 2))[0]).toMatchObject({ ok: true });
+    expect((await listOwnPeople(HELPER)).map(p => p.id).sort()).toEqual([id(1), id(2)]);
+    expect(await searchPeople(HELPER, 'Test')).toHaveLength(2);
+    const followed = await saveFollowUpsAndList(HELPER, [{ id: id(1), campId: id(900), changes: { breast: { value: 'normal', msAgo: 0 } } }], null);
+    expect(followed.results[0]).toMatchObject({ ok: true });
+    expect((await reportData(HELPER, { campId: id(900) })).people).toHaveLength(2);
+
+    await assignCamp(BOSS, id(900), [], null);
+    expect(await listOwnPeople(HELPER)).toEqual([]);
+    await expect(listCampPeople(HELPER, id(900))).rejects.toMatchObject({ status: 404 });
+    expect((await listOwnPeople(OWNER))).toHaveLength(2);
   });
 });

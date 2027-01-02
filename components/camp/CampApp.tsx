@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { openDeviceStore, type DeviceCamp, type DeviceFollowUp, type DevicePerson, type DeviceStore } from '@/lib/campDevice';
-import { newCamp, type CampFields } from '@/lib/campFields';
+import { newCamp, worksOn, type CampFields } from '@/lib/campFields';
 import {
   campListKeeper, fetchAnswers, fetchCampPeople, fetchSend, findPeople, followUpOf, loadAccess, offlineReady, retryDelay, saveFollowUpOnDevice,
   saveOnDevice, saveOnDevicePerson, signOut, storedAccess, syncCamps, withFetched, type Access, type Found,
@@ -15,8 +15,9 @@ import type { FollowUp } from '@/lib/followUp';
 import type { DevicePersonData } from '@/lib/campPeople';
 import { DEFAULT_LANG, type Lang } from '@/lib/languages';
 import { newPerson, type PersonFields, type ScreeningSet } from '@/lib/personFields';
+import AssignCreators from './AssignCreators';
 import CampForm from './CampForm';
-import CampList from './CampList';
+import CampList, { day } from './CampList';
 import FindPerson, { searchOf } from './FindPerson';
 import FollowUpForm from './FollowUpForm';
 import PeopleList from './PeopleList';
@@ -76,6 +77,8 @@ export default function CampApp() {
   const [choice, setChoice] = useState<PlaceChoice>({ district: '', taluka: '', phc: '' });
   const [searched, setSearched] = useState<{ userId: string; query: string; found: Found }>();
   const [first, setFirst] = useState<string>();
+  /** The camp being assigned, and who opened it */
+  const [assigning, setAssigning] = useState<{ camp: DeviceCamp; userId: string } | null>(null);
   const [personForm, setPersonForm] = useState<PersonDraft | null>(null);
   /** Answers fetched for the person being corrected; null when they could not be */
   const [loaded, setLoaded] = useState<{ id: string; answers: Record<number, boolean> | null }>();
@@ -237,7 +240,7 @@ export default function CampApp() {
 
   const user = access?.kind === 'ready' ? access.user : undefined;
   const openCamp = camps.find(c => c.id === campId);
-  const own = openCamp && (openCamp.camp.createdBy ? openCamp.camp.createdBy === user?.id : openCamp.savedBy === user?.id);
+  const own = openCamp && (openCamp.camp.createdBy ? worksOn(openCamp.camp, user?.id ?? '') : openCamp.savedBy === user?.id);
   const othersCamp = openCamp && user && !own ? openCamp.id : null;
   // Where someone else was looking is not for the next person to sign in
   useEffect(() => {
@@ -353,6 +356,7 @@ export default function CampApp() {
     setForm(null);
     setPersonForm(null);
     setFollowing(null);
+    setAssigning(null);
     setCampId(null);
     setSearched(undefined);
     setFirst(undefined);
@@ -442,6 +446,18 @@ export default function CampApp() {
             setFirst(undefined);
           }}
         />
+      ) : assigning && assigning.userId === user.id ? (
+        <AssignCreators
+          key={assigning.camp.id}
+          userId={user.id}
+          campId={assigning.camp.id}
+          name={`${day(assigning.camp.camp.date)} · ${assigning.camp.camp.phc}`}
+          onClose={() => setAssigning(null)}
+          onSaved={() => {
+            setAssigning(null);
+            void sync();
+          }}
+        />
       ) : form && form.userId === user.id ? (
         <CampForm
           key={form.fields.id}
@@ -480,6 +496,8 @@ export default function CampApp() {
             choice={choice}
             camps={camps}
             userId={user.id}
+            role={user.role}
+            onAssign={entry => setAssigning({ camp: entry, userId: user.id })}
             onOpen={entry => setForm({ fields: entry.camp, title: 'Edit camp', userId: user.id })}
             onPeople={entry => setCampId(entry.id)}
           />
