@@ -1,6 +1,6 @@
 /**
  * What a camp report is made from, and the record of each download. A report covers one camp, or one
- * district's camps held between two dates. The counting is done in the browser (campReport.ts).
+ * district's camps held between two dates; with no district, every camp the person may see. The counting is done in the browser (campReport.ts).
  */
 import { writeRequiredAudit } from './apiLog';
 import type { Camp } from './campFields';
@@ -30,8 +30,8 @@ function cleanScope(input: unknown): ReportScope {
   const { campId, district, from, to } = (input ?? {}) as Record<string, unknown>;
   if (typeof campId === 'string' && campId) return { campId };
   const name = typeof district === 'string' ? district.trim().replace(/\s+/g, ' ') : '';
-  if (!name || name.length > 60 || !isDate(from) || !isDate(to) || from > to) {
-    throw new StaffError('Choose a district and the dates.', 400);
+  if (name.length > 60 || !isDate(from) || !isDate(to) || from > to) {
+    throw new StaffError('Choose the dates.', 400);
   }
   return { district: name, from, to };
 }
@@ -46,7 +46,7 @@ async function campsIn(actor: Staff, scope: ReportScope): Promise<Camp[]> {
   }
   const district = normalizeDistrict(scope.district);
   // By camp date, so that one camp is never split between two reports
-  return camps.filter(c => normalizeDistrict(c.district) === district && c.date >= scope.from && c.date <= scope.to);
+  return camps.filter(c => (!district || normalizeDistrict(c.district) === district) && c.date >= scope.from && c.date <= scope.to);
 }
 
 export async function reportData(actor: Staff, input: unknown): Promise<ReportData> {
@@ -64,7 +64,7 @@ export async function recordDownload(actor: Staff, input: unknown, kind: unknown
   await writeRequiredAudit({
     action: `camp_report.${kind}`,
     targetType: 'camp_report',
-    targetId: 'campId' in scope ? scope.campId : scope.district,
+    targetId: 'campId' in scope ? scope.campId : scope.district || 'all',
     details: { scope },
     ip,
     actor: { actorId: actor.id, actorEmail: actor.email },

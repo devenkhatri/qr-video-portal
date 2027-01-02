@@ -25,7 +25,7 @@ const title = (scope: ReportScope) => ('campId' in scope ? 'Camp report' : 'Dist
 /** What the report is of. */
 function heading(scope: ReportScope, camps: Camp[]): [string, string][] {
   if (!('campId' in scope)) {
-    return [['District', scope.district], ['From', day(scope.from)], ['To', day(scope.to)], ['Camps', String(camps.length)]];
+    return [['District', scope.district || 'All'], ['From', day(scope.from)], ['To', day(scope.to)], ['Camps', String(camps.length)]];
   }
   const camp = camps[0];
   return [

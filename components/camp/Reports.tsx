@@ -68,11 +68,15 @@ export default function Reports({ userId, district, campId }: { userId: string; 
     });
   }, [campId, load, userId]);
 
+  // A blank district takes every camp the person may see
   const field = (label: string, name: keyof typeof form, type: string) => (
     <label className={panel.field}>
       {label}
       <input
-        className={panel.input} type={type} required value={form[name]} list={name === 'district' ? 'report-districts' : undefined}
+        className={panel.input} type={type} value={form[name]}
+        required={name !== 'district'}
+        placeholder={name === 'district' ? 'All' : undefined}
+        list={name === 'district' ? 'report-districts' : undefined}
         onChange={e => setForm(f => ({ ...f, [name]: e.target.value }))}
       />
     </label>
