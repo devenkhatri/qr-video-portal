@@ -9,7 +9,7 @@ import FindPerson, { searchOf, SearchResults } from '@/components/camp/FindPerso
 import FollowUpForm from '@/components/camp/FollowUpForm';
 import PeopleList from '@/components/camp/PeopleList';
 import PersonForm, { CONSENT, showFromStart } from '@/components/camp/PersonForm';
-import ReportView, { CopyNotice, copyText, countsFile, fullText, namesFile, PeopleBehind, summaryText } from '@/components/camp/ReportView';
+import ReportView, { CopyNotice, copyText, countsFile, fullText, namesFile, PeopleBehind, shortText, summaryText } from '@/components/camp/ReportView';
 import { ask } from '@/components/camp/Reports';
 import SyncStatus, { type SyncStatusProps } from '@/components/camp/SyncStatus';
 import type { DeviceCamp, DevicePerson } from '@/lib/campDevice';
@@ -615,5 +615,40 @@ describe('a copy that takes long', () => {
     expect(html).toContain('>Copy</button>');
     expect(html).toContain('Report</textarea>');
     expect(notice({ busy: false, onCopy: () => {} })).toBe('');
+  });
+});
+
+describe('the short report, as camp staff write it', () => {
+  const person = (id: string, sex: string, followUp: Partial<FollowUp>) =>
+    ({ ...reportPeople[0], id, sex, followUp: set(followUp) }) as DevicePersonData;
+  const people = [
+    person('a', 'female', { via: 'abnormal', breast: 'normal', oral: 'normal' }),
+    person('b', 'female', { via: 'normal', breast: 'abnormal' }),
+    person('c', 'female', {}),
+  ];
+  const camp = { ...reportCamp, date: '2027-01-02', phc: 'Jagudan', taluka: 'Visnagar', campType: 'women' as const };
+
+  it('has their lines, with the counts filled in and nobody named', () => {
+    expect(shortText(camp, people, BANDS)).toBe(
+      'Date - 02/01/2027\nFemale cancer screening camp at\nPHC - JAGUDAN\nTAL- VISNAGAR\n' +
+      'Total - 3\nVIA - 2\nBreast - 2\nOral examination - 1\nSuspected:-\nCervical - 1\nBreast - 1'
+    );
+  });
+
+  it('lists suspected oral only when there is one', () => {
+    expect(shortText(camp, [person('a', 'female', { oral: 'abnormal' })], BANDS)).toContain('\nBreast - 0\nOral - 1');
+  });
+
+  it('names the camp by its type, and leaves VIA and cervical out of a men’s camp', () => {
+    expect(shortText({ ...camp, campType: 'all' }, [], BANDS)).toContain('\nCancer screening camp at\n');
+    const men = shortText({ ...camp, campType: 'men' }, [person('m', 'male', { breast: 'normal' })], BANDS);
+    expect(men).toContain('Male cancer screening camp at');
+    expect(men).not.toMatch(/VIA|Cervical/);
+  });
+
+  it('is a third button on a camp report', () => {
+    expect(view()).toContain('>Copy short report<');
+    expect(view()).toContain('>Copy summary<');
+    expect(view({ scope: DISTRICT_SCOPE })).not.toContain('Copy short report');
   });
 });

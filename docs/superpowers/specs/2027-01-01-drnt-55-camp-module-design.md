@@ -305,3 +305,7 @@ keeping with the current admin.
   needs follow-up, and a dash otherwise.
 - Each copy is recorded first, as a download of the same kind **(assumed)**. If the phone refuses the
   copy, the text is shown with a second Copy button.
+- **Copy short report:** camp only, in the format camp staff write by hand (date, camp type, PHC,
+  taluka, total, VIA, breast and oral examined, suspected). Suspected counts abnormal exams, Cervical
+  being VIA **(assumed)**. Suspected oral is listed only when above 0. A men's camp has no VIA or
+  Cervical line. The PAP smear and handover line is left to the sender (chosen by the user).

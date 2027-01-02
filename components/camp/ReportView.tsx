@@ -86,6 +86,32 @@ export function fullText(camp: Camp, people: DevicePersonData[], bands: BandThre
   return `${summaryText({ campId: camp.id }, [camp], people, bands)}\n\n*Named list*\n${list}`;
 }
 
+const SHORT_HEADINGS = { women: 'Female cancer screening camp at', men: 'Male cancer screening camp at', all: 'Cancer screening camp at' };
+
+/** The camp in the lines staff already send by hand. Nobody is named; "suspected" is an abnormal exam. */
+export function shortText(camp: Camp, people: DevicePersonData[], bands: BandThresholds): string {
+  const sections = summarise(people, bands);
+  const count = (title: string, label: string) => sections.find(s => s.title === title)!.counts.find(c => c.label === label)!.ids.length;
+  const examined = (title: string) => count(title, 'Examined');
+  const suspected = (title: string) => count(title, 'Positive (Abnormal)');
+  const cervix = camp.campType !== 'men';
+  const oral = suspected('Oral exam');
+  return [
+    `Date - ${camp.date.split('-').reverse().join('/')}`,
+    SHORT_HEADINGS[camp.campType],
+    `PHC - ${plain(camp.phc).toUpperCase()}`,
+    `TAL- ${plain(camp.taluka).toUpperCase()}`,
+    `Total - ${count('Registered', 'Registered')}`,
+    ...(cervix ? [`VIA - ${examined('VIA exam')}`] : []),
+    `Breast - ${examined('Breast exam')}`,
+    `Oral examination - ${examined('Oral exam')}`,
+    'Suspected:-',
+    ...(cervix ? [`Cervical - ${suspected('VIA exam')}`] : []),
+    `Breast - ${suspected('Breast exam')}`,
+    ...(oral ? [`Oral - ${oral}`] : []),
+  ].join('\n');
+}
+
 /** False if the browser would not take it, so that the text can be shown to copy by hand. */
 export async function copyText(text: string, clipboard: Pick<Clipboard, 'writeText'> | undefined): Promise<boolean> {
   try {
@@ -226,6 +252,12 @@ export default function ReportView({ scope, camps, people, bands, onRecord }: Pr
             onClick={() => void record('counts', () => void copy(summaryText(scope, camps, people, bands)))}>
             Copy summary
           </button>
+          {camp && (
+            <button type="button" className={panel.btn} disabled={busy}
+              onClick={() => void record('counts', () => void copy(shortText(camp, people, bands)))}>
+              Copy short report
+            </button>
+          )}
           {camp && (
             <button type="button" className={panel.btn} disabled={busy}
               onClick={() => void record('names', () => void copy(fullText(camp, people, bands)))}>
