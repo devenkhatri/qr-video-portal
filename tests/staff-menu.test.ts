@@ -1,9 +1,10 @@
 import { readFileSync } from 'node:fs';
-import { createElement } from 'react';
+import { createElement, isValidElement, type ReactElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it, vi } from 'vitest';
 import ReportsPage from '@/app/camp/reports/page';
 import StaffPage from '@/app/camp/staff/page';
+import Reports from '@/components/camp/Reports';
 import StaffShell from '@/components/StaffShell';
 import type { Role } from '@/lib/staffAuth';
 
@@ -54,6 +55,21 @@ describe('the reports and staff screens', () => {
     const html = renderToStaticMarkup((await page()) as Parameters<typeof renderToStaticMarkup>[0]);
     expect(words(sidebar(html))).toContain('Camps');
     expect(html.match(/<header[\s\S]*?<\/header>/)![0]).toContain('aria-label="Open menu"');
+  });
+});
+
+describe('moving between a camp report and the district report', () => {
+  const reports = (node: unknown): ReactElement | undefined => {
+    if (Array.isArray(node)) return node.map(reports).find(Boolean);
+    if (!isValidElement<{ children?: unknown }>(node)) return undefined;
+    return node.type === Reports ? node : reports(node.props.children);
+  };
+
+  // The menu changes only `?camp=`, which by itself leaves the report already shown on screen
+  it('starts the report screen afresh', async () => {
+    const district = reports(await ReportsPage({ searchParams: {} }))!;
+    const camp = reports(await ReportsPage({ searchParams: { camp: 'c1' } }))!;
+    expect(district.key).not.toBe(camp.key);
   });
 });
 

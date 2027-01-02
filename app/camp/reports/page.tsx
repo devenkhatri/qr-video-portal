@@ -32,7 +32,7 @@ export default async function ReportsPage({ searchParams }: { searchParams: { ca
               <Link href="/camp" className={styles.btn}>Back</Link>
             </div>
           </header>
-          <Reports userId={staff.id} district={staff.district ?? ''} campId={searchParams.camp} />
+          <Reports key={searchParams.camp ?? ''} userId={staff.id} district={staff.district ?? ''} campId={searchParams.camp} />
         </div>
       </main>
     </StaffShell>
