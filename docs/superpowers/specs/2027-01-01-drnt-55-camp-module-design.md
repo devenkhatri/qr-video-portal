@@ -68,7 +68,9 @@ creators. Its creator always keeps it.
 - They cannot change the camp's date or place **(assumed)**.
 - Assigning needs internet and is recorded. Held in the `assigned_to` column of the `camps` tab.
 - A removed person loses the camp at their next sync. Until then, up to 72 hours offline, it stays on
-  their device, and what they had not sent is refused and kept there.
+  their device, and what they had not sent is refused and kept there, listed with the reason on their camp screen.
+  There is no way to discard those entries.
+- Saving an Assign screen is refused if the list changed after it was opened.
 
 ## Data
 

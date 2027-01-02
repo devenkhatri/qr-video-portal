@@ -146,8 +146,13 @@ describe('the camp API', () => {
     const offered = await getAssign(request(`${url}?as=u1&camp=${CAMP.id}`));
     expect(offered.headers.get('cache-control')).toBe('no-store');
     expect(await offered.json()).toEqual({ creators: [{ id: 'u2', name: 'B', email: 'b@x.in' }], assigned: [] });
-    const saved = await postAssign(request(url, { body: { as: 'u1', campId: CAMP.id, creators: ['u2'] } }));
+    const saved = await postAssign(request(url, { body: { as: 'u1', campId: CAMP.id, creators: ['u2'], was: [] } }));
     expect(await saved.json()).toEqual({ assigned: ['u2'] });
+    // A screen opened before that change would put back, or drop, what it never showed
+    for (const was of [[], undefined]) {
+      expect((await postAssign(request(url, { body: { as: 'u1', campId: CAMP.id, creators: [], was } }))).status).toBe(409);
+    }
+    expect((await postAssign(request(url, { body: { as: 'u1', campId: CAMP.id, creators: [], was: ['u2'] } }))).status).toBe(200);
     expect((await postAssign(request(url, { body: { as: 'u9', campId: CAMP.id, creators: [] } }))).status).toBe(409);
     expect((await getAssign(request(`${url}?as=u9&camp=${CAMP.id}`))).status).toBe(409);
   });

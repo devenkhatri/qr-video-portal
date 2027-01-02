@@ -3,6 +3,7 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
 import CampPage from '@/app/camp/page';
 import { AssignList } from '@/components/camp/AssignCreators';
+import Stranded, { strandedOf } from '@/components/camp/Stranded';
 import CampList from '@/components/camp/CampList';
 import FindPerson, { searchOf, SearchResults } from '@/components/camp/FindPerson';
 import FollowUpForm from '@/components/camp/FollowUpForm';
@@ -450,5 +451,43 @@ describe('sharing a camp', () => {
     expect(html.match(/checked=""/g)).toHaveLength(1);
     expect(renderToStaticMarkup(createElement(AssignList, { creators: [], chosen: [], onToggle: () => {} })))
       .toContain('No other camp creators to assign.');
+  });
+
+  it('marks an account that is disabled', () => {
+    const creators = [{ id: 'a', name: 'Asha', email: 'asha@x.in', disabled: true }];
+    expect(renderToStaticMarkup(createElement(AssignList, { creators, chosen: ['a'], onToggle: () => {} }))).toContain('Disabled');
+  });
+});
+
+describe('entries left behind by a camp that is no longer theirs', () => {
+  const person = (id: string, campId: string, change: Record<string, unknown> = {}) => ({
+    id, state: 'refused', reason: 'No such camp.', savedBy: 'u1', savedByEmail: 'a@x.in', changedAt: 1,
+    person: { id, campId, name: `Person ${id}`, mobile: '9000000001', screeningDate: '2027-01-02', age: 40, sex: 'female' }, ...change,
+  }) as unknown as DevicePerson;
+  const follow = (id: string, campId: string) => ({
+    id, campId, state: 'refused', reason: 'No such camp.', savedBy: 'u1', savedByEmail: 'a@x.in', changedAt: 1, changes: {},
+  }) as unknown as DeviceFollowUp;
+
+  it('finds only their own refused entries whose camp is not on the device', () => {
+    const camps = [entry('Visnagar')];
+    const found = strandedOf(
+      camps,
+      [
+        person('gone', 'x'),
+        person('here', camps[0].id),
+        person('waiting', 'x', { state: 'waiting' }),
+        person('theirs', 'x', { savedBy: 'u2' }),
+      ],
+      [follow('f', 'x'), follow('g', camps[0].id)],
+      'u1'
+    );
+    expect(found.people.map(p => p.id)).toEqual(['gone']);
+    expect(found.followUps.map(f => f.id)).toEqual(['f']);
+  });
+
+  it('shows who they are and why, and says nothing when there are none', () => {
+    const html = renderToStaticMarkup(createElement(Stranded, { people: [person('gone', 'x')], followUps: [follow('f', 'x')] }));
+    for (const text of ['Person gone', '9000000001', 'No such camp.', '1 follow-up']) expect(html).toContain(text);
+    expect(renderToStaticMarkup(createElement(Stranded, { people: [], followUps: [] }))).toBe('');
   });
 });

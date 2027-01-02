@@ -146,6 +146,8 @@ export interface Creator {
   id: string;
   name: string;
   email: string;
+  /** Still has the camp, and gets it back if the account is enabled again */
+  disabled?: true;
 }
 
 const NOT_ASSIGNER = 'Only a manager or super admin can assign a camp.';
@@ -166,15 +168,24 @@ async function forAssigning(actor: Staff, campId: unknown) {
 export async function assignable(actor: Staff, campId: unknown): Promise<{ creators: Creator[]; assigned: string[] }> {
   const { camp, creators } = await forAssigning(actor, campId);
   return {
-    creators: creators.map(s => ({ id: s.id, name: s.fullName, email: s.email })),
+    creators: creators.map(s => ({ id: s.id, name: s.fullName, email: s.email, ...(s.disabled ? { disabled: true as const } : {}) })),
     assigned: camp.assignedTo!,
   };
 }
 
-/** Sets who else has this camp; the list replaces the one before. Its creator always has it. */
-export async function assignCamp(actor: Staff, campId: unknown, ids: unknown, ip: string | null): Promise<string[]> {
+const sameIds = (ids: unknown, others: string[]) =>
+  Array.isArray(ids) && ids.length === others.length && others.every(id => ids.includes(id));
+
+/**
+ * Sets who else has this camp; the list replaces the one before. Its creator always has it.
+ * `was` is the list the screen was opened with: if it has changed since, nothing is written.
+ */
+export async function assignCamp(actor: Staff, campId: unknown, ids: unknown, ip: string | null, was?: unknown): Promise<string[]> {
   const { tab, row, camp, creators } = await forAssigning(actor, campId);
   const before = camp.assignedTo!;
+  if (was !== undefined && !sameIds(was, before)) {
+    throw new StaffError('Someone else changed who has this camp. Close this, and open Assign again.', 409);
+  }
   const chosen = Array.isArray(ids) ? [...new Set(ids)].filter(id => id !== camp.createdBy) : null;
   const allowed = new Set([...before, ...creators.map(s => s.id)]);
   if (!chosen || !chosen.every(id => allowed.has(id))) throw new StaffError('Choose from the active camp creators.', 400);

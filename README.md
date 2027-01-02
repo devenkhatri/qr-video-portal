@@ -182,7 +182,7 @@ Limits: from one network address, 3 code requests a minute and 20 a day for an e
 
 `/camp` lists camps and creates or corrects them, on a phone or computer, with or without internet. There is no delete. A manager or super admin sees every camp; a camp creator sees the ones they created or were assigned, and changes only the ones they created.
 
-A manager or super admin can **Assign** a camp to several other camp creators (needs internet). They add, follow up and search its people and see its report, but cannot change the camp's date or place. Its creator always keeps it. Someone removed loses it at their next sync; entries they had not sent by then are refused and stay on their device. The list is kept in the `assigned_to` column of the `camps` tab.
+A manager or super admin can **Assign** a camp to several other camp creators (needs internet). They add, follow up and search its people and see its report, but cannot change the camp's date or place. Its creator always keeps it. Someone removed loses it at their next sync; entries they had not sent by then are refused, and are listed with the reason on their camp screen. If someone else has changed the list since it was opened, saving is refused. The list is kept in the `assigned_to` column of the `camps` tab.
 
 Camps are saved on the device first, then synced to the `camps` tab of the Google Sheet, which the app creates on the first save. The status line shows online or offline, what is waiting and the last sync. **The Sheet holds camp data and people's names, mobile numbers and screening answers: share it with as few people as possible.**
 

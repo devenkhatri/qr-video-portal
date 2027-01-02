@@ -22,6 +22,7 @@ import FindPerson, { searchOf } from './FindPerson';
 import FollowUpForm from './FollowUpForm';
 import PeopleList from './PeopleList';
 import PersonForm from './PersonForm';
+import Stranded, { strandedOf } from './Stranded';
 import SyncStatus from './SyncStatus';
 import panel from './StaffPanel.module.css';
 import styles from '@/app/camp/camp.module.css';
@@ -476,6 +477,7 @@ export default function CampApp() {
           >
             New camp
           </button>
+          <Stranded {...strandedOf(camps, people, followUps, user.id)} />
           <FindPerson
             // Nothing typed or found is carried over to someone else who signs in
             key={user.id}

@@ -32,6 +32,7 @@ export function AssignList({ creators, chosen, onToggle }: { creators: Creator[]
             <input type="checkbox" checked={chosen.includes(c.id)} onChange={() => onToggle(c.id)} />
             <span>
               <strong>{c.name}</strong> <span className={styles.meta}>{c.email}</span>
+              {c.disabled && <span className={styles.off}> Disabled</span>}
             </span>
           </label>
         </li>
@@ -53,6 +54,8 @@ interface Props {
 export default function AssignCreators({ userId, campId, name, onSaved, onClose }: Props) {
   const [creators, setCreators] = useState<Creator[]>();
   const [chosen, setChosen] = useState<string[]>([]);
+  /** The list as opened, so that a change made since by someone else is not overwritten */
+  const [was, setWas] = useState<string[]>([]);
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
 
@@ -63,6 +66,7 @@ export default function AssignCreators({ userId, campId, name, onSaved, onClose 
       if (!active) return;
       if ('error' in reply) return setError(reply.error);
       setCreators(reply.data.creators);
+      setWas(reply.data.assigned);
       // Anyone no longer a camp creator has no box to untick, so is left off when saved
       setChosen(reply.data.assigned.filter(id => reply.data.creators.some(c => c.id === id)));
     });
@@ -74,7 +78,7 @@ export default function AssignCreators({ userId, campId, name, onSaved, onClose 
   const save = async () => {
     setBusy(true);
     setError('');
-    const reply = await ask('/api/camp/camps/assign', { as: userId, campId, creators: chosen });
+    const reply = await ask('/api/camp/camps/assign', { as: userId, campId, creators: chosen, was });
     setBusy(false);
     if ('error' in reply) return setError(reply.error);
     onSaved();
