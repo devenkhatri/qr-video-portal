@@ -25,9 +25,9 @@
   align-items: center;
   gap: var(--space-3) var(--space-4);
   margin-bottom: var(--space-4);
-  border-color: rgba(79, 156, 249, 0.25);
+  border-color: rgb(var(--rgb-primary) / 0.25);
   background:
-    radial-gradient(420px 160px at 0% 0%, rgba(79, 156, 249, 0.14), transparent 70%),
+    radial-gradient(420px 160px at 0% 0%, rgb(var(--rgb-primary) / calc(0.14 * var(--glow-k))), transparent 70%),
     var(--color-surface);
 }
 .heroIcon {
@@ -77,7 +77,7 @@
 .stats > div {
   padding: var(--space-2) var(--space-3);
   border-radius: var(--radius-sm);
-  background: rgba(255, 255, 255, 0.04);
+  background: rgb(var(--rgb-overlay) / 0.04);
 }
 .stats dt { color: var(--color-text-dim); font-size: 0.68rem; font-weight: 600; letter-spacing: 0.04em; text-transform: uppercase; }
 .stats dd { margin: 0; font-size: 1.1rem; font-weight: 700; font-variant-numeric: tabular-nums; }
@@ -103,7 +103,7 @@
   align-items: center;
   gap: var(--space-2) var(--space-3);
   padding: var(--space-3) 0;
-  border-top: 1px solid rgba(255, 255, 255, 0.04);
+  border-top: 1px solid rgb(var(--rgb-overlay) / 0.04);
 }
 .point:first-child { border-top: 0; }
 

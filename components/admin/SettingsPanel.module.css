@@ -21,7 +21,7 @@
   padding: 0.6rem var(--space-3);
   border-radius: var(--radius-md);
   border: 1px solid var(--color-border-hover);
-  background: rgba(255, 255, 255, 0.04);
+  background: rgb(var(--rgb-overlay) / 0.04);
   color: var(--color-text);
   font: inherit;
   font-size: 1rem; /* 16px stops iOS zooming in on focus */

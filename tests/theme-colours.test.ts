@@ -38,3 +38,9 @@ describe('the dark theme', () => {
     expect(Object.fromEntries(EXISTING.map(n => [n, resolvedColours(t[n], t)]))).toMatchSnapshot();
   });
 });
+
+describe('staff stylesheets', () => {
+  it.each(STAFF_CSS)('%s has no typed colours', file => {
+    expect(typedColours(read(file))).toEqual([]);
+  });
+});

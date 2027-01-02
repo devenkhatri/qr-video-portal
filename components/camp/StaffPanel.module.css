@@ -45,8 +45,8 @@ select.input:not(:disabled) { color: var(--color-text); }
   font-weight: 600;
   cursor: pointer;
 }
-.primary { border-color: transparent; background: var(--color-primary-dark); color: #fff; }
-.danger { border-color: transparent; background: var(--color-error); color: #fff; }
+.primary { border-color: transparent; background: var(--color-primary-dark); color: var(--color-on-primary); }
+.danger { border-color: transparent; background: var(--color-error); color: var(--color-on-primary); }
 .btn:disabled, .primary:disabled, .danger:disabled { opacity: 0.55; cursor: default; }
 /* The staff list: one line per person, stacked on narrow screens */
 .list {
@@ -99,6 +99,6 @@ a.btn { display: inline-flex; align-items: center; justify-content: center; text
   font: inherit;
   cursor: pointer;
 }
-.choice[aria-pressed='true'] { border-color: transparent; background: var(--color-primary-dark); color: #fff; font-weight: 700; }
+.choice[aria-pressed='true'] { border-color: transparent; background: var(--color-primary-dark); color: var(--color-on-primary); font-weight: 700; }
 .consent { display: flex; gap: var(--space-3); align-items: flex-start; min-height: 44px; }
 .consent input { width: 22px; height: 22px; flex: none; }

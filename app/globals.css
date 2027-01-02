@@ -3,35 +3,67 @@
    ============================================ */
 
 :root {
+  /* Colour channels: rgb(var(--rgb-primary) / 0.35) gives any strength of one colour */
+  --rgb-bg: 10 15 30;
+  --rgb-surface: 17 24 39;
+  --rgb-surface-2: 26 34 54;
+  --rgb-bar: 14 20 36;
+  --rgb-primary: 79 156 249;
+  --rgb-primary-dark: 43 126 232;
+  --rgb-accent: 155 89 182;
+  --rgb-success: 46 204 113;
+  --rgb-error: 231 76 60;
+  --rgb-warning: 243 156 18;
+  --rgb-overlay: 255 255 255; /* washes over a surface */
+  --rgb-shadow: 0 0 0;
+  --rgb-scrim: 3 6 14; /* behind pop-ups */
+  --glow-k: 1; /* strength of coloured glows and sheens */
+  --shadow-k: 1; /* strength of drop shadows */
+
   /* Color Palette */
-  --color-bg: #0A0F1E;
-  --color-surface: #111827;
-  --color-surface-2: #1A2236;
-  --color-border: rgba(255, 255, 255, 0.08);
-  --color-border-hover: rgba(255, 255, 255, 0.18);
+  --color-bg: rgb(var(--rgb-bg));
+  --color-bg-mid: #0D1628;
+  --color-surface: rgb(var(--rgb-surface));
+  --color-surface-2: rgb(var(--rgb-surface-2));
+  --color-surface-3: #2A3140;
+  --color-border: rgb(var(--rgb-overlay) / 0.08);
+  --color-border-hover: rgb(var(--rgb-overlay) / 0.18);
 
   /* Brand Colors */
-  --color-primary: #4F9CF9;
-  --color-primary-dark: #2B7EE8;
-  --color-primary-glow: rgba(79, 156, 249, 0.25);
-  --color-primary-subtle: rgba(79, 156, 249, 0.1);
-  --color-success-subtle: rgba(46, 204, 113, 0.1);
-  --color-accent: #9B59B6;
+  --color-primary: rgb(var(--rgb-primary));
+  --color-primary-dark: rgb(var(--rgb-primary-dark));
+  --color-primary-glow: rgb(var(--rgb-primary) / 0.25);
+  --color-primary-subtle: rgb(var(--rgb-primary) / 0.1);
+  --color-primary-soft: #B9D6FB;
+  --color-success-subtle: rgb(var(--rgb-success) / 0.1);
+  --color-accent: rgb(var(--rgb-accent));
 
   /* Text */
   --color-text: #F9FAFB;
+  --color-text-soft: #D1D5DB;
   --color-text-muted: #9CA3AF;
   --color-text-dim: #6B7280;
+  --color-neutral: #8A8F98;
+  --color-on-primary: #FFFFFF; /* on a filled button */
 
   /* Status */
-  --color-success: #2ECC71;
-  --color-error: #E74C3C;
-  --color-warning: #F39C12;
+  --color-success: rgb(var(--rgb-success));
+  --color-success-text: #58D68D;
+  --color-success-soft: #7FE0A8;
+  --color-on-success: #06210F;
+  --color-error: rgb(var(--rgb-error));
+  --color-error-text: #FF9D92;
+  --color-error-strong: #FF7B6E;
+  --color-danger: #C0392B;
+  --color-danger-hover: #A93226;
+  --color-warning: rgb(var(--rgb-warning));
+  --color-warning-text: #F5B041;
+  --color-warning-soft: #F8C471;
 
   /* Gradients */
-  --gradient-hero: linear-gradient(135deg, #0A0F1E 0%, #111827 50%, #0D1628 100%);
-  --gradient-card: linear-gradient(135deg, #1A2236 0%, #111827 100%);
-  --gradient-primary: linear-gradient(135deg, #4F9CF9 0%, #2B7EE8 100%);
+  --gradient-hero: linear-gradient(135deg, rgb(var(--rgb-bg)) 0%, rgb(var(--rgb-surface)) 50%, var(--color-bg-mid) 100%);
+  --gradient-card: linear-gradient(135deg, var(--color-surface-2) 0%, var(--color-surface) 100%);
+  --gradient-primary: linear-gradient(135deg, var(--color-primary) 0%, var(--color-primary-dark) 100%);
 
   /* Spacing */
   --space-1: 4px;
@@ -52,8 +84,8 @@
   --radius-full: 9999px;
 
   /* Shadows */
-  --shadow-card: 0 4px 24px rgba(0, 0, 0, 0.4);
-  --shadow-glow: 0 0 40px rgba(79, 156, 249, 0.15);
+  --shadow-card: 0 4px 24px rgb(var(--rgb-shadow) / calc(0.4 * var(--shadow-k)));
+  --shadow-glow: 0 0 40px rgb(var(--rgb-primary) / calc(0.15 * var(--glow-k)));
 
   /* Typography */
   --font: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;

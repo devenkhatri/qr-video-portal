@@ -65,9 +65,9 @@
   white-space: nowrap;
   border-bottom: 1px solid var(--color-border);
 }
-.table td { padding: var(--space-3); border-bottom: 1px solid rgba(255, 255, 255, 0.04); white-space: nowrap; }
+.table td { padding: var(--space-3); border-bottom: 1px solid rgb(var(--rgb-overlay) / 0.04); white-space: nowrap; }
 .row { cursor: pointer; }
-.row:hover td { background: rgba(79, 156, 249, 0.06); }
+.row:hover td { background: rgb(var(--rgb-primary) / 0.06); }
 .table tbody tr:last-child td { border-bottom: 0; }
 .num { text-align: right !important; font-variant-numeric: tabular-nums; }
 .mono { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 0.8rem; }
@@ -92,7 +92,7 @@
   display: flex;
   align-items: flex-end;
   justify-content: center;
-  background: rgba(0, 0, 0, 0.6);
+  background: rgb(var(--rgb-shadow) / 0.6);
   backdrop-filter: blur(4px);
 }
 .drawer {
@@ -113,7 +113,7 @@
   display: inline-flex; align-items: center; justify-content: center;
   width: 44px; height: 44px; flex: none;
   border: 0; border-radius: var(--radius-md);
-  background: rgba(255, 255, 255, 0.05); color: var(--color-text-muted); cursor: pointer;
+  background: rgb(var(--rgb-overlay) / 0.05); color: var(--color-text-muted); cursor: pointer;
 }
 .close:hover { color: var(--color-text); }
 
@@ -128,7 +128,7 @@
   display: grid; gap: 2px; justify-items: center; text-align: center;
   padding: var(--space-3) var(--space-2);
   border-radius: var(--radius-md);
-  background: rgba(255, 255, 255, 0.04);
+  background: rgb(var(--rgb-overlay) / 0.04);
 }
 .stats strong { font-size: 1.05rem; font-variant-numeric: tabular-nums; }
 .stats span { color: var(--color-text-muted); font-size: 0.7rem; }
@@ -138,7 +138,7 @@
 .progress { list-style: none; display: grid; gap: var(--space-3); }
 .progLabel { display: flex; justify-content: space-between; gap: var(--space-3); font-size: 0.85rem; margin-bottom: 4px; }
 .progLabel small { color: var(--color-text-dim); font-variant-numeric: tabular-nums; }
-.bar { display: block; height: 6px; border-radius: 3px; background: rgba(255, 255, 255, 0.07); overflow: hidden; }
+.bar { display: block; height: 6px; border-radius: 3px; background: rgb(var(--rgb-overlay) / 0.07); overflow: hidden; }
 .barFill { display: block; height: 100%; border-radius: 3px; background: var(--color-primary); }
 .barDone { background: var(--color-success); }
 
@@ -168,16 +168,16 @@
 
 /* Personal-assistance indicator */
 .center { text-align: center !important; }
-.yes { color: var(--color-success, #2ecc71); font-weight: 700; }
-.no { color: var(--color-text-muted, #8a8f98); opacity: 0.55; }
+.yes { color: var(--color-success); font-weight: 700; }
+.no { color: var(--color-text-muted); opacity: 0.55; }
 .assistTag {
   margin-right: 8px;
   padding: 2px 8px;
   border-radius: 999px;
   font-size: 0.72rem;
   font-weight: 700;
-  color: var(--color-success, #2ecc71);
-  background: rgba(46, 204, 113, 0.12);
+  color: var(--color-success);
+  background: rgb(var(--rgb-success) / 0.12);
 }
 
 .campTag {
