@@ -248,10 +248,12 @@ export default function ReportView({ scope, camps, people, bands, onRecord }: Pr
           </button>
         </div>
         <div className={`${panel.row} ${styles.screenOnly}`}>
-          <button type="button" className={panel.btn} disabled={busy}
-            onClick={() => void record('counts', () => void copy(summaryText(scope, camps, people, bands)))}>
-            Copy summary
-          </button>
+          {!camp && (
+            <button type="button" className={panel.btn} disabled={busy}
+              onClick={() => void record('counts', () => void copy(summaryText(scope, camps, people, bands)))}>
+              Copy summary
+            </button>
+          )}
           {camp && (
             <button type="button" className={panel.btn} disabled={busy}
               onClick={() => void record('counts', () => void copy(shortText(camp, people, bands)))}>

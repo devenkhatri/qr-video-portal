@@ -299,7 +299,8 @@ keeping with the current admin.
 
 ## Reports as WhatsApp text (added 2027-01-02)
 
-- **Copy summary:** heading and counts, for a camp or a district (with totals by taluka and PHC).
+- **Copy summary:** heading and counts, for a district only (with totals by taluka and PHC). The camp
+  button was removed as redundant with the short report (user, 2027-01-02).
 - **Copy full report:** camp only. The summary, then each person's name, screening date, VIA, breast
   and oral, as in the named list (chosen by the user). A blank exam reads Pending for someone who
   needs follow-up, and a dash otherwise.

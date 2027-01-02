@@ -569,8 +569,9 @@ describe('the report as a WhatsApp message', () => {
     expect(fullText(reportCamp, [], BANDS)).toContain('No people in this camp.');
   });
 
-  it('is offered from the report screen, in full for a camp only', () => {
-    expect(view()).toContain('>Copy summary<');
+  it('is offered from the report screen: the full report for a camp, the summary for a district', () => {
+    // A camp has the short report in its place
+    expect(view()).not.toContain('>Copy summary<');
     expect(view()).toContain('>Copy full report<');
     expect(view({ scope: DISTRICT_SCOPE })).toContain('>Copy summary<');
     expect(view({ scope: DISTRICT_SCOPE })).not.toContain('Copy full report');
@@ -646,9 +647,8 @@ describe('the short report, as camp staff write it', () => {
     expect(men).not.toMatch(/VIA|Cervical/);
   });
 
-  it('is a third button on a camp report', () => {
+  it('is a button on a camp report', () => {
     expect(view()).toContain('>Copy short report<');
-    expect(view()).toContain('>Copy summary<');
     expect(view({ scope: DISTRICT_SCOPE })).not.toContain('Copy short report');
   });
 });
