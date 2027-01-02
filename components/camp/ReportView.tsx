@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import type { Camp } from '@/lib/campFields';
 import type { DevicePersonData } from '@/lib/campPeople';
 import { byPlace, countRows, namedRows, summarise, toCsv } from '@/lib/campReport';
+import { needsFollowUp, effective } from '@/lib/followUp';
 import type { ReportScope } from '@/lib/campReportData';
 import type { BandThresholds } from '@/lib/screening';
 import { CAMP_TYPE_NAMES, day } from './CampList';
@@ -51,6 +52,51 @@ export const countsFile = (scope: ReportScope, camps: Camp[], people: DevicePers
 export const namesFile = (camp: Camp, people: DevicePersonData[]) =>
   toCsv([...heading({ campId: camp.id }, [camp]), [], ...namedRows(camp, people)]);
 
+/** Typed text must not open or close WhatsApp's bold, italic or strikethrough, or start a new line. */
+const plain = (text: string) => text.replace(/[*_~`]/g, '').replace(/\s+/g, ' ').trim();
+
+/** The heading and counts as a WhatsApp message. Nobody is named. */
+export function summaryText(scope: ReportScope, camps: Camp[], people: DevicePersonData[], bands: BandThresholds): string {
+  const [registered, ...sections] = summarise(people, bands);
+  const blocks = [
+    [`*${title(scope)}*`, ...heading(scope, camps).filter(([, value]) => value).map(([name, value]) => `${name}: ${plain(value)}`)],
+    [`*Registered: ${registered.counts[0].ids.length}*`],
+    ...sections.map(s => [`*${s.title}*`, ...s.counts.map(c => `• ${c.label}: ${c.ids.length}`)]),
+  ];
+  if (!('campId' in scope)) {
+    blocks.push(['*By taluka and PHC*', ...byPlace(camps, people).map(p => `• ${plain(p.taluka)} · ${plain(p.phc)}: ${p.ids.length}`)]);
+  }
+  return blocks.map(lines => lines.join('\n')).join('\n\n');
+}
+
+/** The summary, then each person's exams: what the named list holds, so no mobile, age or sex. */
+export function fullText(camp: Camp, people: DevicePersonData[], bands: BandThresholds): string {
+  // The same order as the named list
+  const listed = people
+    .filter(p => p.campId === camp.id)
+    .sort((a, b) => a.screeningDate.localeCompare(b.screeningDate) || a.name.localeCompare(b.name));
+  const rows = namedRows(camp, listed).slice(1);
+  const lines = rows.map(([serial, date, , , name, ...exams], i) => {
+    // A blank exam is only awaited from someone who needs follow-up
+    const blank = needsFollowUp(effective(listed[i].followUp), listed[i].score) ? 'Pending' : '—';
+    const [via, breast, oral] = exams.map(exam => exam || blank);
+    return `${serial}. *${plain(name)}* (${day(date)})\n   VIA: ${via} · Breast: ${breast} · Oral: ${oral}`;
+  });
+  const list = lines.length ? lines.join('\n') : 'No people in this camp.';
+  return `${summaryText({ campId: camp.id }, [camp], people, bands)}\n\n*Named list*\n${list}`;
+}
+
+/** False if the browser would not take it, so that the text can be shown to copy by hand. */
+export async function copyText(text: string, clipboard: Pick<Clipboard, 'writeText'> | undefined): Promise<boolean> {
+  try {
+    if (!clipboard) return false;
+    await clipboard.writeText(text);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
 function save(name: string, text: string) {
   const url = URL.createObjectURL(new Blob([text], { type: 'text/csv;charset=utf-8' }));
   const link = document.createElement('a');
@@ -88,6 +134,8 @@ export default function ReportView({ scope, camps, people, bands, onRecord }: Pr
   /** A print has been recorded, so the names may go on paper */
   const [printable, setPrintable] = useState(false);
   const [printing, setPrinting] = useState(false);
+  /** The message last asked for, and whether it reached the clipboard */
+  const [message, setMessage] = useState<{ text: string; copied: boolean }>();
   const camp = 'campId' in scope ? camps[0] : undefined;
   const named = camp ? namedRows(camp, people) : [];
 
@@ -107,6 +155,8 @@ export default function ReportView({ scope, camps, people, bands, onRecord }: Pr
     else then();
   };
   const stamp = 'campId' in scope ? camp!.date : `${scope.from}-to-${scope.to}`;
+
+  const copy = async (text: string) => setMessage({ text, copied: await copyText(text, navigator.clipboard) });
 
   const number = (at: string, label: string, ids: string[]) => (
     <button
@@ -149,7 +199,33 @@ export default function ReportView({ scope, camps, people, bands, onRecord }: Pr
             Print
           </button>
         </div>
+        <div className={`${panel.row} ${styles.screenOnly}`}>
+          <button type="button" className={panel.btn} disabled={busy}
+            onClick={() => void record('counts', () => void copy(summaryText(scope, camps, people, bands)))}>
+            Copy summary
+          </button>
+          {camp && (
+            <button type="button" className={panel.btn} disabled={busy}
+              onClick={() => void record('names', () => void copy(fullText(camp, people, bands)))}>
+              Copy full report
+            </button>
+          )}
+        </div>
         {error && <p className={panel.error} role="alert">{error}</p>}
+        {message && (
+          <div className={styles.screenOnly}>
+            <p className={panel.meta} role="status">
+              {message.copied ? 'Copied. Paste it into WhatsApp.' : 'Not copied yet. Press Copy, or select the text below.'}
+            </p>
+            {!message.copied && (
+              <>
+                {/* A second tap: some phones copy only as the direct result of one */}
+                <button type="button" className={panel.primary} onClick={() => void copy(message.text)}>Copy</button>
+                <textarea className={styles.message} readOnly rows={10} value={message.text} aria-label="Report text" />
+              </>
+            )}
+          </div>
+        )}
       </div>
 
       {summarise(people, bands).map(section => (

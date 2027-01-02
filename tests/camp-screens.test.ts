@@ -9,7 +9,7 @@ import FindPerson, { searchOf, SearchResults } from '@/components/camp/FindPerso
 import FollowUpForm from '@/components/camp/FollowUpForm';
 import PeopleList from '@/components/camp/PeopleList';
 import PersonForm, { CONSENT, showFromStart } from '@/components/camp/PersonForm';
-import ReportView, { countsFile, namesFile, PeopleBehind } from '@/components/camp/ReportView';
+import ReportView, { copyText, countsFile, fullText, namesFile, PeopleBehind, summaryText } from '@/components/camp/ReportView';
 import SyncStatus, { type SyncStatusProps } from '@/components/camp/SyncStatus';
 import type { DeviceCamp, DevicePerson } from '@/lib/campDevice';
 import type { DevicePersonData } from '@/lib/campPeople';
@@ -518,5 +518,69 @@ describe('the consent line', () => {
       gu: 'હું સંમત છું કે મારી વિગતો અને જવાબો આ આરોગ્ય કેમ્પ માટે નોંધવામાં આવે, ફોલો-અપ બાબતે મારો સંપર્ક કરવા માટે વપરાય, અને આ વેબસાઇટ પર મારું એકાઉન્ટ બનાવવા માટે વપરાય, જે મારા મોબાઇલ નંબરથી ખૂલે છે.',
       hi: 'मैं सहमत हूँ कि मेरी जानकारी और उत्तर इस स्वास्थ्य शिविर के लिए दर्ज किए जाएँ, फ़ॉलो-अप के बारे में मुझसे संपर्क करने के लिए उपयोग किए जाएँ, और इस वेबसाइट पर मेरा खाता बनाने के लिए उपयोग किए जाएँ, जो मेरे मोबाइल नंबर से खुलता है।',
     });
+  });
+});
+
+describe('the report as a WhatsApp message', () => {
+  const summary = (scope = CAMP_SCOPE, people = reportPeople) => summaryText(scope, [reportCamp], people, BANDS);
+
+  it('gives the heading and every count, in bold headings and bullet lines, with nobody named', () => {
+    const text = summary();
+    expect(text.startsWith('*Camp report*\n')).toBe(true);
+    for (const words of ['Date: 2 Jan 2027', 'Organiser: Example Trust', '*Registered: 2*', '*Sex*\n• Male:', '*VIA exam*', '*Final outcome*', '• 4 and above: 1']) {
+      expect(text).toContain(words);
+    }
+    expect(text).not.toMatch(/Person|9000000001/);
+    // WhatsApp has no tables or headings of the Markdown kind
+    expect(text).not.toMatch(/\||^#|\*\*/m);
+  });
+
+  it('adds totals by taluka and PHC to a district summary', () => {
+    const text = summary(DISTRICT_SCOPE);
+    for (const words of ['*District report*', 'District: Mehsana', 'Camps: 1', '*By taluka and PHC*\n• Visnagar · Jagudan: 2']) {
+      expect(text).toContain(words);
+    }
+  });
+
+  it('adds each person’s exams to the full report, and no mobile, age or sex', () => {
+    const text = fullText(reportCamp, reportPeople, BANDS);
+    expect(text.startsWith(summary())).toBe(true);
+    expect(text).toContain('*Named list*');
+    expect(text).toMatch(/1\. \*Person A\* \(2 Jan 2027\)\n {3}VIA: \S+ · Breast: .+ · Oral: /);
+    expect(text).toContain('2. *Person B*');
+    expect(text).not.toContain('9000000001');
+  });
+
+  it('says Pending only for someone who needs follow-up, and a dash otherwise', () => {
+    const blank = (id: string, score: number) => ({ ...reportPeople[0], id, name: id, sex: 'female', score, followUp: NO_FOLLOW_UP });
+    const text = fullText(reportCamp, [blank('Aa', 4), blank('Bb', 0)], BANDS);
+    expect(text).toContain('*Aa* (2 Jan 2027)\n   VIA: Pending · Breast: Pending · Oral: Pending');
+    expect(text).toContain('*Bb* (2 Jan 2027)\n   VIA: — · Breast: — · Oral: —');
+  });
+
+  it('keeps typed text from breaking the formatting', () => {
+    const odd = { ...reportPeople[0], name: 'A*sha_ ~`Test' };
+    expect(fullText(reportCamp, [odd], BANDS)).toContain('*Asha Test*');
+    expect(summaryText(CAMP_SCOPE, [{ ...reportCamp, organiser: '*Trust*\nTwo' }], [], BANDS)).toContain('Organiser: Trust Two');
+  });
+
+  it('says so when a camp has nobody', () => {
+    expect(fullText(reportCamp, [], BANDS)).toContain('No people in this camp.');
+  });
+
+  it('is offered from the report screen, in full for a camp only', () => {
+    expect(view()).toContain('>Copy summary<');
+    expect(view()).toContain('>Copy full report<');
+    expect(view({ scope: DISTRICT_SCOPE })).toContain('>Copy summary<');
+    expect(view({ scope: DISTRICT_SCOPE })).not.toContain('Copy full report');
+  });
+
+  it('says whether the clipboard took the text', async () => {
+    const writeText = vi.fn(async () => {});
+    expect(await copyText('hello', { writeText })).toBe(true);
+    expect(writeText).toHaveBeenCalledWith('hello');
+    // Some phones refuse once the copy is no longer the direct result of a tap
+    expect(await copyText('hello', { writeText: async () => { throw new Error('NotAllowedError'); } })).toBe(false);
+    expect(await copyText('hello', undefined)).toBe(false);
   });
 });

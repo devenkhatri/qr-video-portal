@@ -296,3 +296,12 @@ keeping with the current admin.
 - Whether the district government needs anything beyond the sample report's format.
 - For Dr. Nirav, unchanged until he says otherwise: recent camps examined most women whatever
   their score, and the form's sex-specific questions are shown to everyone.
+
+## Reports as WhatsApp text (added 2027-01-02)
+
+- **Copy summary:** heading and counts, for a camp or a district (with totals by taluka and PHC).
+- **Copy full report:** camp only. The summary, then each person's name, screening date, VIA, breast
+  and oral, as in the named list (chosen by the user). A blank exam reads Pending for someone who
+  needs follow-up, and a dash otherwise.
+- Each copy is recorded first, as a download of the same kind **(assumed)**. If the phone refuses the
+  copy, the text is shown with a second Copy button.

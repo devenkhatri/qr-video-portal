@@ -223,6 +223,7 @@ Offline use:
 
 Above the camp list, **District**, **Taluka** and **PHC** narrow the camps, and a search box finds people by part of a name or mobile number (at least 3 characters, first 50 matches). Opening a result opens that camp with the person first.
 
+- A report can be copied as WhatsApp text: **Copy summary** (counts only) for a camp or district, and **Copy full report** for a camp, which adds each person's name and exam results. Both are recorded, like a download. Once pasted into WhatsApp, the text is outside the app.
 - A manager or super admin can open and follow up people in any camp; a camp creator only in those they created or were assigned.
 - Without internet, only the people on the device are searched, and the screen says so. Another creator's camp lists only entries still waiting on the device, unless it was already on screen.
 
