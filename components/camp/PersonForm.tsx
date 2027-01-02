@@ -32,6 +32,12 @@ interface Props {
   onCancel: () => void;
 }
 
+/**
+ * A ref for the form: run as each one appears. The next person's form replaces the last one, and the
+ * page would otherwise stay at the bottom, where "Save and add next" was pressed.
+ */
+export const showFromStart = (form: HTMLFormElement | null) => form?.scrollIntoView({ block: 'start' });
+
 export default function PersonForm(props: Props) {
   const { initial, isNew, set, lang, loaded, answersNote, others } = props;
   const [fields, setFields] = useState(initial);
@@ -63,6 +69,7 @@ export default function PersonForm(props: Props) {
 
   return (
     <form
+      ref={showFromStart}
       className={styles.card}
       onSubmit={e => {
         e.preventDefault();

@@ -1,6 +1,6 @@
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import CampPage from '@/app/camp/page';
 import { AssignList } from '@/components/camp/AssignCreators';
 import Stranded, { strandedOf } from '@/components/camp/Stranded';
@@ -8,7 +8,7 @@ import CampList from '@/components/camp/CampList';
 import FindPerson, { searchOf, SearchResults } from '@/components/camp/FindPerson';
 import FollowUpForm from '@/components/camp/FollowUpForm';
 import PeopleList from '@/components/camp/PeopleList';
-import PersonForm from '@/components/camp/PersonForm';
+import PersonForm, { showFromStart } from '@/components/camp/PersonForm';
 import ReportView, { countsFile, namesFile, PeopleBehind } from '@/components/camp/ReportView';
 import SyncStatus, { type SyncStatusProps } from '@/components/camp/SyncStatus';
 import type { DeviceCamp, DevicePerson } from '@/lib/campDevice';
@@ -489,5 +489,15 @@ describe('entries left behind by a camp that is no longer theirs', () => {
     const html = renderToStaticMarkup(createElement(Stranded, { people: [person('gone', 'x')], followUps: [follow('f', 'x')] }));
     for (const text of ['Person gone', '9000000001', 'No such camp.', '1 follow-up']) expect(html).toContain(text);
     expect(renderToStaticMarkup(createElement(Stranded, { people: [], followUps: [] }))).toBe('');
+  });
+});
+
+describe('the next person after Save and add next', () => {
+  it('brings the new form into view from its start, not where the buttons were', () => {
+    const scrollIntoView = vi.fn();
+    showFromStart({ scrollIntoView } as unknown as HTMLFormElement);
+    expect(scrollIntoView).toHaveBeenCalledWith({ block: 'start' });
+    // Called with null when the form goes away
+    expect(() => showFromStart(null)).not.toThrow();
   });
 });
