@@ -62,7 +62,7 @@
   gap: var(--space-2);
   padding: var(--space-3) var(--space-4);
   border-top: 1px solid var(--color-border);
-  background: rgb(var(--rgb-shadow) / 0.12);
+  background: rgb(var(--rgb-shadow) / calc(0.12 * var(--shadow-k)));
 }
 .order { display: flex; gap: var(--space-1); margin-right: auto; }
 .hideOnPhone { display: none; }
@@ -73,7 +73,7 @@
   gap: var(--space-2);
   padding: var(--space-3);
   border-top: 1px solid var(--color-border);
-  background: rgb(var(--rgb-shadow) / 0.16);
+  background: rgb(var(--rgb-shadow) / calc(0.16 * var(--shadow-k)));
 }
 .noPoints { padding: var(--space-3); color: var(--color-text-muted); font-size: 0.85rem; }
 
