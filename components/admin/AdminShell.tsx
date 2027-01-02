@@ -5,6 +5,7 @@ import Link from 'next/link';
 import ThemeSwitch from '@/components/ThemeSwitch';
 import { useSiteName } from '@/components/SiteNameProvider';
 import { IconActivity, IconChart, IconChat, IconEdit, IconExternal, IconHeart, IconKey, IconLogout, IconMap, IconMenu, IconQr, IconRefresh, IconSettings, IconUsers } from './icons';
+import SideBar from './SideBar';
 import SideMenu from './SideMenu';
 import styles from './AdminShell.module.css';
 
@@ -62,23 +63,6 @@ export default function AdminShell({ active, onTabChange, onRefresh, refreshing,
             </span>
           </Link>
 
-          {/* Desktop section tabs */}
-          <nav className={styles.tabs} aria-label="Admin sections">
-            {TABS.map(({ id, label, Icon }) => (
-              <button
-                key={id}
-                type="button"
-                id={`tab-btn-${id}`}
-                className={`${styles.tab} ${active === id ? styles.tabActive : ''}`}
-                aria-current={active === id ? 'page' : undefined}
-                onClick={() => onTabChange(id)}
-              >
-                <Icon size={18} />
-                <span>{label}</span>
-              </button>
-            ))}
-          </nav>
-
           <div className={styles.actions}>
             <ThemeSwitch />
             <button
@@ -111,7 +95,10 @@ export default function AdminShell({ active, onTabChange, onRefresh, refreshing,
         </div>
       </header>
 
-      <main className={styles.content}>{children}</main>
+      <div className={styles.body}>
+        <SideBar active={active} sections={TABS} onSelect={onTabChange} />
+        <main className={styles.content}>{children}</main>
+      </div>
 
       <SideMenu
         open={menuOpen}

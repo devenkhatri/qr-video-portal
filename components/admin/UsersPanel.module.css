@@ -155,7 +155,8 @@
 .timeline time { color: var(--color-text-dim); font-size: 0.75rem; white-space: nowrap; }
 
 @media (min-width: 768px) {
-  .selects { grid-template-columns: repeat(5, 1fr); }
+  /* As many as fit at a readable width, beside the sidebar */
+  .selects { grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); }
   .cards { display: none; }
   .tableCard { display: block; }
 

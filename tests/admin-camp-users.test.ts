@@ -4,6 +4,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { GET as getUser } from '@/app/api/admin/users/[id]/route';
 import { GET as getUsers } from '@/app/api/admin/users/route';
 import AdminShell, { ADMIN_TABS } from '@/components/admin/AdminShell';
+import { startsCollapsed } from '@/components/admin/SideBar';
 import CampVisits from '@/components/admin/CampVisits';
 import type { CampVisit } from '@/lib/campPeople';
 import { NO_FOLLOW_UP } from '@/lib/followUp';
@@ -149,5 +150,42 @@ describe('the admin side menu', () => {
 
   it('marks the open section', () => {
     expect(menu).toMatch(/aria-current="page"[^>]*>(?:(?!<\/button>).)*<span>Users<\/span>/);
+  });
+});
+
+describe('the admin sidebar on wide screens', () => {
+  const noop = () => {};
+  const out = renderToStaticMarkup(createElement(AdminShell,
+    { active: 'users', onTabChange: noop, onRefresh: noop, refreshing: false, onLogout: noop, children: null }));
+  const side = out.match(/<aside[\s\S]*<\/aside>/)?.[0] ?? '';
+
+  it('holds every section, outside the top bar', () => {
+    for (const { id, label } of ADMIN_TABS) {
+      expect(side).toContain(`id="tab-btn-${id}"`);
+      expect(side).toContain(`<span>${label}</span>`);
+    }
+    expect(out.match(/<header[\s\S]*<\/header>/)![0]).not.toContain('tab-btn-');
+  });
+
+  it('has a button that collapses it', () => {
+    expect(side).toMatch(/<button[^>]*aria-label="Collapse menu"[^>]*aria-expanded="true"/);
+  });
+});
+
+describe('whether the sidebar starts collapsed', () => {
+  const saved = (value: string | null) => () => ({ getItem: () => value });
+
+  it('keeps the saved choice on any width', () => {
+    expect(startsCollapsed(saved('yes'), false)).toBe(true);
+    expect(startsCollapsed(saved('no'), true)).toBe(false);
+  });
+
+  it('is collapsed on a narrower screen with nothing saved', () => {
+    expect(startsCollapsed(saved(null), true)).toBe(true);
+    expect(startsCollapsed(saved(null), false)).toBe(false);
+  });
+
+  it('goes by the width when storage is blocked', () => {
+    expect(startsCollapsed(() => { throw new Error('blocked'); }, false)).toBe(false);
   });
 });

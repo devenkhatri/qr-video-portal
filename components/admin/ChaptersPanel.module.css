@@ -44,7 +44,8 @@
 .hero > button { grid-column: 1 / -1; }
 
 /* Chapter list */
-.list { list-style: none; display: grid; gap: var(--space-3); }
+/* Rows lay themselves out by the room the list has: the sidebar takes some of the screen */
+.list { list-style: none; display: grid; gap: var(--space-3); container-type: inline-size; }
 
 .chapter { padding: var(--space-4); }
 
@@ -122,7 +123,7 @@
   .chapter { padding: var(--space-4) var(--space-5); }
 }
 
-@media (min-width: 900px) {
+@container (min-width: 800px) {
   .row {
     /* fixed last column keeps the stat boxes aligned across rows, whether or not a row has a points toggle */
     grid-template-columns: minmax(220px, 1.2fr) minmax(260px, 1fr) 250px;
