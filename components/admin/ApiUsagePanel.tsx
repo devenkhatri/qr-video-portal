@@ -4,6 +4,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
 import { Chart as ChartJS, CategoryScale, LinearScale, BarElement, Tooltip, Legend, type ChartOptions } from 'chart.js';
 import { Bar } from 'react-chartjs-2';
+import { useChartColours } from './useChartColours';
 import ui from '../ui.module.css';
 import styles from './ApiUsagePanel.module.css';
 
@@ -96,6 +97,7 @@ function statusClass(s: number) {
 }
 
 export default function ApiUsagePanel({ refreshKey, onFetchingChange }: { refreshKey: number; onFetchingChange: (b: boolean) => void }) {
+  const colours = useChartColours();
   const [range, setRange] = useState<Range>('7d');
   const [partner, setPartner] = useState('');
   const [status, setStatus] = useState('');
@@ -144,9 +146,9 @@ export default function ApiUsagePanel({ refreshKey, onFetchingChange }: { refres
   const chartData = {
     labels: series.map(r => r.label),
     datasets: [
-      { label: 'OK', data: series.map(r => r.ok), backgroundColor: '#2ECC71', stack: 'a', borderRadius: 3 },
-      { label: 'Rejected (4xx)', data: series.map(r => r.clientErrors), backgroundColor: '#F39C12', stack: 'a', borderRadius: 3 },
-      { label: 'Server errors (5xx)', data: series.map(r => r.serverErrors), backgroundColor: '#E74C3C', stack: 'a', borderRadius: 3 },
+      { label: 'OK', data: series.map(r => r.ok), backgroundColor: colours.green, stack: 'a', borderRadius: 3 },
+      { label: 'Rejected (4xx)', data: series.map(r => r.clientErrors), backgroundColor: colours.amber, stack: 'a', borderRadius: 3 },
+      { label: 'Server errors (5xx)', data: series.map(r => r.serverErrors), backgroundColor: colours.red, stack: 'a', borderRadius: 3 },
     ],
   };
   const chartOptions: ChartOptions<'bar'> = {

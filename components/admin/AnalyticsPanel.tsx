@@ -14,13 +14,12 @@ import {
 import { Bar, Doughnut } from 'react-chartjs-2';
 import { IconBook, IconMap, IconPin, IconUsers } from './icons';
 import InsightsPanel from './InsightsPanel';
+import { useChartColours } from './useChartColours';
 import ui from '../ui.module.css';
 import styles from './AnalyticsPanel.module.css';
 
 ChartJS.register(CategoryScale, LinearScale, BarElement, ArcElement, Tooltip, Legend);
-ChartJS.defaults.color = '#9CA3AF';
 ChartJS.defaults.font.family = 'Inter, "Noto Sans Gujarati", "Noto Sans Devanagari", system-ui, sans-serif';
-ChartJS.defaults.borderColor = 'rgba(255,255,255,0.06)';
 
 interface Registration {
   userId: string;
@@ -45,8 +44,6 @@ interface StatsData {
   isDemoData?: boolean;
 }
 
-const PALETTE = ['#4F9CF9', '#2ECC71', '#9B59B6', '#F39C12', '#1ABC9C', '#E67E8A', '#7C8CF8', '#E67E22', '#00BCD4', '#8BC34A'];
-
 const sortedTop = (data: Record<string, number>, n = 10) =>
   Object.entries(data).sort((a, b) => b[1] - a[1]).slice(0, n);
 
@@ -67,13 +64,13 @@ function formatDate(iso: string): string {
     : d.toLocaleString('en-IN', { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' });
 }
 
-const barOptions = (color: string): ChartOptions<'bar'> => ({
+const barOptions = (color: string, grid: string): ChartOptions<'bar'> => ({
   indexAxis: 'y',
   responsive: true,
   maintainAspectRatio: false,
   plugins: { legend: { display: false }, tooltip: { padding: 10, cornerRadius: 8 } },
   scales: {
-    x: { beginAtZero: true, ticks: { precision: 0 }, grid: { color: 'rgba(255,255,255,0.05)' }, border: { display: false } },
+    x: { beginAtZero: true, ticks: { precision: 0 }, grid: { color: grid }, border: { display: false } },
     y: { grid: { display: false }, border: { display: false }, ticks: { autoSkip: false } },
   },
   datasets: { bar: { backgroundColor: color, borderRadius: 6, borderSkipped: false, barThickness: 18 } },
@@ -90,13 +87,13 @@ const doughnutOptions: ChartOptions<'doughnut'> = {
 };
 
 /** Bar chart whose height grows with the number of rows, so labels stay readable on phones. */
-function HBar({ entries, label, color }: { entries: [string, number][]; label: string; color: string }) {
+function HBar({ entries, label, color, grid }: { entries: [string, number][]; label: string; color: string; grid: string }) {
   const height = Math.max(180, entries.length * 38 + 36);
   return (
     <div style={{ height }} role="img" aria-label={`${label}: ${entries.map(([k, v]) => `${k} ${v}`).join(', ')}`}>
       <Bar
         data={{ labels: entries.map(([k]) => k), datasets: [{ label, data: entries.map(([, v]) => v) }] }}
-        options={barOptions(color)}
+        options={barOptions(color, grid)}
       />
     </div>
   );
@@ -120,6 +117,7 @@ interface AnalyticsPanelProps {
 }
 
 export default function AnalyticsPanel({ refreshKey, onFetchingChange }: AnalyticsPanelProps) {
+  const colours = useChartColours();
   const [stats, setStats] = useState<StatsData | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
@@ -179,10 +177,10 @@ export default function AnalyticsPanel({ refreshKey, onFetchingChange }: Analyti
   const userTypes = sortedTop(stats.userTypeBreakdown, 10);
 
   const kpis = [
-    { label: 'Registrations', value: stats.totalRegistrations, Icon: IconUsers, tone: '#4F9CF9' },
-    { label: 'Page views', value: stats.totalViews, Icon: IconBook, tone: '#2ECC71' },
-    { label: 'States reached', value: Object.keys(stats.stateBreakdown).length, Icon: IconMap, tone: '#9B59B6' },
-    { label: 'Districts reached', value: Object.keys(stats.districtBreakdown).length, Icon: IconPin, tone: '#F39C12' },
+    { label: 'Registrations', value: stats.totalRegistrations, Icon: IconUsers, tone: 'var(--chart-1)' },
+    { label: 'Page views', value: stats.totalViews, Icon: IconBook, tone: 'var(--chart-2)' },
+    { label: 'States reached', value: Object.keys(stats.stateBreakdown).length, Icon: IconMap, tone: 'var(--chart-3)' },
+    { label: 'Districts reached', value: Object.keys(stats.districtBreakdown).length, Icon: IconPin, tone: 'var(--chart-4)' },
   ];
 
   return (
@@ -213,14 +211,14 @@ export default function AnalyticsPanel({ refreshKey, onFetchingChange }: Analyti
 
       <div className={styles.grid}>
         <ChartCard title="Views per chapter" sub="Chapter and point pages combined" wide>
-          {chapterViews.length > 0 ? <HBar entries={chapterViews} label="Views" color="#4F9CF9" /> : <NoData text="No views yet." />}
+          {chapterViews.length > 0 ? <HBar entries={chapterViews} label="Views" color={colours.blue} grid={colours.grid} /> : <NoData text="No views yet." />}
         </ChartCard>
 
         <ChartCard title="Gender">
           {gender.length > 0 ? (
             <div className={styles.donut}>
               <Doughnut
-                data={{ labels: gender.map(([k]) => k), datasets: [{ data: gender.map(([, v]) => v), backgroundColor: PALETTE, borderWidth: 0 }] }}
+                data={{ labels: gender.map(([k]) => k), datasets: [{ data: gender.map(([, v]) => v), backgroundColor: colours.palette, borderWidth: 0 }] }}
                 options={doughnutOptions}
               />
             </div>
@@ -231,7 +229,7 @@ export default function AnalyticsPanel({ refreshKey, onFetchingChange }: Analyti
           {userTypes.length > 0 ? (
             <div className={styles.donut}>
               <Doughnut
-                data={{ labels: userTypes.map(([k]) => k), datasets: [{ data: userTypes.map(([, v]) => v), backgroundColor: PALETTE, borderWidth: 0 }] }}
+                data={{ labels: userTypes.map(([k]) => k), datasets: [{ data: userTypes.map(([, v]) => v), backgroundColor: colours.palette, borderWidth: 0 }] }}
                 options={doughnutOptions}
               />
             </div>
@@ -239,11 +237,11 @@ export default function AnalyticsPanel({ refreshKey, onFetchingChange }: Analyti
         </ChartCard>
 
         <ChartCard title="Top states">
-          {states.length > 0 ? <HBar entries={states} label="Users" color="#9B59B6" /> : <NoData text="No data yet." />}
+          {states.length > 0 ? <HBar entries={states} label="Users" color={colours.purple} grid={colours.grid} /> : <NoData text="No data yet." />}
         </ChartCard>
 
         <ChartCard title="Top districts">
-          {districts.length > 0 ? <HBar entries={districts} label="Users" color="#2ECC71" /> : <NoData text="No data yet." />}
+          {districts.length > 0 ? <HBar entries={districts} label="Users" color={colours.green} grid={colours.grid} /> : <NoData text="No data yet." />}
         </ChartCard>
       </div>
 

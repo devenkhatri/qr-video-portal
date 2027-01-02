@@ -60,6 +60,23 @@
   --color-warning-text: #F5B041;
   --color-warning-soft: #F8C471;
 
+  /* Charts: hex, because the chart code adds its own see-through ending */
+  --chart-text: #9CA3AF;
+  --chart-grid: rgba(255,255,255,0.05);
+  --chart-border: rgba(255,255,255,0.06);
+  --chart-red: #E74C3C;
+  --chart-grey: #6B7280;
+  --chart-1: #4F9CF9;
+  --chart-2: #2ECC71;
+  --chart-3: #9B59B6;
+  --chart-4: #F39C12;
+  --chart-5: #1ABC9C;
+  --chart-6: #E67E8A;
+  --chart-7: #7C8CF8;
+  --chart-8: #E67E22;
+  --chart-9: #00BCD4;
+  --chart-10: #8BC34A;
+
   /* Gradients */
   --gradient-hero: linear-gradient(135deg, rgb(var(--rgb-bg)) 0%, rgb(var(--rgb-surface)) 50%, var(--color-bg-mid) 100%);
   --gradient-card: linear-gradient(135deg, var(--color-surface-2) 0%, var(--color-surface) 100%);

@@ -4,7 +4,8 @@
  * make a run pass.
  */
 import { describe, expect, it } from 'vitest';
-import { read, resolvedColours, rootTokens, STAFF_CSS, typedColours } from './helpers/colours';
+import { filesIn, read, resolvedColours, rootTokens, STAFF_CSS, typedColours } from './helpers/colours';
+import { DARK_CHART_COLOURS, chartColoursFrom } from '@/components/admin/useChartColours';
 
 const tokens = () => rootTokens(read('app/globals.css'));
 
@@ -42,5 +43,27 @@ describe('the dark theme', () => {
 describe('staff stylesheets', () => {
   it.each(STAFF_CSS)('%s has no typed colours', file => {
     expect(typedColours(read(file))).toEqual([]);
+  });
+});
+
+// QrModal.tsx is left out: it draws the printed QR card, which is the same in both themes
+const STAFF_TSX = [
+  ...filesIn('components/admin', '.tsx'),
+  ...filesIn('components/camp', '.tsx'),
+  ...filesIn('app/admin', '.tsx'),
+  ...filesIn('app/camp', '.tsx'),
+];
+
+describe('staff components', () => {
+  it.each(STAFF_TSX)('%s has no typed colours', file => {
+    // "#a1" in a URL or a label is not a colour: hex counts only when quoted or inside rgb()
+    expect(read(file).match(/['"`]#[0-9a-fA-F]{3,8}\b|rgba?\(\s*\d/g) ?? []).toEqual([]);
+  });
+});
+
+describe('chart colours', () => {
+  it('start as the values in the stylesheet', () => {
+    const t = tokens();
+    expect(chartColoursFrom(name => t[name] ?? '')).toEqual(DARK_CHART_COLOURS);
   });
 });
