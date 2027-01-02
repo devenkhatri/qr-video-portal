@@ -198,7 +198,7 @@ describe('the grouped admin menu', () => {
   const GROUPED = [
     'Overview', 'Analytics', 'Users',
     'Guidebook', 'Chapters', 'Content', 'Screening',
-    'Outreach', 'Camps', 'WhatsApp',
+    'Outreach', 'Camps', 'Reports', 'WhatsApp',
     'Partner API', 'Partners', 'API usage',
     'Admin', 'Staff', 'Settings',
   ];
@@ -210,7 +210,7 @@ describe('the grouped admin menu', () => {
   it('gives every entry its own icon, so the collapsed sidebar can be told apart', () => {
     const nav = out.match(/<nav aria-label="Admin sections">[\s\S]*?<\/nav>/)![0];
     const icons = [...nav.matchAll(/<svg[^>]*>([\s\S]*?)<\/svg>/g)].map(m => m[1]);
-    expect(icons).toHaveLength(11);
+    expect(icons).toHaveLength(12);
     expect(new Set(icons).size).toBe(icons.length);
   });
 

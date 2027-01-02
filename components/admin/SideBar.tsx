@@ -1,9 +1,8 @@
 'use client';
 
 import { useEffect, useState } from 'react';
-import type { AdminTab } from './AdminShell';
 import { IconChevron } from './icons';
-import NavGroups from './NavGroups';
+import NavGroups, { type NavProps } from './NavGroups';
 import styles from './SideBar.module.css';
 
 const KEY = 'adminMenuCollapsed';
@@ -19,13 +18,13 @@ export function startsCollapsed(storage: () => Pick<Storage, 'getItem'>, narrow:
   return narrow;
 }
 
-interface SideBarProps {
-  active: AdminTab;
-  onSelect: (tab: AdminTab) => void;
+interface SideBarProps extends NavProps {
+  /** For screens with no top bar above the menu */
+  fullHeight?: boolean;
 }
 
-/** Section navigation on tablets and computers; phones use SideMenu. */
-export default function SideBar({ active, onSelect }: SideBarProps) {
+/** Navigation on tablets and computers; phones use SideMenu. */
+export default function SideBar({ fullHeight, ...nav }: SideBarProps) {
   const [collapsed, setCollapsed] = useState(false);
 
   // Only known in the browser
@@ -45,12 +44,12 @@ export default function SideBar({ active, onSelect }: SideBarProps) {
   const label = collapsed ? 'Expand menu' : 'Collapse menu';
 
   return (
-    <aside className={`${styles.side} ${collapsed ? styles.collapsed : ''}`}>
+    <aside className={`${styles.side} ${fullHeight ? styles.full : ''} ${collapsed ? styles.collapsed : ''}`}>
       <button type="button" className={`${styles.item} ${styles.toggle}`} onClick={toggle} aria-label={label} aria-expanded={!collapsed} title={label}>
         <IconChevron size={18} className={collapsed ? undefined : styles.back} />
       </button>
       <nav aria-label="Admin sections">
-        <NavGroups active={active} onSelect={onSelect} classes={{ group: styles.group, heading: styles.heading, item: styles.item, active: styles.active }} iconSize={18} idPrefix="tab-btn-" tooltips={collapsed} />
+        <NavGroups {...nav} classes={{ group: styles.group, heading: styles.heading, item: styles.item, active: styles.active }} iconSize={18} idPrefix="tab-btn-" tooltips={collapsed} />
       </nav>
     </aside>
   );

@@ -2,21 +2,19 @@
 
 import { useEffect, useRef } from 'react';
 import Link from 'next/link';
-import type { AdminTab } from './AdminShell';
 import { IconClose, IconExternal, IconLogout } from './icons';
-import NavGroups from './NavGroups';
+import NavGroups, { type NavProps } from './NavGroups';
 import styles from './SideMenu.module.css';
 
-interface SideMenuProps {
+interface SideMenuProps extends NavProps {
   open: boolean;
-  active: AdminTab;
-  onSelect: (tab: AdminTab) => void;
   onClose: () => void;
-  onLogout: () => void;
+  /** With it, the admin's guidebook and sign-out entries are shown under the sections */
+  onLogout?: () => void;
 }
 
 /** Phone navigation. A native modal dialog, which keeps focus inside and closes with Escape by itself. */
-export default function SideMenu({ open, active, onSelect, onClose, onLogout }: SideMenuProps) {
+export default function SideMenu({ open, onClose, onLogout, onSelect, ...nav }: SideMenuProps) {
   const ref = useRef<HTMLDialogElement>(null);
 
   useEffect(() => {
@@ -48,17 +46,19 @@ export default function SideMenu({ open, active, onSelect, onClose, onLogout }: 
         </button>
         <nav aria-label="Menu sections">
           <NavGroups
-            active={active}
-            onSelect={tab => choose(() => onSelect(tab))()}
+            {...nav}
+            onSelect={onSelect && (tab => choose(() => onSelect(tab))())}
             onLeave={onClose}
             classes={{ group: styles.group, heading: styles.heading, item: styles.item, active: styles.active }}
             iconSize={20}
           />
         </nav>
-        <div className={styles.more}>
-          <Link href="/" className={styles.item} target="_blank" rel="noreferrer" onClick={onClose}><IconExternal size={20} /><span>View the guidebook</span></Link>
-          <button type="button" className={styles.item} onClick={choose(onLogout)}><IconLogout size={20} /><span>Sign out</span></button>
-        </div>
+        {onLogout && (
+          <div className={styles.more}>
+            <Link href="/" className={styles.item} target="_blank" rel="noreferrer" onClick={onClose}><IconExternal size={20} /><span>View the guidebook</span></Link>
+            <button type="button" className={styles.item} onClick={choose(onLogout)}><IconLogout size={20} /><span>Sign out</span></button>
+          </div>
+        )}
       </div>
     </dialog>
   );

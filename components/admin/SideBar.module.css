@@ -17,6 +17,8 @@
     border-right: 1px solid var(--color-border);
   }
 
+  .side.full { top: 0; height: 100dvh; }
+
   .side nav { display: flex; flex-direction: column; gap: var(--space-3); }
   .group { display: flex; flex-direction: column; gap: var(--space-1); }
   .heading {

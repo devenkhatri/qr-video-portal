@@ -87,13 +87,14 @@ export default function AdminShell({ active, onTabChange, onRefresh, refreshing,
       </header>
 
       <div className={styles.body}>
-        <SideBar active={active} onSelect={onTabChange} />
+        <SideBar current={active} role="super_admin" onSelect={onTabChange} />
         <main className={styles.content}>{children}</main>
       </div>
 
       <SideMenu
         open={menuOpen}
-        active={active}
+        current={active}
+        role="super_admin"
         onSelect={onTabChange}
         onClose={closeMenu}
         onLogout={onLogout}
