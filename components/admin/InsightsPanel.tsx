@@ -118,7 +118,7 @@ function Growth({ daily }: { daily: Insights['daily'] }) {
         ))}
       </div>
       <div className={styles.lineWrap} role="img" aria-label={`Daily registrations, views and active users for the last ${range} days`}>
-        <Line
+        <Line key={colours.text}
           data={{
             labels: rows.map(r => shortDate(r.date)),
             datasets: [line('Registrations', 'registrations', colours.green, true), line('Views', 'views', colours.blue), line('Active users', 'activeUsers', colours.amber)],
@@ -195,7 +195,7 @@ function Funnel({ funnel }: { funnel: Insights['funnel'] }) {
   return (
     <>
       <div style={{ height }} role="img" aria-label="Readers who opened, half-read and finished each chapter">
-        <Bar data={{ labels: rows.map(r => r.title), datasets: [ds('Opened', 'opened', colours.blue), ds('Read half or more', 'half', colours.amber), ds('Finished', 'completed', colours.green)] }} options={options} />
+        <Bar key={colours.text} data={{ labels: rows.map(r => r.title), datasets: [ds('Opened', 'opened', colours.blue), ds('Read half or more', 'half', colours.amber), ds('Finished', 'completed', colours.green)] }} options={options} />
       </div>
       <p className={ui.cardSub} style={{ marginTop: 'var(--space-3)' }}>
         Finished = viewed every point of the chapter. Chapters nobody opened are hidden.
@@ -271,7 +271,7 @@ function LanguageMix({ mix }: { mix: Insights['languageMix'] }) {
         <Empty text="No reading activity yet." />
       ) : (
         <div style={{ height: Math.max(200, rows.length * 44 + 70) }} role="img" aria-label="Page views by language">
-          <Bar
+          <Bar key={colours.text}
             data={{
               labels: rows.map(r => r.label),
               datasets: langs.map(l => ({

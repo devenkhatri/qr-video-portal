@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
+import ThemeSwitch from '@/components/ThemeSwitch';
 import { openDeviceStore, type DeviceCamp, type DeviceFollowUp, type DevicePerson, type DeviceStore } from '@/lib/campDevice';
 import { newCamp, worksOn, type CampFields } from '@/lib/campFields';
 import {
@@ -378,6 +379,7 @@ export default function CampApp() {
           </p>
         </div>
         <div className={styles.actions}>
+          <ThemeSwitch />
           {online && <Link href="/camp/reports" className={styles.btn}>Reports</Link>}
           {user.role !== 'camp_creator' && online && <Link href="/camp/staff" className={styles.btn}>Staff</Link>}
           <button type="button" className={styles.btn} onClick={leave} disabled={leaving}>

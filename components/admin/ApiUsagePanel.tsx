@@ -267,7 +267,7 @@ export default function ApiUsagePanel({ refreshKey, onFetchingChange }: { refres
           <section className={`${ui.card} ${styles.chartCard}`}>
             <h2 className={ui.cardTitle}>Calls per {s.bucket}</h2>
             {t.calls === 0 ? <p className={styles.empty}>No API calls in this period.</p> : (
-              <div className={styles.chart}><Bar data={chartData} options={chartOptions} /></div>
+              <div className={styles.chart}><Bar key={colours.text} data={chartData} options={chartOptions} /></div>
             )}
           </section>
 

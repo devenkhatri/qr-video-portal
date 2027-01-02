@@ -1,5 +1,6 @@
 import { Metadata } from 'next';
 import Link from 'next/link';
+import ThemeSwitch from '@/components/ThemeSwitch';
 import { redirect } from 'next/navigation';
 import SessionWatch from '@/components/admin/SessionWatch';
 import Reports from '@/components/camp/Reports';
@@ -21,7 +22,10 @@ export default async function ReportsPage({ searchParams }: { searchParams: { ca
       <div className={styles.wrap}>
         <header className={styles.bar}>
           <h1 className={styles.title}>Reports</h1>
-          <Link href="/camp" className={styles.btn}>Back</Link>
+          <div className={styles.actions}>
+            <ThemeSwitch />
+            <Link href="/camp" className={styles.btn}>Back</Link>
+          </div>
         </header>
         <Reports userId={staff.id} district={staff.district ?? ''} campId={searchParams.camp} />
       </div>

@@ -92,6 +92,7 @@ function HBar({ entries, label, color, grid }: { entries: [string, number][]; la
   return (
     <div style={{ height }} role="img" aria-label={`${label}: ${entries.map(([k, v]) => `${k} ${v}`).join(', ')}`}>
       <Bar
+        key={grid}
         data={{ labels: entries.map(([k]) => k), datasets: [{ label, data: entries.map(([, v]) => v) }] }}
         options={barOptions(color, grid)}
       />
@@ -218,6 +219,7 @@ export default function AnalyticsPanel({ refreshKey, onFetchingChange }: Analyti
           {gender.length > 0 ? (
             <div className={styles.donut}>
               <Doughnut
+                key={colours.text}
                 data={{ labels: gender.map(([k]) => k), datasets: [{ data: gender.map(([, v]) => v), backgroundColor: colours.palette, borderWidth: 0 }] }}
                 options={doughnutOptions}
               />
@@ -229,6 +231,7 @@ export default function AnalyticsPanel({ refreshKey, onFetchingChange }: Analyti
           {userTypes.length > 0 ? (
             <div className={styles.donut}>
               <Doughnut
+                key={colours.text}
                 data={{ labels: userTypes.map(([k]) => k), datasets: [{ data: userTypes.map(([, v]) => v), backgroundColor: colours.palette, borderWidth: 0 }] }}
                 options={doughnutOptions}
               />

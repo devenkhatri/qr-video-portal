@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from 'react';
 import { Chart as ChartJS } from 'chart.js';
+import { useTheme } from '@/components/useTheme';
 
 /** Charts are drawn on a canvas, which cannot read CSS settings by itself. */
 export interface ChartColours {
@@ -49,13 +50,14 @@ export function chartColoursFrom(setting: (name: string) => string): ChartColour
 
 export function useChartColours(): ChartColours {
   const [colours, setColours] = useState(DARK_CHART_COLOURS);
+  const { theme } = useTheme();
 
   useEffect(() => {
     const style = getComputedStyle(document.documentElement);
     const read = chartColoursFrom(name => style.getPropertyValue(name));
     // A stylesheet that has not arrived would leave blanks
     if (read.text) setColours(read);
-  }, []);
+  }, [theme]);
 
   ChartJS.defaults.color = colours.text;
   ChartJS.defaults.borderColor = colours.border;

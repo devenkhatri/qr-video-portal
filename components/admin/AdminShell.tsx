@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, type ReactNode } from 'react';
 import Link from 'next/link';
+import ThemeSwitch from '@/components/ThemeSwitch';
 import { useSiteName } from '@/components/SiteNameProvider';
 import { IconActivity, IconChart, IconChat, IconEdit, IconExternal, IconHeart, IconKey, IconLogout, IconMap, IconQr, IconRefresh, IconSettings, IconUsers } from './icons';
 import styles from './AdminShell.module.css';
@@ -71,6 +72,7 @@ export default function AdminShell({ active, onTabChange, onRefresh, refreshing,
           </nav>
 
           <div className={styles.actions}>
+            <ThemeSwitch />
             <button
               type="button"
               id="refresh-data-btn"

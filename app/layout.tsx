@@ -82,8 +82,8 @@ export default async function RootLayout({
 }) {
   const { site_name: siteName } = await getSettings();
 
+  // The script sets data-theme before React starts, so the server and browser differ on <html>
   return (
-    {/* The script sets data-theme before React starts, so the server and browser differ here */}
     <html lang="en" className={inter.className} suppressHydrationWarning>
       <head>
         <script dangerouslySetInnerHTML={{ __html: THEME_SCRIPT }} />

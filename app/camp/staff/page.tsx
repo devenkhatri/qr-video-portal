@@ -1,5 +1,6 @@
 import { Metadata } from 'next';
 import Link from 'next/link';
+import ThemeSwitch from '@/components/ThemeSwitch';
 import { redirect } from 'next/navigation';
 import SessionWatch from '@/components/admin/SessionWatch';
 import StaffPanel from '@/components/camp/StaffPanel';
@@ -22,7 +23,10 @@ export default async function StaffPage() {
       <div className={styles.wrap}>
         <header className={styles.bar}>
           <h1 className={styles.title}>Staff</h1>
-          <Link href={staff.role === 'super_admin' ? '/admin' : '/camp'} className={styles.btn}>Back</Link>
+          <div className={styles.actions}>
+            <ThemeSwitch />
+            <Link href={staff.role === 'super_admin' ? '/admin' : '/camp'} className={styles.btn}>Back</Link>
+          </div>
         </header>
         <StaffPanel me={{ id: staff.id, role: staff.role, district: staff.district }} />
       </div>
