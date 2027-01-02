@@ -2,7 +2,8 @@
 
 import { useEffect, useState } from 'react';
 import type { AdminTab } from './AdminShell';
-import { IconChevron, type IconChart } from './icons';
+import { IconChevron } from './icons';
+import NavGroups from './NavGroups';
 import styles from './SideBar.module.css';
 
 const KEY = 'adminMenuCollapsed';
@@ -20,12 +21,11 @@ export function startsCollapsed(storage: () => Pick<Storage, 'getItem'>, narrow:
 
 interface SideBarProps {
   active: AdminTab;
-  sections: { id: AdminTab; label: string; Icon: typeof IconChart }[];
   onSelect: (tab: AdminTab) => void;
 }
 
 /** Section navigation on tablets and computers; phones use SideMenu. */
-export default function SideBar({ active, sections, onSelect }: SideBarProps) {
+export default function SideBar({ active, onSelect }: SideBarProps) {
   const [collapsed, setCollapsed] = useState(false);
 
   // Only known in the browser
@@ -50,20 +50,7 @@ export default function SideBar({ active, sections, onSelect }: SideBarProps) {
         <IconChevron size={18} className={collapsed ? undefined : styles.back} />
       </button>
       <nav aria-label="Admin sections">
-        {sections.map(({ id, label: name, Icon }) => (
-          <button
-            key={id}
-            type="button"
-            id={`tab-btn-${id}`}
-            className={`${styles.item} ${active === id ? styles.active : ''}`}
-            aria-current={active === id ? 'page' : undefined}
-            title={collapsed ? name : undefined}
-            onClick={() => onSelect(id)}
-          >
-            <Icon size={18} />
-            <span>{name}</span>
-          </button>
-        ))}
+        <NavGroups active={active} onSelect={onSelect} classes={{ group: styles.group, heading: styles.heading, item: styles.item, active: styles.active }} iconSize={18} idPrefix="tab-btn-" tooltips={collapsed} />
       </nav>
     </aside>
   );

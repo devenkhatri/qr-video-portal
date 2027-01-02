@@ -4,7 +4,7 @@ import { useCallback, useState, type ReactNode } from 'react';
 import Link from 'next/link';
 import ThemeSwitch from '@/components/ThemeSwitch';
 import { useSiteName } from '@/components/SiteNameProvider';
-import { IconActivity, IconChart, IconChat, IconEdit, IconExternal, IconHeart, IconKey, IconLogout, IconMap, IconMenu, IconQr, IconRefresh, IconSettings, IconUsers } from './icons';
+import { IconActivity, IconChart, IconChat, IconEdit, IconExternal, IconHeart, IconKey, IconLogout, IconMenu, IconQr, IconRefresh, IconSettings, IconUsers } from './icons';
 import SideBar from './SideBar';
 import SideMenu from './SideMenu';
 import styles from './AdminShell.module.css';
@@ -22,7 +22,6 @@ export const ADMIN_TABS: { id: AdminTab; label: string; Icon: typeof IconChart }
   { id: 'api', label: 'API usage', Icon: IconActivity },
   { id: 'settings', label: 'Settings', Icon: IconSettings },
 ];
-const TABS = ADMIN_TABS;
 
 interface AdminShellProps {
   active: AdminTab;
@@ -76,14 +75,6 @@ export default function AdminShell({ active, onTabChange, onRefresh, refreshing,
             >
               <IconRefresh size={18} className={refreshing ? styles.spin : undefined} />
             </button>
-            <Link href="/camp" className={`${styles.action} ${styles.deskOnly}`} aria-label="Camps" title="Camps">
-              <IconMap size={18} />
-              <span className={styles.signOutText}>Camps</span>
-            </Link>
-            <Link href="/camp/staff" className={`${styles.action} ${styles.deskOnly}`} aria-label="Staff accounts" title="Staff accounts">
-              <IconUsers size={18} />
-              <span className={styles.signOutText}>Staff</span>
-            </Link>
             <Link href="/" className={`${styles.action} ${styles.deskOnly}`} target="_blank" rel="noreferrer" aria-label="View the guidebook" title="View the guidebook">
               <IconExternal size={18} />
             </Link>
@@ -96,14 +87,13 @@ export default function AdminShell({ active, onTabChange, onRefresh, refreshing,
       </header>
 
       <div className={styles.body}>
-        <SideBar active={active} sections={TABS} onSelect={onTabChange} />
+        <SideBar active={active} onSelect={onTabChange} />
         <main className={styles.content}>{children}</main>
       </div>
 
       <SideMenu
         open={menuOpen}
         active={active}
-        sections={TABS}
         onSelect={onTabChange}
         onClose={closeMenu}
         onLogout={onLogout}

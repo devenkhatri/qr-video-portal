@@ -17,7 +17,16 @@
     border-right: 1px solid var(--color-border);
   }
 
-  .side nav { display: flex; flex-direction: column; gap: var(--space-1); }
+  .side nav { display: flex; flex-direction: column; gap: var(--space-3); }
+  .group { display: flex; flex-direction: column; gap: var(--space-1); }
+  .heading {
+    padding: 0 var(--space-3);
+    color: var(--color-text-dim);
+    font-size: 0.7rem;
+    font-weight: 700;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+  }
 
   .item {
     display: flex;
@@ -34,6 +43,8 @@
     font-size: 0.875rem;
     font-weight: 600;
     white-space: nowrap;
+    text-align: left;
+    text-decoration: none;
     cursor: pointer;
     transition: background 0.15s ease, color 0.15s ease;
   }
@@ -52,6 +63,8 @@
 
   /* Icons only; the names stay readable to screen readers */
   .collapsed { width: 60px; }
+  /* A line stands in for each heading */
+  .collapsed .heading { height: 1px; margin: 0 var(--space-2); padding: 0; overflow: hidden; background: var(--color-border); color: transparent; }
   .collapsed .item { justify-content: center; padding: 0; }
   .collapsed .toggle { align-self: stretch; }
   .collapsed .item span {

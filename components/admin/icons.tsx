@@ -99,6 +99,9 @@ export const IconPlay = (p: IconProps) => (
 export const IconUsers = (p: IconProps) => (
   <Svg {...p}><circle cx="9" cy="8" r="3.2" /><path d="M3 20a6 6 0 0 1 12 0M16 4.5a3.2 3.2 0 0 1 0 6M18 14.5a6 6 0 0 1 3 5.5" /></Svg>
 );
+export const IconBadge = (p: IconProps) => (
+  <Svg {...p}><rect x="4" y="5" width="16" height="16" rx="2" /><path d="M10 3h4v4h-4zM8.5 17a3.5 3.5 0 0 1 7 0" /><circle cx="12" cy="11.5" r="1.8" /></Svg>
+);
 export const IconBook = (p: IconProps) => (
   <Svg {...p}><path d="M4 5a2 2 0 0 1 2-2h13v16H6a2 2 0 0 0-2 2V5zM4 19a2 2 0 0 1 2-2h13" /></Svg>
 );

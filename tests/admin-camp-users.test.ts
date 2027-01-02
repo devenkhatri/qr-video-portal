@@ -189,3 +189,37 @@ describe('whether the sidebar starts collapsed', () => {
     expect(startsCollapsed(() => { throw new Error('blocked'); }, false)).toBe(false);
   });
 });
+
+describe('the grouped admin menu', () => {
+  const noop = () => {};
+  const out = renderToStaticMarkup(createElement(AdminShell,
+    { active: 'users', onTabChange: noop, onRefresh: noop, refreshing: false, onLogout: noop, children: null }));
+  const text = (html: string) => [...html.matchAll(/<(?:span|h2)[^>]*>([^<]+)<\/(?:span|h2)>/g)].map(m => m[1]);
+  const GROUPED = [
+    'Overview', 'Analytics', 'Users',
+    'Guidebook', 'Chapters', 'Content', 'Screening',
+    'Outreach', 'Camps', 'WhatsApp',
+    'Partner API', 'Partners', 'API usage',
+    'Admin', 'Staff', 'Settings',
+  ];
+
+  it('keeps like items together in the sidebar', () => {
+    expect(text(out.match(/<aside[\s\S]*<\/aside>/)![0])).toEqual(GROUPED);
+  });
+
+  it('gives every entry its own icon, so the collapsed sidebar can be told apart', () => {
+    const nav = out.match(/<nav aria-label="Admin sections">[\s\S]*?<\/nav>/)![0];
+    const icons = [...nav.matchAll(/<svg[^>]*>([\s\S]*?)<\/svg>/g)].map(m => m[1]);
+    expect(icons).toHaveLength(11);
+    expect(new Set(icons).size).toBe(icons.length);
+  });
+
+  it('has the same groups in the phone menu', () => {
+    const menu = out.match(/<nav aria-label="Menu sections">[\s\S]*?<\/nav>/)?.[0] ?? '';
+    expect(text(menu)).toEqual(GROUPED);
+  });
+
+  it('no longer repeats camps and staff in the top bar', () => {
+    expect(out.match(/<header[\s\S]*<\/header>/)![0]).not.toContain('href="/camp');
+  });
+});
